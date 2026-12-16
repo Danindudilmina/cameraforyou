@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Aperture, BatteryCharging, Camera, Zap } from "lucide-react";
 import { getMessages } from "@/i18n";
@@ -11,7 +12,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { HomeDatePanel } from "@/components/site/HomeDatePanel";
 import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
-import { forChosenPlace, getCatalogue, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
+import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
 
 const categoryIcons: Record<string, typeof Camera> = {
@@ -23,7 +24,7 @@ const categoryIcons: Record<string, typeof Camera> = {
 
 export default async function Home() {
   const t = getMessages();
-  const [catalogue, settings] = await Promise.all([getCatalogue(), getPublicSettings()]);
+  const [catalogue, settings, places] = await Promise.all([getCatalogue(), getPublicSettings(), getPlaces()]);
   const popular = catalogue.products.filter((p) => p.popular);
 
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -38,7 +39,7 @@ export default async function Home() {
     email: business.email,
     image: `${siteUrl()}/opengraph-image.png`,
     address: { "@type": "PostalAddress", addressLocality: "Moratuwa", addressCountry: "LK" },
-    ...(business.mapUrl ? { hasMap: business.mapUrl } : {}),
+
     sameAs: [business.instagram, business.tiktok],
     openingHoursSpecification: [
       {
@@ -133,17 +134,24 @@ export default async function Home() {
           <h2 id="h-find" className="text-2xl font-bold">
             {t.home.findUs}
           </h2>
-          <div className="flex flex-col gap-1">
-            <p className="font-semibold">{business.area}</p>
-            <p className="text-muted">
-              {t.site.footerHours}: {hoursLabel(settings.rules, t)}
-            </p>
-            {business.mapUrl && (
-              <a href={business.mapUrl} className="flex min-h-11 items-center font-medium underline underline-offset-4">
-                {t.home.mapLink}
-              </a>
-            )}
-          </div>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {places.map((p) => (
+              <li key={p.slug} className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+                <p className="flex items-center gap-2 font-semibold">
+                  <MapPin aria-hidden className="size-5" />
+                  {p.name}
+                </p>
+                {p.mapUrl && (
+                  <a href={p.mapUrl} className="flex min-h-11 items-center font-medium underline underline-offset-4">
+                    {t.home.mapLink}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted">
+            {t.site.footerHours}: {hoursLabel(settings.rules, t)}
+          </p>
           <p>{t.home.whatsappLine}</p>
           <ButtonLink href={whatsappLink()} variant="secondary" className="self-start">
             <WhatsAppIcon className="size-5" />

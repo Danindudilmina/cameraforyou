@@ -33,7 +33,7 @@ export type BookingView = {
   createdAt: string;
   accessTokenHash: string;
   isDemo: boolean;
-  location: { name: string; slug: string };
+  location: { name: string; slug: string; mapUrl: string | null };
   customer: { id: string; fullName: string; phone: string; email: string; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
   items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; shortCode: string | null; inBox: string[]; itemStatus: string; returnedAt: string | null; inspectedAt: string | null }[];
   privateNotes: string | null;
@@ -44,7 +44,7 @@ export type BookingView = {
 
 const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, advance_amount,
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
-  locations (name, slug),
+  locations (name, slug, map_url),
   customers (id, full_name, phone, email, verification, flag, auth_user_id),
   booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, returned_at, inspected_at, created_at, products (name, in_box), units (serial_number, label, short_code)),
   booking_events (to_status, created_at, reason),
@@ -78,7 +78,7 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     createdAt: b.created_at,
     accessTokenHash: b.access_token_hash,
     isDemo: b.is_demo,
-    location: { name: loc.name, slug: loc.slug },
+    location: { name: loc.name, slug: loc.slug, mapUrl: loc.map_url ?? null },
     customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
     items: [...(b.booking_items ?? [])]
       .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))

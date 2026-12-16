@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CalendarPlus, CircleAlert, MapPin, MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { business, whatsappLink } from "@/config/business";
+import { whatsappLink } from "@/config/business";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ExtendRequest } from "@/components/site/ExtendRequest";
@@ -185,8 +185,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <dt className="text-muted">{bt.place}</dt>
           <dd>{b.location.name}</dd>
         </dl>
-        {business.mapUrl && (
-          <a href={business.mapUrl} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
+        {b.location.mapUrl && (
+          <a href={b.location.mapUrl} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <MapPin aria-hidden className="size-5" />
             {bt.map}
           </a>

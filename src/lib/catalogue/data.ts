@@ -175,8 +175,8 @@ export async function getPlaces(): Promise<Place[]> {
   cacheTag(SETTINGS_TAG);
   cacheLife("hours");
   if (!isSupabaseConfigured()) return [{ slug: MAIN_PLACE, name: "Moratuwa" }];
-  const { data } = await createPublicClient().from("locations").select("slug, name").eq("active", true).order("name");
-  const list = (data ?? []) as Place[];
+  const { data } = await createPublicClient().from("locations").select("slug, name, map_url").eq("active", true).order("name");
+  const list: Place[] = (data ?? []).map((l) => ({ slug: l.slug, name: l.name, mapUrl: l.map_url }));
   return [...list.filter((p) => p.slug === MAIN_PLACE), ...list.filter((p) => p.slug !== MAIN_PLACE)];
 }
 

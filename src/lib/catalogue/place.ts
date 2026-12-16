@@ -6,7 +6,7 @@
 export const PLACE_COOKIE = "cfy_place";
 export const MAIN_PLACE = "moratuwa";
 
-export type Place = { slug: string; name: string };
+export type Place = { slug: string; name: string; mapUrl?: string | null };
 
 export function pickPlace(raw: string | undefined | null, places: readonly Place[]): Place {
   return places.find((p) => p.slug === raw) ?? places.find((p) => p.slug === MAIN_PLACE) ?? places[0] ?? { slug: MAIN_PLACE, name: "Moratuwa" };

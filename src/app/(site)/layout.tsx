@@ -29,18 +29,22 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             </div>
             <div className="flex flex-col gap-1">
               <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
-              <p className="flex items-center gap-2 text-white/80">
-                <MapPin aria-hidden className="size-4" />
-                {places.map((p) => p.name).join(", ")}
-              </p>
+              {places.map((p) =>
+                p.mapUrl ? (
+                  <a key={p.slug} href={p.mapUrl} className="flex min-h-11 items-center gap-2 text-white/80 underline underline-offset-4">
+                    <MapPin aria-hidden className="size-4" />
+                    {p.name}
+                  </a>
+                ) : (
+                  <p key={p.slug} className="flex min-h-11 items-center gap-2 text-white/80">
+                    <MapPin aria-hidden className="size-4" />
+                    {p.name}
+                  </p>
+                ),
+              )}
               <p className="text-white/80">
                 {t.site.footerHours}: {hours}
               </p>
-              {business.mapUrl && (
-                <a href={business.mapUrl} className="flex min-h-11 items-center font-medium underline underline-offset-4">
-                  {t.home.mapLink}
-                </a>
-              )}
             </div>
             <div className="flex flex-col">
               <a href={whatsappLink()} className="flex min-h-11 items-center gap-3 font-medium">
