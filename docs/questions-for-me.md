@@ -12,3 +12,8 @@ Small questions found while working on my own. For each one I chose the safest o
 ## Task 2: business rules
 
 5. **Saturday is closed in Settings.** The original plan said open daily. I did not change it. Please check it in the business rules list.
+
+## Task 3: Reports
+
+6. **Reports include DEMO bookings** while they exist (a note says so). They disappear when you remove the demo data.
+7. **"Most searched but unavailable gear"** isn't in Reports yet, because the site doesn't save what people search for. I chose not to start saving searches without asking you. Instead, Reports will show which gear customers asked to be told about (from the "Tell me when it's free" feature, task 6).

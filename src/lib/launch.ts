@@ -41,7 +41,7 @@ export async function launchChecks(): Promise<LaunchCheck[]> {
   const db = createAdminClient();
   const [demo, { data: settings }, { data: policies }, { count: realUnits }] = await Promise.all([
     demoCount(),
-    db.from("settings").select("key, value, confirmed"),
+    db.from("settings").select("key, value, confirmed").neq("key", "features"),
     db.from("policy_versions").select("kind, is_draft, version").not("published_at", "is", null).order("version", { ascending: false }),
     db.from("units").select("id", { count: "exact", head: true }).eq("is_demo", false).eq("active", true).is("archived_at", null),
   ]);

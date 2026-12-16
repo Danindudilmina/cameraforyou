@@ -10,6 +10,8 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 import { SettingsEditor, type SettingRow } from "./SettingsEditor";
 import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 import { launchChecks } from "@/lib/launch";
+import { getFeatures } from "@/lib/features";
+import { FeatureSwitches } from "./FeatureSwitches";
 
 // Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
 export const instant = false;
@@ -60,6 +62,7 @@ export default async function SettingsPage() {
         )}
       </div>
       {session.role === "owner" && <LaunchChecklist checks={await launchChecks()} />}
+      <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
       <SettingsEditor rows={rows} canEdit={session.role === "owner"} />
     </div>
   );

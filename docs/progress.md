@@ -33,3 +33,27 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 **Worth your attention:** Saturday is set as **closed** in Settings (the plan said open daily).
 **Tested:** values read straight from the live Settings.
 **Next:** Task 3, Reports.
+
+## Task 3: Reports — done (switch OFF)
+
+**Done**
+- New **Settings → New features** section: one switch each for Reports, Kits, Coupon codes, "Tell me when it's free", Gear finder and Reviews. All **off**. Only the owner can switch them. Each change is written to the activity log. These switches do not count towards "rules confirmed".
+- **Reports** (owner only, opens from More once switched on): choose 3, 6 or 12 months.
+  - Totals: income, bookings made, cancelled or no-show, deposits held now.
+  - Income by month: rental money plus late and damage charges, minus refunds. **Deposits are never counted.**
+  - Bookings by month: how many went ahead, were cancelled, were no-shows, or expired/rejected.
+  - Busy gear: per unit, rentals, days out, money earned and earned as % of purchase cost.
+  - Deposits held now: booking by booking, with a link to each.
+  - CSV download for each section. Opens in Excel or Google Sheets; cells cannot run spreadsheet formulas.
+
+**Tested**
+- 7 new automatic tests: deposits never income, charges taken from a deposit still count as income, refunds subtract, Colombo month edges, unit use only for rentals that went out, deposits held, safe CSV.
+- Screen checked at 360px in light and dark through the dev preview: no sideways scrolling.
+
+**Not tested**
+- The real admin page and the CSV download while signed in (I can't sign in).
+
+**Not built**
+- "Most searched but unavailable gear" (spec 11): the site doesn't record searches yet. After Task 6, Reports can show which gear people asked to be told about.
+
+**Next:** Task 4, Kits.
