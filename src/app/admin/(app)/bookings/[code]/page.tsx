@@ -164,7 +164,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         <div className="flex flex-col gap-5">
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
             <h2 className="font-semibold">{a.customer}</h2>
-            <p className="break-all">{b.customer.email}</p>
+            <p className="break-all">{b.customer.email ?? a.noEmail}</p>
+            <p className="text-sm text-muted">{b.customer.whatsappOptIn ? a.waYes : a.waNo}</p>
             <div className="flex flex-wrap gap-2">
               <a href={`tel:${b.customer.phone}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
                 <Phone aria-hidden className="size-5" />

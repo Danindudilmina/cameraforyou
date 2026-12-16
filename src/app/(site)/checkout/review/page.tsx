@@ -41,11 +41,11 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const t = getMessages();
   const r = t.checkout.review;
   const { b: code } = await searchParams;
-  const [{ me, b, expired }, settings] = await Promise.all([getCheckoutBooking(code), getBookingSettings()]);
+  const [{ b, expired }, settings] = await Promise.all([getCheckoutBooking(code), getBookingSettings()]);
   const policy = await getPolicy("rental_terms");
   const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
-  const review = needsReview(me);
-  const showIdStep = review && (needsIdUpload(me) || me.verification === "pending");
+  const review = needsReview(b.customer);
+  const showIdStep = review && (needsIdUpload(b.customer) || b.customer.verification === "pending");
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6 md:pt-8">

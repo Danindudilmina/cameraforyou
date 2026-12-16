@@ -8,9 +8,6 @@ import { plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
 import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
 import { getCartLines, quoteCart } from "@/lib/booking/quote";
-import { getSignedInCustomer, getSignedInUser } from "@/lib/customer";
-import { needsIdUpload, needsReview } from "@/lib/booking/service";
-import { displayPhone } from "@/lib/booking/rules";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { DetailsForm } from "@/components/site/DetailsForm";
 import { PageLoading } from "@/components/site/PageLoading";
@@ -27,11 +24,10 @@ export default function CheckoutPage() {
 
 async function Details() {
   const t = getMessages();
-  const [cart, dates, user, customer, place] = await Promise.all([getCartLines(), getChosenDates(), getSignedInUser(), getSignedInCustomer(), getChosenPlace()]);
+  const [cart, dates, place] = await Promise.all([getCartLines(), getChosenDates(), getChosenPlace()]);
   if (!cart.length || !dates) redirect("/cart");
   const quote = await quoteCart(cart, dates);
   if (!quote.allFree) redirect("/cart");
-  const isNew = !customer || needsReview(customer);
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6 md:pt-8">
@@ -39,24 +35,18 @@ async function Details() {
         <ArrowLeft aria-hidden className="size-5" />
         {t.cart.title}
       </Link>
-      <CheckoutSteps current="details" withId={!customer || needsIdUpload(customer)} />
+      <CheckoutSteps current="details" withId />
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.checkout.details.title}</h1>
         <p className="text-sm text-muted tabular">
           {plural(t.cart.itemCount, quote.lines.reduce((n, l) => n + l.qty, 0))}, {plural(t.common.days, quote.days)}, {formatRs(quote.rentalFee)}
         </p>
       </div>
-      {isNew && (
-        <p className="flex items-start gap-2 rounded-card bg-magenta-tint p-3 font-medium">
-          <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-magenta-dark" />
-          {t.checkout.firstBooking}
-        </p>
-      )}
-      <DetailsForm
-        signedInEmail={user && customer ? customer.email : null}
-        initial={{ fullName: customer?.fullName ?? "", phone: customer ? displayPhone(customer.phone) : "" }}
-        place={place.name}
-      />
+      <p className="flex items-start gap-2 rounded-card bg-magenta-tint p-3 font-medium">
+        <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-magenta-dark" />
+        {t.checkout.firstBooking}
+      </p>
+      <DetailsForm place={place.name} />
     </div>
   );
 }

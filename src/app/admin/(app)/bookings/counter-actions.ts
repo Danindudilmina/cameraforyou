@@ -217,7 +217,7 @@ export async function resendMessage(code: string, logId: string): Promise<Result
   const { data: m } = await db.from("message_log").select("id, template, recipient, subject, body, booking_id, customer_id, channel, bookings (code)").eq("id", logId).maybeSingle();
   const bc = m && (Array.isArray(m.bookings) ? m.bookings[0] : m.bookings);
   if (!m || m.channel !== "email" || !m.body || bc?.code !== code) return { ok: false, error: "This message can't be resent." };
-  const r = await sendEmail({ template: m.template, to: m.recipient, subject: m.subject ?? "", text: m.body, bookingId: m.booking_id, customerId: m.customer_id, resendOf: m.id });
+  const r = await sendEmail({ template: m.template, to: m.recipient === "(no email)" ? null : m.recipient, subject: m.subject ?? "", text: m.body, bookingId: m.booking_id, customerId: m.customer_id, resendOf: m.id });
   refresh(code);
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "Not sent." };
 }

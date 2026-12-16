@@ -3,37 +3,29 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { getSignedInCustomer, isEmail, sendLoginCode, upsertCustomer, verifyLoginCode } from "@/lib/customer";
+import { findOrCreateCustomer, isEmail } from "@/lib/customer";
+import { ownBooking } from "@/lib/booking/checkout";
+import { rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { loadBooking, startBooking, submitBooking, type StartResult } from "@/lib/booking/service";
+import { startBooking, submitBooking, type StartResult } from "@/lib/booking/service";
 import { bookingToken } from "@/lib/booking/token";
 
-export type Result = { ok: true; devCode?: string } | { ok: false; error: string; field?: string };
+export type Result = { ok: true } | { ok: false; error: string; field?: string };
 
 const details = z.object({
   fullName: z.string().trim().min(3).max(120),
   phone: z.string().trim().max(30),
   email: z.string().trim().max(254),
+  whatsapp: z.boolean(),
   purpose: z.string().trim().max(200),
   note: z.string().trim().max(1000),
 });
 export type DetailsInput = z.input<typeof details>;
-
-function checkDetails(input: DetailsInput, needEmail: boolean): { ok: true; v: z.output<typeof details> & { phoneE164: string } } | { ok: false; error: string; field: string } {
-  const t = getMessages().checkout.details.errors;
-  const parsed = details.safeParse(input);
-  if (!parsed.success) return { ok: false, error: t.name, field: "fullName" };
-  const phoneE164 = normalizePhone(parsed.data.phone);
-  if (!phoneE164) return { ok: false, error: t.phone, field: "phone" };
-  if (needEmail && !isEmail(parsed.data.email.toLowerCase())) return { ok: false, error: t.email, field: "email" };
-  return { ok: true, v: { ...parsed.data, phoneE164 } };
-}
 
 function startError(r: Extract<StartResult, { ok: false }>): string {
   const t = getMessages().checkout;
@@ -53,50 +45,26 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
   }
 }
 
-/** Step 1a: check the details and email a sign-in code. */
-export async function sendCode(input: DetailsInput): Promise<Result> {
-  const checked = checkDetails(input, true);
-  if (!checked.ok) return checked;
+/**
+ * Step 1: name, WhatsApp number, email (optional) and WhatsApp consent. We need a way to reach
+ * them: an email, or a ticked WhatsApp box. Holds the gear and saves the booking on this phone.
+ */
+export async function startCheckout(input: DetailsInput): Promise<Result> {
   const t = getMessages().checkout.details.errors;
-  const r = await sendLoginCode(checked.v.email);
-  if (!r.ok) return { ok: false, error: r.reason === "tooMany" ? t.tooMany : r.reason === "email" ? t.email : t.send, field: r.reason === "email" ? "email" : undefined };
-  return { ok: true, devCode: r.devCode };
-}
+  const parsed = details.safeParse(input);
+  if (!parsed.success) return { ok: false, error: t.name, field: "fullName" };
+  const v = parsed.data;
+  const phone = normalizePhone(v.phone);
+  if (!phone) return { ok: false, error: t.phone, field: "phone" };
+  const email = v.email.toLowerCase();
+  if (email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
+  if (!email && !v.whatsapp) return { ok: false, error: t.reach, field: "whatsapp" };
 
-/** Step 1b: check the code, sign in, save the customer and hold the gear. */
-export async function verifyAndStart(input: DetailsInput, code: string): Promise<Result> {
-  const checked = checkDetails(input, true);
-  if (!checked.ok) return checked;
-  const userId = await verifyLoginCode(checked.v.email, code);
-  if (!userId) return { ok: false, error: getMessages().checkout.details.errors.code, field: "code" };
-  const customer = await upsertCustomer(userId, checked.v.email, { fullName: checked.v.fullName, phone: checked.v.phoneE164 });
-  return begin(customer, checked.v);
-}
-
-/** Step 1 for someone already signed in. */
-export async function continueSignedIn(input: DetailsInput): Promise<Result> {
-  const me = await getSignedInCustomer();
-  if (!me) return { ok: false, error: getMessages().checkout.notice.generic };
-  const checked = checkDetails({ ...input, email: me.email }, false);
-  if (!checked.ok) return checked;
-  const db = createAdminClient();
-  await db
-    .from("customers")
-    .update({ phone: checked.v.phoneE164, ...(me.verification === "verified" ? {} : { full_name: checked.v.fullName }) })
-    .eq("id", me.id);
-  return begin({ ...me, phone: checked.v.phoneE164 }, checked.v);
-}
-
-async function begin(customer: Awaited<ReturnType<typeof upsertCustomer>>, v: { purpose: string; note: string }): Promise<Result> {
+  const customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email: email || null, whatsapp: v.whatsapp });
   const r = await startBooking(customer, { purpose: v.purpose || null, note: v.note || null });
   if (!r.ok) return { ok: false, error: startError(r) };
+  await rememberMine(r.code, r.id);
   redirect(r.needsId ? `/checkout/verify?b=${r.code}` : `/checkout/review?b=${r.code}`);
-}
-
-export async function signOutCustomer() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/checkout");
 }
 
 // ---------------------------------------------------------------------------
@@ -105,10 +73,8 @@ export async function signOutCustomer() {
 const PARTS = { nic: ["front", "back", "selfie"], passport: ["front", "selfie"] } as const;
 
 async function ownHeldBooking(code: string) {
-  const me = await getSignedInCustomer();
-  const b = await loadBooking(code);
-  if (!me || !b || b.customer.id !== me.id) return null;
-  return { me, b };
+  const b = await ownBooking(code);
+  return b ? { me: b.customer, b } : null;
 }
 
 export async function idUploadLinks(code: string, docType: "nic" | "passport"): Promise<{ ok: true; uploads: { part: string; path: string; token: string }[] } | { ok: false }> {

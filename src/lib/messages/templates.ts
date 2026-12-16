@@ -4,10 +4,6 @@ import { fill } from "@/i18n/fill";
 
 const e = () => getMessages().emails;
 
-export function loginCodeEmail(code: string) {
-  return { subject: fill(e().loginCode.subject, { code }), text: fill(e().loginCode.body, { code }) };
-}
-
 export type BookingFacts = {
   code: string;
   name: string;

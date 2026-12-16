@@ -4,13 +4,14 @@ import { CalendarPlus, CircleAlert, MapPin, MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
+import { KeepLink, SaveToPhone } from "@/components/site/KeepLink";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ExtendRequest } from "@/components/site/ExtendRequest";
 import { PaymentWatch } from "@/components/site/PaymentWatch";
 import { cn } from "@/lib/cn";
 import QRCode from "qrcode";
-import { siteUrl } from "@/lib/booking/token";
+import { bookingUrl, siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -128,6 +129,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         {(s === "rejected" || s === "cancelled") && b.statusReason && <p className="text-muted">{fill(bt.reason, { reason: b.statusReason })}</p>}
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>
+
+      {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
+      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
 
       {s === "awaiting_payment" && sp.card === "1" && <PaymentWatch text={bt.card.checking} />}
       {s === "awaiting_payment" && cardReady && (

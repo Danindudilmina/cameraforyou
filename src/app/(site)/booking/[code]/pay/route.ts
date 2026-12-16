@@ -39,7 +39,7 @@ export async function GET(request: Request, ctx: RouteContext<"/booking/[code]/p
     notify_url: `${base}/api/payhere/notify`,
     first_name: first || "Customer",
     last_name: rest.join(" ") || "-",
-    email: b.customer.email,
+    email: b.customer.email ?? business.email,
     phone,
     address: business.area.split(",")[0],
     city: business.area.split(",")[0],

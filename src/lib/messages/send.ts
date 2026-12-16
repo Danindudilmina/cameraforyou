@@ -10,7 +10,8 @@ import { business } from "@/config/business";
 
 export type Email = {
   template: string;
-  to: string;
+  /** null: the customer gave no email (WhatsApp only). The message is logged as not sent, so staff see it. */
+  to: string | null;
   subject: string;
   /** Plain text body. Paragraphs separated by blank lines; a line "Button: Label | URL" becomes a button. */
   text: string;
@@ -72,6 +73,22 @@ export async function sendEmail(original: Email): Promise<{ ok: boolean; error?:
     const t = await edited(m.template);
     if (t) m = { ...m, subject: fillVars(t.subject, m.vars), text: fillVars(t.body, m.vars) };
   }
+  if (!m.to) {
+    await db.from("message_log").insert({
+      channel: "email",
+      template: m.template,
+      recipient: "(no email)",
+      subject: m.subject,
+      booking_id: m.bookingId ?? null,
+      customer_id: m.customerId ?? null,
+      status: "failed",
+      error: "Customer gave no email. Message them on WhatsApp.",
+      body: m.sensitive ? null : m.text,
+      resend_of: m.resendOf ?? null,
+    });
+    return { ok: false, error: "no email" };
+  }
+  const to = m.to;
   const { data: log } = await db
     .from("message_log")
     .insert({
@@ -106,7 +123,7 @@ export async function sendEmail(original: Email): Promise<{ ok: boolean; error?:
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.EMAIL_FROM,
-        to: [m.to],
+        to: [to],
         reply_to: business.email,
         subject: m.subject,
         text: toPlain(m.text),

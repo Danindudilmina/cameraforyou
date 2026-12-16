@@ -1,112 +1,74 @@
 import "server-only";
-import { cache } from "react";
-import { connection } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, emailConfigured } from "@/lib/messages/send";
-import { loginCodeEmail } from "@/lib/messages/templates";
 
+/*
+ * Customers book with name and WhatsApp number; email is optional (owner decision, 16 Dec 2026).
+ * There is no customer login: the private booking link (and this phone's saved list) is the access.
+ * A phone number on its own never opens a booking.
+ */
 export type Customer = {
   id: string;
   fullName: string;
   phone: string;
-  email: string;
+  email: string | null;
+  whatsappOptIn: boolean;
   verification: "unverified" | "pending" | "verified" | "rejected";
   flag: "none" | "needs_approval" | "do_not_rent";
 };
 
-/** The signed-in person (any role), or null. */
-export const getSignedInUser = cache(async (): Promise<{ id: string; email: string } | null> => {
-  await connection();
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const c = data?.claims;
-  return c?.sub ? { id: c.sub, email: String(c.email ?? "") } : null;
-});
-
-/** The customer record of the signed-in person, or null. */
-export const getSignedInCustomer = cache(async (): Promise<Customer | null> => {
-  const user = await getSignedInUser();
-  if (!user) return null;
-  const { data } = await createAdminClient()
-    .from("customers")
-    .select("id, full_name, phone, email, verification, flag")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
-  return data
-    ? { id: data.id, fullName: data.full_name, phone: data.phone, email: data.email, verification: data.verification, flag: data.flag }
-    : null;
-});
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const isEmail = (s: string) => EMAIL.test(s) && s.length <= 254;
 
-/**
- * Emails a sign-in code (6 to 8 digits, as set in Supabase). The account is created on first use (no password).
- * Limited to 3 codes per email per 15 minutes.
- * Returns devCode only on a development computer where email is not set up yet.
- */
-export async function sendLoginCode(rawEmail: string): Promise<{ ok: true; devCode?: string } | { ok: false; reason: "email" | "tooMany" | "send" }> {
-  const email = rawEmail.trim().toLowerCase();
-  if (!isEmail(email)) return { ok: false, reason: "email" };
-  const db = createAdminClient();
-
-  const since = new Date(Date.now() - 15 * 60_000).toISOString();
-  const { count } = await db
-    .from("message_log")
-    .select("id", { count: "exact", head: true })
-    .eq("template", "login_code")
-    .eq("recipient", email)
-    .gte("created_at", since);
-  if ((count ?? 0) >= 3) return { ok: false, reason: "tooMany" };
-
-  // Create the sign-in account if this email is new (already confirmed: the code proves it).
-  const created = await db.auth.admin.createUser({ email, email_confirm: true });
-  if (created.error && !/already|registered|exists/i.test(created.error.message)) return { ok: false, reason: "send" };
-
-  const link = await db.auth.admin.generateLink({ type: "magiclink", email });
-  const code = link.data?.properties?.email_otp;
-  if (link.error || !code) return { ok: false, reason: "send" };
-
-  const result = await sendEmail({ ...loginCodeEmail(code), template: "login_code", to: email, sensitive: true });
-  if (!result.ok) {
-    if (!emailConfigured() && process.env.NODE_ENV === "development") return { ok: true, devCode: code };
-    return { ok: false, reason: "send" };
-  }
-  return { ok: true };
-}
-
-/** Checks the code and signs the person in on this browser. Returns the sign-in account id. */
-export async function verifyLoginCode(rawEmail: string, code: string): Promise<string | null> {
-  const email = rawEmail.trim().toLowerCase();
-  if (!/^\d{6,10}$/.test(code.trim())) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: "email" });
-  return error || !data.user ? null : data.user.id;
-}
+const COLS = "id, full_name, phone, email, whatsapp_opt_in, verification, flag";
+type Row = { id: string; full_name: string; phone: string; email: string | null; whatsapp_opt_in: boolean; verification: Customer["verification"]; flag: Customer["flag"] };
+const toCustomer = (r: Row): Customer => ({
+  id: r.id,
+  fullName: r.full_name,
+  phone: r.phone,
+  email: r.email,
+  whatsappOptIn: r.whatsapp_opt_in,
+  verification: r.verification,
+  flag: r.flag,
+});
 
 /**
- * Links the sign-in account to a customer record (found by account, then by email), creating it if
- * needed. A verified customer's name stays as checked against their ID.
+ * The customer record for these details: found by WhatsApp number, then by email, or created.
+ * Details already on file are never overwritten from the form (anyone can type a number), except
+ * that a missing email is filled in and a ticked WhatsApp box switches WhatsApp on. A record found
+ * this way keeps its ID check and any block the owner set.
  */
-export async function upsertCustomer(authUserId: string, email: string, v: { fullName: string; phone: string }): Promise<Customer> {
+export async function findOrCreateCustomer(v: { fullName: string; phone: string; email: string | null; whatsapp: boolean }): Promise<Customer> {
   const db = createAdminClient();
-  const cols = "id, full_name, phone, email, verification, flag";
-  let { data: row } = await db.from("customers").select(cols).eq("auth_user_id", authUserId).maybeSingle();
-  if (!row) ({ data: row } = await db.from("customers").select(cols).eq("email", email.toLowerCase()).maybeSingle());
+  const email = v.email?.toLowerCase() || null;
+  let { data: row } = await db.from("customers").select(COLS).eq("phone", v.phone).order("created_at").limit(1).maybeSingle();
+  if (!row && email) ({ data: row } = await db.from("customers").select(COLS).eq("email", email).maybeSingle());
+
   if (row) {
-    const update = { auth_user_id: authUserId, phone: v.phone, ...(row.verification === "verified" ? {} : { full_name: v.fullName }) };
-    const { data, error } = await db.from("customers").update(update).eq("id", row.id).select(cols).single();
-    if (error) throw new Error(error.message);
-    row = data;
-  } else {
-    const { data, error } = await db
-      .from("customers")
-      .insert({ auth_user_id: authUserId, email: email.toLowerCase(), full_name: v.fullName, phone: v.phone })
-      .select(cols)
-      .single();
-    if (error) throw new Error(error.message);
-    row = data;
+    const update: Record<string, unknown> = {};
+    if (!row.email && email) {
+      const { count } = await db.from("customers").select("id", { count: "exact", head: true }).eq("email", email);
+      if (!count) update.email = email;
+    }
+    if (v.whatsapp && !row.whatsapp_opt_in) Object.assign(update, { whatsapp_opt_in: true, whatsapp_opt_in_at: new Date().toISOString() });
+    if (Object.keys(update).length) {
+      const { data, error } = await db.from("customers").update(update).eq("id", row.id).select(COLS).single();
+      if (error) throw new Error(error.message);
+      row = data;
+    }
+    return toCustomer(row as Row);
   }
-  return { id: row!.id, fullName: row!.full_name, phone: row!.phone, email: row!.email, verification: row!.verification, flag: row!.flag };
+
+  const { data, error } = await db
+    .from("customers")
+    .insert({
+      full_name: v.fullName,
+      phone: v.phone,
+      email,
+      whatsapp_opt_in: v.whatsapp,
+      whatsapp_opt_in_at: v.whatsapp ? new Date().toISOString() : null,
+    })
+    .select(COLS)
+    .single();
+  if (error) throw new Error(error.message);
+  return toCustomer(data as Row);
 }

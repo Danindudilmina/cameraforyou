@@ -5,7 +5,8 @@ import { getStaffSession } from "@/lib/auth";
 import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
 import { pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { formatDayTime, formatRs } from "@/lib/format";
-import { getSignedInCustomer, type Customer } from "@/lib/customer";
+import type { Customer } from "@/lib/customer";
+import { mineKey } from "./mine";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, windowDeadline } from "./rules";
@@ -34,7 +35,7 @@ export type BookingView = {
   accessTokenHash: string;
   isDemo: boolean;
   location: { name: string; slug: string; mapUrl: string | null };
-  customer: { id: string; fullName: string; phone: string; email: string; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
+  customer: { id: string; fullName: string; phone: string; email: string | null; whatsappOptIn: boolean; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
   items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; shortCode: string | null; inBox: string[]; itemStatus: string; returnedAt: string | null; inspectedAt: string | null }[];
   privateNotes: string | null;
   priceSnapshot: { discounts?: { min_days: number; percent: number }[]; grace_hours?: number } & Record<string, unknown>;
@@ -45,7 +46,7 @@ export type BookingView = {
 const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, advance_amount,
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug, map_url),
-  customers (id, full_name, phone, email, verification, flag, auth_user_id),
+  customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id),
   booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, returned_at, inspected_at, created_at, products (name, in_box), units (serial_number, label, short_code)),
   booking_events (to_status, created_at, reason),
   payments (id, kind, method, amount, status, slip_path, created_at, note)`;
@@ -79,7 +80,7 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     accessTokenHash: b.access_token_hash,
     isDemo: b.is_demo,
     location: { name: loc.name, slug: loc.slug, mapUrl: loc.map_url ?? null },
-    customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
+    customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, whatsappOptIn: Boolean(c.whatsapp_opt_in), verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
     items: [...(b.booking_items ?? [])]
       .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
       .map((i) => ({
@@ -109,11 +110,10 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
   };
 }
 
-/** Who may open a booking: the private link, the signed-in customer who owns it, or staff. */
+/** Who may open a booking: the private link, the phone it was booked on (saved key), or staff. */
 export async function canViewBooking(b: BookingView, token: string | null | undefined): Promise<"link" | "customer" | "staff" | null> {
   if (tokenMatches(token, b.accessTokenHash)) return "link";
-  const me = await getSignedInCustomer();
-  if (me && me.id === b.customer.id) return "customer";
+  if (tokenMatches(await mineKey(b.code), b.accessTokenHash)) return "customer";
   const staff = await getStaffSession();
   if (staff.ok && staff.session.role !== "partner") return "staff";
   return null;
@@ -154,7 +154,7 @@ const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
 // ---------------------------------------------------------------------------
 
 export type StartResult =
-  | { ok: true; code: string; needsId: boolean }
+  | { ok: true; code: string; id: string; needsId: boolean }
   | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "generic"; name?: string };
 
 /** Customers whose ID still has to be checked (or who the owner wants to approve each time). */
@@ -256,7 +256,7 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
     console.error("create_held_booking failed:", error.message);
     return { ok: false, reason: "generic" };
   }
-  return { ok: true, code: code as string, needsId: needsReview(customer) && needsIdUpload(customer) };
+  return { ok: true, code: code as string, id, needsId: needsReview(customer) && needsIdUpload(customer) };
 }
 
 // ---------------------------------------------------------------------------

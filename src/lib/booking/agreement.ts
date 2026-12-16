@@ -11,7 +11,7 @@ import { formatDayTime, formatRs } from "@/lib/format";
 
 export type AgreementInput = {
   code: string;
-  customer: { name: string; phone: string; email: string };
+  customer: { name: string; phone: string; email: string | null };
   id: { type: string; number: string | null; checked: boolean };
   pickupAt: Date;
   returnAt: Date;
@@ -117,7 +117,7 @@ export async function buildAgreementPdf(a: AgreementInput): Promise<Uint8Array> 
   if (a.terms.draft) w.text("DRAFT TERMS: not yet checked by a lawyer.", { bold: true, color: DANGER, gap: 4 });
 
   w.heading("Customer");
-  w.text(`${a.customer.name} · ${a.customer.phone} · ${a.customer.email}`);
+  w.text([a.customer.name, a.customer.phone, a.customer.email].filter(Boolean).join(" · "));
   w.text(`ID: original ${a.id.type.toUpperCase()} ${a.id.checked ? "checked at pickup" : "NOT checked"}${a.id.number ? `, number ${a.id.number}` : ""}`);
 
   w.heading("Rental");
