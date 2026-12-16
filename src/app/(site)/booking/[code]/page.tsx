@@ -4,7 +4,10 @@ import { CalendarPlus, CircleAlert, MapPin, MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ExtendRequest } from "@/components/site/ExtendRequest";
+import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import {
   CUSTOMER_CANCELLABLE,
@@ -91,6 +94,14 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           : fill(bt.cancelPartial, { amount: formatRs(refund.amount), percent: refund.percent, paid: formatRs(refund.paid) });
   const kParam = k ? `?k=${encodeURIComponent(k)}` : "";
   const showBring = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(s);
+  const db = createAdminClient();
+  const [{ data: ext }, { data: pickupDoc }] = await Promise.all([
+    db.from("extension_requests").select("new_return_at").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
+    db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle(),
+  ]);
+  const charges = b.payments.filter((p) => p.status === "confirmed" && (p.kind === "late_fee" || p.kind === "damage_charge"));
+  const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
+  const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
@@ -150,6 +161,12 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             {bt.map}
           </a>
         )}
+        {pickupDoc?.agreement_pdf_path && (
+          <a href={`/booking/${b.code}/agreement${kParam}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
+            <FileText aria-hidden className="size-5" />
+            {bt.agreement}
+          </a>
+        )}
         {!ENDED.includes(s) && (
           <a href={`/booking/${b.code}/calendar${kParam}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <CalendarPlus aria-hidden className="size-5" />
@@ -157,6 +174,29 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           </a>
         )}
       </section>
+
+      {ext && <p className="rounded-card border border-info/40 bg-[#EAF0F8] p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>}
+      {canExtend && <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} />}
+
+      {(s === "returned" || s === "closed") && (depositBack.length > 0 || charges.length > 0) && (
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+          <h2 className="font-semibold">{bt.settlementTitle}</h2>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular">
+            {charges.map((p) => (
+              <div key={p.id} className="contents">
+                <dt>{p.note?.replace(" (from deposit)", "") ?? bt.charged}</dt>
+                <dd className="text-right">{formatRs(p.amount)}</dd>
+              </div>
+            ))}
+            {depositBack.map((p) => (
+              <div key={p.id} className="contents font-semibold">
+                <dt>{p.status === "pending" ? bt.settlementOwed : bt.settlementBack}</dt>
+                <dd className="text-right">{formatRs(p.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {showBring && (
         <section className="flex flex-col gap-2">

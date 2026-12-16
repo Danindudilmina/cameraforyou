@@ -18,7 +18,21 @@ export type Email = {
   customerId?: string | null;
   /** Leave the body out of logs (login codes). */
   sensitive?: boolean;
+  /** The values filled into the wording; used again when the owner has edited this template. */
+  vars?: Record<string, string | number>;
+  attachments?: { filename: string; content: Uint8Array }[];
+  /** The log entry this message sends again. */
+  resendOf?: string | null;
 };
+
+/** Wording the owner edited in Settings → Messages (empty = built-in wording). */
+async function edited(template: string): Promise<{ subject: string; body: string } | null> {
+  const { data } = await createAdminClient().from("settings").select("value").eq("key", "message_templates").maybeSingle();
+  const t = (data?.value as Record<string, { subject?: string; body?: string }> | null)?.[template];
+  return t?.subject?.trim() && t?.body?.trim() ? { subject: t.subject, body: t.body } : null;
+}
+
+const fillVars = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 
 export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
@@ -51,8 +65,13 @@ function toPlain(text: string): string {
   return text.replace(/^Button: (.+?) \| (\S+)$/gm, "$1: $2");
 }
 
-export async function sendEmail(m: Email): Promise<{ ok: boolean; error?: string }> {
+export async function sendEmail(original: Email): Promise<{ ok: boolean; error?: string }> {
   const db = createAdminClient();
+  let m = original;
+  if (m.vars && !m.sensitive) {
+    const t = await edited(m.template);
+    if (t) m = { ...m, subject: fillVars(t.subject, m.vars), text: fillVars(t.body, m.vars) };
+  }
   const { data: log } = await db
     .from("message_log")
     .insert({
@@ -63,6 +82,8 @@ export async function sendEmail(m: Email): Promise<{ ok: boolean; error?: string
       booking_id: m.bookingId ?? null,
       customer_id: m.customerId ?? null,
       status: "queued",
+      body: m.sensitive ? null : m.text,
+      resend_of: m.resendOf ?? null,
     })
     .select("id")
     .single();
@@ -90,8 +111,9 @@ export async function sendEmail(m: Email): Promise<{ ok: boolean; error?: string
         subject: m.subject,
         text: toPlain(m.text),
         html: toHtml(m.text),
+        ...(m.attachments?.length ? { attachments: m.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString("base64") })) } : {}),
       }),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(20_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) return finish("failed", body.message ?? `HTTP ${res.status}`);

@@ -2,7 +2,13 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { cancelByCustomer, canViewBooking, loadBooking, recordSlip, slipFolder } from "@/lib/booking/service";
+import { revalidatePath } from "next/cache";
+import { cancelByCustomer, canViewBooking, facts, loadBooking, recordSlip, slipFolder } from "@/lib/booking/service";
+import { clashFor, priceForDates } from "@/lib/booking/changes";
+import { siteUrl } from "@/lib/booking/token";
+import { formatDayTime, formatRs } from "@/lib/format";
+import { ownerEmail, sendEmail } from "@/lib/messages/send";
+import { ownerEmails } from "@/lib/messages/templates";
 
 /** Only the booking's own customer (private link or signed in) may act on it here. */
 async function own(code: string, k: string | null) {
@@ -39,4 +45,53 @@ export async function cancelBooking(code: string, k: string | null): Promise<{ o
   if (!b) return { ok: false };
   const r = await cancelByCustomer(b, await getBookingSettings());
   return { ok: r.ok };
+}
+
+// ---------------------------------------------------------------------------
+// More time (extension requests): priced with the booking's own prices, checked for clashes.
+// ---------------------------------------------------------------------------
+
+const localTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+async function extensionCheck(code: string, k: string | null, newReturn: string) {
+  const b = await own(code, k);
+  if (!b || !["confirmed", "picked_up"].includes(b.status) || !localTime.test(newReturn)) return { ok: false as const, error: "generic" };
+  const ret = new Date(`${newReturn}:00+05:30`);
+  if (!(ret > new Date(b.returnAt))) return { ok: false as const, error: "tooLate" };
+  const settings = await getBookingSettings();
+  if (ret.getTime() - Date.now() > settings.maxDaysAhead * 86_400_000) return { ok: false as const, error: "notFree" };
+  const price = await priceForDates(b, new Date(b.pickupAt), ret);
+  const clash = await clashFor(b, new Date(b.pickupAt), ret);
+  return { ok: true as const, b, ret, days: price.days - b.chargedDays, fee: Math.max(0, price.fee - b.rentalFee), free: !clash };
+}
+
+export async function extensionQuote(code: string, k: string | null, newReturn: string): Promise<{ ok: true; days: number; fee: string; free: boolean } | { ok: false; error: string }> {
+  const r = await extensionCheck(code, k, newReturn);
+  if (!r.ok) return r;
+  return { ok: true, days: Math.max(1, r.days), fee: formatRs(r.fee), free: r.free };
+}
+
+export async function requestExtension(code: string, k: string | null, newReturn: string, note: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await extensionCheck(code, k, newReturn);
+  if (!r.ok) return r;
+  if (!r.free) return { ok: false, error: "notFree" };
+  const db = createAdminClient();
+  const { error } = await db.from("extension_requests").insert({
+    booking_id: r.b.id,
+    old_return_at: r.b.returnAt,
+    new_return_at: r.ret.toISOString(),
+    extra_days: Math.max(1, r.days),
+    extra_fee: r.fee,
+    customer_note: note.trim().slice(0, 500) || null,
+  });
+  if (error) return { ok: false, error: "generic" };
+  const f = facts(r.b);
+  await sendEmail({
+    ...ownerEmails.extensionRequest({ ...f, link: `${siteUrl()}/admin/bookings/${r.b.code}#extension` }, { customer: r.b.customer.fullName, until: formatDayTime(r.ret), days: Math.max(1, r.days), fee: formatRs(r.fee) }),
+    template: "owner_extension_request",
+    to: ownerEmail(),
+    bookingId: r.b.id,
+  });
+  revalidatePath(`/booking/${code}`);
+  return { ok: true };
 }

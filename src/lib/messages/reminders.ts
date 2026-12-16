@@ -1,0 +1,93 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { formatRs } from "@/lib/format";
+import { siteUrl } from "@/lib/booking/token";
+import { displayPhone } from "@/lib/booking/rules";
+import { getBookingSettings } from "@/lib/booking/quote";
+import { moneyState } from "@/lib/booking/counter";
+import { facts, loadBooking } from "@/lib/booking/service";
+import { ownerEmail, sendEmail } from "./send";
+import { customerEmails, ownerEmails } from "./templates";
+
+/*
+ * Scheduled reminders (spec 10), run every hour by the host's scheduler (vercel.json) or by
+ * `npm run reminders`. Each message goes out once per booking: the message log is checked first.
+ */
+
+const HOUR = 3_600_000;
+
+// A failed send (e.g. email not set up yet) doesn't count, so it is tried again next hour.
+async function alreadySent(bookingId: string, template: string): Promise<boolean> {
+  const { count } = await createAdminClient().from("message_log").select("id", { count: "exact", head: true }).eq("booking_id", bookingId).eq("template", template).neq("status", "failed");
+  return (count ?? 0) > 0;
+}
+
+export async function runReminders(now = new Date()) {
+  const db = createAdminClient();
+  const settings = await getBookingSettings();
+  const sent: Record<string, number> = { pickup_tomorrow: 0, return_soon: 0, overdue: 0, owner_overdue: 0, owner_next_affected: 0 };
+  const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
+
+  // Pickup tomorrow: about 24 hours before (not for bookings made at the last minute).
+  const { data: pickups } = await db
+    .from("bookings")
+    .select("id, code, created_at, pickup_at")
+    .eq("status", "confirmed")
+    .gt("pickup_at", now.toISOString())
+    .lte("pickup_at", new Date(now.getTime() + 24 * HOUR).toISOString());
+  for (const r of pickups ?? []) {
+    if (new Date(r.pickup_at).getTime() - new Date(r.created_at).getTime() < 24 * HOUR) continue;
+    if (await alreadySent(r.id, "pickup_tomorrow")) continue;
+    const b = await loadBooking(r.code);
+    if (!b) continue;
+    const m = moneyState(b.rentalFee, b.payments);
+    await sendEmail({ ...customerEmails.pickupTomorrow(facts(b), { deposit: formatRs(b.depositTotal), balance: formatRs(m.rentalOwed) }), template: "pickup_tomorrow", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+    sent.pickup_tomorrow++;
+  }
+
+  // Return in 3 hours.
+  const { data: soon } = await db
+    .from("bookings")
+    .select("id, code")
+    .eq("status", "picked_up")
+    .gt("return_at", now.toISOString())
+    .lte("return_at", new Date(now.getTime() + 3 * HOUR).toISOString());
+  for (const r of soon ?? []) {
+    if (await alreadySent(r.id, "return_soon")) continue;
+    const b = await loadBooking(r.code);
+    if (!b) continue;
+    await sendEmail({ ...customerEmails.returnSoon(facts(b)), template: "return_soon", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+    sent.return_soon++;
+  }
+
+  // Overdue after the grace period: the customer and the owner, once.
+  const { data: late } = await db
+    .from("bookings")
+    .select("id, code")
+    .eq("status", "picked_up")
+    .lt("return_at", new Date(now.getTime() - settings.graceHours * HOUR).toISOString());
+  for (const r of late ?? []) {
+    const b = await loadBooking(r.code);
+    if (!b) continue;
+    if (!(await alreadySent(r.id, "overdue"))) {
+      await sendEmail({ ...customerEmails.overdue(facts(b)), template: "overdue", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+      sent.overdue++;
+    }
+    if (!(await alreadySent(r.id, "owner_overdue"))) {
+      await sendEmail({ ...ownerEmails.overdue({ ...facts(b), link: adminLink(b.code) }, { customer: b.customer.fullName, phone: displayPhone(b.customer.phone) }), template: "owner_overdue", to: ownerEmail(), bookingId: b.id });
+      sent.owner_overdue++;
+    }
+  }
+
+  // Overdue gear kept unavailable; alert the owner when the next booking needs the same unit.
+  const { data: blocked } = await db.rpc("extend_overdue");
+  for (const x of (blocked ?? []) as { booking_code: string; blocked_by: string }[]) {
+    const b = await loadBooking(x.booking_code);
+    if (!b) continue;
+    const template = `owner_next_affected:${x.blocked_by}`;
+    if (await alreadySent(b.id, template)) continue;
+    await sendEmail({ ...ownerEmails.nextAffected({ ...facts(b), link: adminLink(b.code) }, { customer: b.customer.fullName, next: x.blocked_by }), template, to: ownerEmail(), bookingId: b.id });
+    sent.owner_next_affected++;
+  }
+  return sent;
+}

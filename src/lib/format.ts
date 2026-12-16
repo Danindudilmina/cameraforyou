@@ -100,3 +100,10 @@ export function formatSriLankanMobile(e164: string): string {
   const n = e164.replace(/^\+94/, "0");
   return `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
 }
+
+/** Value for a datetime-local field, in Colombo time: "2026-12-22T10:00". */
+export function colomboLocalInput(date: Date): string {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
+  const g = (t: Intl.DateTimeFormatPartTypes) => p.find((x) => x.type === t)?.value ?? "";
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
+}

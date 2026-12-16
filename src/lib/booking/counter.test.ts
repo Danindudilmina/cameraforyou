@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { feeForDays, lateFee, moneyState, settleDeposit, type LedgerLine } from "./counter";
+
+const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
+
+describe("lateFee", () => {
+  it("is free inside the grace period", () => {
+    expect(lateFee(at(0), at(2), 2, 8000).fee).toBe(0);
+    expect(lateFee(at(0), at(-5), 2, 8000).fee).toBe(0);
+  });
+  it("charges one day for each started 24 hours after the grace", () => {
+    expect(lateFee(at(0), at(2.1), 2, 8000)).toMatchObject({ days: 1, fee: 8000 });
+    expect(lateFee(at(0), at(26), 2, 8000)).toMatchObject({ days: 1, fee: 8000 });
+    expect(lateFee(at(0), at(26.5), 2, 8000)).toMatchObject({ days: 2, fee: 16000 });
+  });
+  it("uses the daily total of every item", () => {
+    expect(lateFee(at(0), at(10), 2, 8000 + 400).fee).toBe(8400);
+  });
+});
+
+describe("moneyState", () => {
+  const lines: LedgerLine[] = [
+    { kind: "advance", method: "bank_transfer", amount: 4800, status: "confirmed" },
+    { kind: "advance", method: "bank_transfer", amount: 4800, status: "rejected" },
+    { kind: "balance", method: "cash", amount: 11200, status: "confirmed" },
+    { kind: "deposit_in", method: "cash", amount: 25000, status: "confirmed" },
+  ];
+  it("counts rental money and the deposit separately", () => {
+    expect(moneyState(16000, lines)).toEqual({ rentalPaid: 16000, rentalOwed: 0, depositHeld: 25000, owedBack: 0 });
+  });
+  it("lowers the deposit held by charges taken out of it and by deposit given back", () => {
+    const after = [
+      ...lines,
+      { kind: "late_fee", method: "adjustment", amount: 8000, status: "confirmed" },
+      { kind: "deposit_out", method: "bank_transfer", amount: 17000, status: "pending" },
+    ];
+    expect(moneyState(16000, after)).toMatchObject({ depositHeld: 17000, owedBack: 17000 });
+    after[after.length - 1] = { ...after[after.length - 1], status: "confirmed" };
+    expect(moneyState(16000, after)).toMatchObject({ depositHeld: 0, owedBack: 0 });
+  });
+  it("shows rental still owed after an extension", () => {
+    expect(moneyState(24000, lines).rentalOwed).toBe(8000);
+  });
+});
+
+describe("settleDeposit", () => {
+  it("gives the whole deposit back when nothing is charged", () => {
+    const r = settleDeposit(25000, [], "cash");
+    expect(r).toMatchObject({ depositBack: 25000, customerPays: 0 });
+    expect(r.entries).toEqual([{ kind: "deposit_out", method: "cash", amount: 25000, note: "Deposit back" }]);
+  });
+  it("takes charges out of the deposit first", () => {
+    const r = settleDeposit(25000, [{ kind: "late_fee", amount: 8000, note: "Late" }, { kind: "damage_charge", amount: 2000, note: "Scratch" }], "bank_transfer");
+    expect(r).toMatchObject({ depositBack: 15000, customerPays: 0, charged: 10000 });
+    expect(r.entries.map((e) => [e.kind, e.method, e.amount])).toEqual([
+      ["late_fee", "adjustment", 8000],
+      ["damage_charge", "adjustment", 2000],
+      ["deposit_out", "bank_transfer", 15000],
+    ]);
+  });
+  it("asks the customer for what the deposit does not cover", () => {
+    const r = settleDeposit(5000, [{ kind: "damage_charge", amount: 12000, note: "Cracked screen" }], "cash");
+    expect(r).toMatchObject({ depositBack: 0, customerPays: 7000 });
+    expect(r.entries.map((e) => [e.method, e.amount])).toEqual([
+      ["adjustment", 5000],
+      ["cash", 7000],
+    ]);
+  });
+  it("balances: charges + deposit back = deposit held + customer pays", () => {
+    for (const held of [0, 3000, 25000]) {
+      const r = settleDeposit(held, [{ kind: "balance", amount: 4000, note: "x" }, { kind: "late_fee", amount: 8000, note: "y" }], "cash");
+      expect(r.charged + r.depositBack).toBe(held + r.customerPays);
+    }
+  });
+});
+
+describe("feeForDays", () => {
+  const tiers = [{ min_days: 3, percent: 10 }, { min_days: 7, percent: 25 }];
+  it("prices each item with the booking's discounts", () => {
+    expect(feeForDays([8000], 2, tiers)).toBe(16000);
+    expect(feeForDays([8000, 400], 3, tiers)).toBe(21600 + 1080);
+  });
+});

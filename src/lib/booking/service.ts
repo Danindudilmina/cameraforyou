@@ -35,16 +35,18 @@ export type BookingView = {
   isDemo: boolean;
   location: { name: string; slug: string };
   customer: { id: string; fullName: string; phone: string; email: string; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
-  items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null }[];
+  items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; inBox: string[]; itemStatus: string }[];
+  privateNotes: string | null;
+  priceSnapshot: { discounts?: { min_days: number; percent: number }[]; grace_hours?: number } & Record<string, unknown>;
   events: { toStatus: BookingStatus; createdAt: string; reason: string | null }[];
   payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null }[];
 };
 
 const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, advance_amount,
-  deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo,
+  deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug),
   customers (id, full_name, phone, email, verification, flag, auth_user_id),
-  booking_items (id, product_id, daily_price, deposit, line_total, unit_id, products (name)),
+  booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, created_at, products (name, in_box), units (serial_number, label)),
   booking_events (to_status, created_at, reason),
   payments (id, kind, method, amount, status, slip_path, created_at, note)`;
 
@@ -78,15 +80,23 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     isDemo: b.is_demo,
     location: { name: loc.name, slug: loc.slug },
     customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
-    items: (b.booking_items ?? []).map((i) => ({
-      id: i.id,
-      productId: i.product_id,
-      name: one(i.products)?.name ?? "",
-      dailyPrice: i.daily_price,
-      deposit: i.deposit,
-      lineTotal: i.line_total,
-      unitId: i.unit_id,
-    })),
+    items: [...(b.booking_items ?? [])]
+      .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
+      .map((i) => ({
+        id: i.id,
+        productId: i.product_id,
+        name: one(i.products)?.name ?? "",
+        dailyPrice: i.daily_price,
+        deposit: i.deposit,
+        lineTotal: i.line_total,
+        unitId: i.unit_id,
+        serial: one(i.units)?.serial_number ?? null,
+        unitLabel: one(i.units)?.label ?? null,
+        inBox: one(i.products)?.in_box ?? [],
+        itemStatus: i.item_status,
+      })),
+    privateNotes: b.private_notes,
+    priceSnapshot: (b.price_snapshot ?? {}) as BookingView["priceSnapshot"],
     events: [...(b.booking_events ?? [])]
       .sort((x, y) => x.created_at.localeCompare(y.created_at))
       .map((e) => ({ toStatus: e.to_status, createdAt: e.created_at, reason: e.reason })),

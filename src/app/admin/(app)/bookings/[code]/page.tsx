@@ -1,39 +1,63 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, FileText, MessageCircle, Phone } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
+import { moneyState } from "@/lib/booking/counter";
 import { itemLines, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
 import { bookingUrl } from "@/lib/booking/token";
+import { waChoices } from "@/lib/admin/whatsapp";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { ButtonLink } from "@/components/ui/Button";
 import { BookingDecisions } from "@/components/admin/BookingDecisions";
+import {
+  DatesForm,
+  DiscountForm,
+  ExtensionDecision,
+  MoneySentButton,
+  NoShowButton,
+  NotesForm,
+  ResendButton,
+  SwapUnit,
+} from "@/components/admin/BookingTools";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Booking" };
 
 const FIVE_MIN = 300;
+const BEFORE_PICKUP = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"];
 
-export default async function AdminBookingPage({ params }: PageProps<"/admin/bookings/[code]">) {
+export default async function AdminBookingPage({ params, searchParams }: PageProps<"/admin/bookings/[code]">) {
   const me = await requireStaff(["owner", "staff"]);
   const { code } = await params;
+  const sp = await searchParams;
   const b = await loadBooking(code.toUpperCase());
   if (!b) notFound();
   const t = getMessages();
   const a = t.admin.bookings;
+  const x = t.admin.extra;
   const db = createAdminClient();
   const settings = await getBookingSettings();
-  const { data: extra } = await db.from("bookings").select("purpose, customer_note").eq("id", b.id).single();
+  const isOwner = me.role === "owner";
+  const now = new Date();
+
+  const [{ data: extra }, { data: ext }, { data: msgs }, { data: pickupHandover }] = await Promise.all([
+    db.from("bookings").select("purpose, customer_note").eq("id", b.id).single(),
+    db.from("extension_requests").select("id, new_return_at, extra_days, extra_fee, customer_note").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
+    db.from("message_log").select("id, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
+    db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle(),
+  ]);
 
   // ID photos: owner only, short-lived links, every view logged.
   let id: { type: "nic" | "passport"; photos: { label: string; url: string }[] } | null = null;
-  if (me.role === "owner" && b.status === "awaiting_review") {
+  if (isOwner && b.status === "awaiting_review") {
     const { data: doc } = await db
       .from("identity_documents")
       .select("id, doc_type, front_path, back_path, selfie_path")
@@ -61,7 +85,43 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
     slipUrl = data?.signedUrl ?? null;
     await db.from("audit_log").insert({ actor_id: me.userId, action: "slip.view", entity: "payments", entity_id: slip.id, details: { booking: b.code } });
   }
-  const wa = `https://wa.me/${b.customer.phone.replace(/^\+/, "")}?text=${encodeURIComponent(fill(t.booking.whatsappMessage, { code: b.code }).replace("About my booking", "About your booking"))}`;
+  let agreementUrl: string | null = null;
+  if (pickupHandover?.agreement_pdf_path) {
+    const { data } = await db.storage.from("agreements").createSignedUrl(pickupHandover.agreement_pdf_path, FIVE_MIN);
+    agreementUrl = data?.signedUrl ?? null;
+  }
+
+  // Other free units of the same gear, for a swap before pickup.
+  const swaps = new Map<string, { id: string; label: string }[]>();
+  if (BEFORE_PICKUP.includes(b.status)) {
+    const productIds = [...new Set(b.items.map((i) => i.productId))];
+    const end = new Date(new Date(b.returnAt).getTime() + settings.prepGapHours * 3_600_000);
+    const [{ data: units }, { data: busy }] = await Promise.all([
+      db.from("units").select("id, product_id, serial_number, label, condition").in("product_id", productIds).eq("active", true).is("archived_at", null),
+      db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${b.pickupAt},${end.toISOString()})`),
+    ]);
+    const taken = new Set((busy ?? []).map((r) => r.unit_id));
+    for (const i of b.items) {
+      swaps.set(
+        i.id,
+        (units ?? [])
+          .filter((u) => u.product_id === i.productId && u.id !== i.unitId && !taken.has(u.id) && !["retired", "needs_repair"].includes(u.condition))
+          .map((u) => ({ id: u.id, label: u.label ? `${u.label} · ${u.serial_number}` : u.serial_number })),
+      );
+    }
+  }
+
+  const money = moneyState(b.rentalFee, b.payments);
+  const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
+  const wa = waChoices(b, now, money.owedBack);
+  const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : null;
+
+  const main =
+    b.status === "confirmed"
+      ? { href: `/admin/bookings/${b.code}/pickup`, label: t.admin.today.startPickup }
+      : b.status === "picked_up"
+        ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.today.startReturn }
+        : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -69,15 +129,25 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
         <ArrowLeft aria-hidden className="size-5" />
         {a.back}
       </Link>
+      {done && (
+        <p role="status" className="rounded-card border border-success/30 bg-[#EAF4EE] p-3 font-semibold text-success">
+          {done}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold">
           {b.customer.fullName} <span className="tracking-wide text-muted">{b.code}</span>
         </h1>
         <div className="flex flex-wrap gap-2">
-          <StatusLabel tone="info">{t.booking.statusHeading[b.status]}</StatusLabel>
+          <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
           {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
         </div>
       </div>
+      {main && (
+        <ButtonLink href={main.href} size="lg" className="md:max-w-sm">
+          {main.label}
+        </ButtonLink>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
@@ -89,16 +159,33 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
                 <Phone aria-hidden className="size-5" />
                 {a.call} {displayPhone(b.customer.phone)}
               </a>
-              <a href={wa} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
-                <MessageCircle aria-hidden className="size-5" />
-                {a.whatsapp}
-              </a>
             </div>
-            {extra?.purpose && <p><span className="text-muted">{a.purpose}:</span> {extra.purpose}</p>}
-            {extra?.customer_note && <p><span className="text-muted">{a.note}:</span> {extra.customer_note}</p>}
+            {wa.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-sm text-muted">{x.whatsappTitle}</span>
+                <div className="flex flex-wrap gap-2">
+                  {wa.map((w) => (
+                    <a key={w.kind} href={w.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                      <MessageCircle aria-hidden className="size-5" />
+                      {w.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+            {extra?.purpose && (
+              <p>
+                <span className="text-muted">{a.purpose}:</span> {extra.purpose}
+              </p>
+            )}
+            {extra?.customer_note && (
+              <p>
+                <span className="text-muted">{a.note}:</span> {extra.customer_note}
+              </p>
+            )}
           </section>
 
-          <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+          <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <ul className="font-semibold">
               {itemLines(b).map((l) => (
                 <li key={l}>{l}</li>
@@ -107,8 +194,39 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
             <p className="tabular">
               {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
             </p>
+            <div className="flex flex-col gap-2 border-t border-line pt-3">
+              <h3 className="font-semibold">{x.units}</h3>
+              {b.items.map((i) => (
+                <div key={i.id} className="flex flex-col gap-1">
+                  <span className="tabular">
+                    {i.name} · {i.unitLabel ? `${i.unitLabel} · ` : ""}
+                    {i.serial ?? t.admin.today.unitNotSet}
+                    {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
+                  </span>
+                  {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                </div>
+              ))}
+            </div>
+            {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
+                {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
+              </div>
+            )}
+          </section>
+
+          {ext && (
+            <section id="extension" className="flex flex-col gap-2 rounded-card border-2 border-info/40 bg-surface p-4">
+              <h2 className="font-semibold">{x.extensionTitle}</h2>
+              <p>{fill(x.extensionAsk, { when: formatDayTime(new Date(ext.new_return_at)), days: ext.extra_days, fee: formatRs(ext.extra_fee) })}</p>
+              {ext.customer_note && <p className="text-muted">{ext.customer_note}</p>}
+              {isOwner && <ExtensionDecision code={b.code} requestId={ext.id} />}
+            </section>
+          )}
+
+          <section id="money" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+            <h2 className="font-semibold">{t.admin.money.title}</h2>
             <MoneySummary
-              className="mt-2"
               days={b.chargedDays}
               rentalFee={b.rentalFee}
               discount={b.discount}
@@ -117,6 +235,26 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
               depositTotal={b.depositTotal}
               paid={paidAdvance(b)}
             />
+            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3 tabular">
+              <dt>{t.admin.counter.rentalOwed}</dt>
+              <dd className="text-right">{formatRs(money.rentalOwed)}</dd>
+              <dt>{t.admin.counter.depositHeld}</dt>
+              <dd className="text-right">{formatRs(money.depositHeld)}</dd>
+            </dl>
+            {owedBack.map((p) => (
+              <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-[#EAF0F8] p-3">
+                <span className="font-semibold">
+                  {fill(t.admin.money.sendBack, { amount: formatRs(p.amount) })} · {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? p.method}
+                </span>
+                <MoneySentButton code={b.code} paymentId={p.id} label={t.admin.money.markSent} />
+              </div>
+            ))}
+            {agreementUrl && (
+              <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+                <FileText aria-hidden className="size-5" />
+                {t.admin.counter.agreement}
+              </a>
+            )}
           </section>
 
           <section className="flex flex-col gap-2">
@@ -128,16 +266,18 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
                 {b.payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
                     <span>
-                      {a.paymentKind[p.kind]} · {formatDayTime(new Date(p.createdAt))}
+                      {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
                     </span>
                     <span className="flex items-center gap-2 tabular">
-                      {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>
+                      {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>
                     </span>
                   </li>
                 ))}
               </ul>
             )}
           </section>
+
+          <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
 
           <section className="flex flex-col gap-2">
             <h2 className="font-semibold">{t.booking.timeline}</h2>
@@ -153,19 +293,39 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
               ))}
             </ol>
           </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-semibold">{x.messages}</h2>
+            <ul className="flex flex-col gap-1">
+              {(msgs ?? []).map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{m.subject ?? m.template}</span>
+                    <span className="text-sm text-muted tabular">
+                      {formatDayTime(new Date(m.created_at))} · {m.status === "sent" ? x.sentOk : m.status === "failed" ? x.failed : x.queued}
+                    </span>
+                  </span>
+                  {m.body && <ResendButton code={b.code} logId={m.id} />}
+                </li>
+              ))}
+            </ul>
+          </section>
           <a href={bookingUrl(b.code, b.id)} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
             {a.openCustomerView}
           </a>
         </div>
 
-        <BookingDecisions
-          code={b.code}
-          status={b.status}
-          isOwner={me.role === "owner"}
-          id={id}
-          idVerified={b.customer.verification === "verified"}
-          slip={slip ? { amount: formatRs(slip.amount), url: slipUrl, isPdf: Boolean(slip.slipPath?.endsWith(".pdf")) } : null}
-        />
+        <div className="flex flex-col gap-5">
+          <BookingDecisions
+            code={b.code}
+            status={b.status}
+            isOwner={isOwner}
+            id={id}
+            idVerified={b.customer.verification === "verified"}
+            slip={slip ? { amount: formatRs(slip.amount), url: slipUrl, isPdf: Boolean(slip.slipPath?.endsWith(".pdf")) } : null}
+          />
+          {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}
+        </div>
       </div>
     </div>
   );

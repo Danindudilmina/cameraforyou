@@ -1,0 +1,16 @@
+import { timingSafeEqual } from "node:crypto";
+import { runReminders } from "@/lib/messages/reminders";
+
+/**
+ * Hourly reminders. Called by the host's scheduler with "Authorization: Bearer <CRON_SECRET>"
+ * (Vercel cron sends this header), or by `npm run reminders`.
+ */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return Response.json({ error: "CRON_SECRET is not set" }, { status: 503 });
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return new Response("Unauthorized", { status: 401 });
+  const sent = await runReminders();
+  return Response.json({ ok: true, sent }, { headers: { "Cache-Control": "no-store" } });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
+import { Check, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -17,14 +17,23 @@ type Json = Record<string, unknown>;
 export function SettingsEditor({ rows, canEdit }: { rows: SettingRow[]; canEdit: boolean }) {
   const t = useMessages().admin.settings;
   const byKey = new Map(rows.map((r) => [r.key, r]));
+  const groups = groupOrder.filter((g) => settingLayout.some((s) => s.group === g && byKey.has(s.key)));
   return (
     <div className="flex flex-col gap-10">
+      {/* Long page: jump straight to a section. */}
+      <nav aria-label={t.jumpTo} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar">
+        {groups.map((g) => (
+          <a key={g} href={`#g-${g}`} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
+            {t.groups[g]}
+          </a>
+        ))}
+      </nav>
       {groupOrder.map((group) => {
         const items = settingLayout.filter((s) => s.group === group && byKey.has(s.key));
         if (!items.length) return null;
         return (
-          <section key={group} aria-labelledby={`g-${group}`} className="flex flex-col gap-4">
-            <h2 id={`g-${group}`} className="text-xl font-bold">
+          <section key={group} id={`g-${group}`} aria-labelledby={`g-${group}-h`} className="flex scroll-mt-32 flex-col gap-4">
+            <h2 id={`g-${group}-h`} className="text-xl font-bold">
               {t.groups[group]}
             </h2>
             <div className="grid gap-4 md:grid-cols-2">
@@ -81,9 +90,14 @@ function SettingCard({ row, editor, canEdit }: { row: SettingRow; editor: Editor
         <>
           <Checkbox label={t.confirmBox} checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={pending} />
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.save} disabled={!dirty}>
-              {t.save}
-            </Button>
+            {dirty && (
+              <>
+                <span className="text-sm font-medium">{t.unsaved}</span>
+                <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.save}>
+                  {t.save} {item.label.toLowerCase()}
+                </Button>
+              </>
+            )}
             {result && (
               <p role={result.ok ? "status" : "alert"} className={cn("flex items-start gap-1.5 text-sm font-medium", result.ok ? "text-success" : "text-danger")}>
                 {!result.ok && <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
@@ -135,7 +149,10 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
                   return (
                     <label
                       key={d}
-                      className="flex min-h-11 min-w-12 cursor-pointer items-center justify-center rounded-card border border-line px-2 font-medium has-checked:border-magenta has-checked:bg-magenta-tint has-focus-visible:outline-2 has-focus-visible:outline-magenta"
+                      className={cn(
+                        "flex min-h-11 min-w-16 cursor-pointer flex-col items-center justify-center rounded-card border px-2 py-1 leading-tight font-semibold has-focus-visible:outline-2 has-focus-visible:outline-magenta",
+                        on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted",
+                      )}
                     >
                       <input
                         type="checkbox"
@@ -145,7 +162,11 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
                           onChange({ ...obj, [editor.weekdays!]: on ? days.filter((x) => x !== day) : [...days, day].sort() })
                         }
                       />
-                      {d}
+                      <span>{d}</span>
+                      <span className="flex items-center gap-0.5 text-xs font-normal">
+                        {on ? <Check aria-hidden className="size-3" /> : null}
+                        {on ? t.open : t.closed}
+                      </span>
                     </label>
                   );
                 })}
@@ -172,7 +193,7 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
               </Button>
             </div>
           ))}
-          <Button variant="secondary" className="self-start" onClick={() => onChange([...rows, editor.newRow])}>
+          <Button variant="secondary" className="self-start whitespace-nowrap" onClick={() => onChange([...rows, editor.newRow])}>
             <Plus aria-hidden className="size-4" /> {t.add}
           </Button>
         </div>
@@ -295,6 +316,7 @@ function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unkno
         </div>
         <Button
           variant="secondary"
+          className="shrink-0 whitespace-nowrap"
           disabled={!draft || dates.includes(draft)}
           onClick={() => {
             onChange([...dates, draft].sort());

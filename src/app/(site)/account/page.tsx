@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, RotateCcw } from "lucide-react";
+import { one } from "@/lib/cn";
 import { getMessages } from "@/i18n";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDayTime } from "@/lib/format";
@@ -14,7 +15,7 @@ import { AccountSignIn } from "@/components/site/AccountSignIn";
 import { PageLoading } from "@/components/site/PageLoading";
 import { SavedList, type SavedItem } from "@/components/site/SavedList";
 import { productHref } from "@/components/site/GearGrid";
-import { accountSignOut } from "./actions";
+import { accountSignOut, bookAgain } from "./actions";
 
 export const metadata: Metadata = { title: getMessages().account.title, robots: { index: false } };
 
@@ -62,7 +63,7 @@ async function Account() {
   const { data: bookings } = customer
     ? await createAdminClient()
         .from("bookings")
-        .select("code, status, pickup_at")
+        .select("code, status, pickup_at, booking_items (products (name))")
         .eq("customer_id", customer.id)
         .neq("status", "held")
         .order("pickup_at", { ascending: false })
@@ -88,6 +89,14 @@ async function Account() {
                   <StatusLabel tone="neutral">{t.booking.statusHeading[b.status as BookingStatus]}</StatusLabel>
                   <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
                 </Link>
+                {["closed", "returned", "cancelled", "expired", "no_show"].includes(b.status) && (
+                  <form action={bookAgain.bind(null, b.code)} className="mt-1">
+                    <button type="submit" className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
+                      <RotateCcw aria-hidden className="size-4" />
+                      {t.booking.bookAgain}: {[...new Set((b.booking_items ?? []).map((i) => one(i.products)?.name).filter(Boolean))].join(", ")}
+                    </button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>

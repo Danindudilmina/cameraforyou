@@ -26,7 +26,7 @@ type Vars = Record<string, string | number>;
 
 function build(t: { subject: string; body: string }, b: BookingFacts, vars: Vars = {}) {
   const all = { ...b, summary: summary(b), ...vars };
-  return { subject: fill(t.subject, all), text: fill(t.body, all) };
+  return { subject: fill(t.subject, all), text: fill(t.body, all), vars: all };
 }
 
 export const customerEmails = {
@@ -37,6 +37,15 @@ export const customerEmails = {
   slipRejected: (b: BookingFacts, v: { reason: string; deadline: string }) => build(e().slipRejected, b, v),
   rejected: (b: BookingFacts, v: { reason: string }) => build(e().rejected, b, v),
   cancelled: (b: BookingFacts, v: { refund: number; refundText: string }) => build(e().cancelled, b, { refund: v.refundText }),
+  pickedUp: (b: BookingFacts, v: { deposit: string }) => build(e().pickedUp, b, v),
+  returned: (b: BookingFacts, v: { settlement: string }) => build(e().returned, b, v),
+  depositSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().depositSent, b, v),
+  refundSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().refundSent, b, v),
+  pickupTomorrow: (b: BookingFacts, v: { deposit: string; balance: string }) => build(e().pickupTomorrow, b, v),
+  returnSoon: (b: BookingFacts) => build(e().returnSoon, b),
+  overdue: (b: BookingFacts) => build(e().overdue, b),
+  extensionApproved: (b: BookingFacts, v: { fee: string }) => build(e().extensionApproved, b, v),
+  extensionDeclined: (b: BookingFacts, v: { reason: string }) => build(e().extensionDeclined, b, v),
 };
 
 export const ownerEmails = {
@@ -44,6 +53,9 @@ export const ownerEmails = {
   newBooking: (b: BookingFacts, v: { customer: string; phone: string; advance: string; deadline: string }) => build(e().owner.newBooking, b, v),
   slipUploaded: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.slipUploaded, b, v),
   cancelled: (b: BookingFacts, v: { customer: string; refund: string }) => build(e().owner.cancelled, b, v),
+  overdue: (b: BookingFacts, v: { customer: string; phone: string }) => build(e().owner.overdue, b, v),
+  nextAffected: (b: BookingFacts, v: { customer: string; next: string }) => build(e().owner.nextAffected, b, v),
+  extensionRequest: (b: BookingFacts, v: { customer: string; until: string; days: number; fee: string }) => build(e().owner.extensionRequest, b, v),
 };
 
 export function refundText(amount: string | null): string {

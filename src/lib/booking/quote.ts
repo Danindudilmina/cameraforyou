@@ -24,6 +24,8 @@ export type BookingSettings = {
   bank: { bank: string; branch: string; account_name: string; account_number: string };
   payhereEnabled: boolean;
   idRetentionDays: number;
+  prepGapHours: number;
+  maxDaysAhead: number;
 };
 
 export async function getBookingSettings(): Promise<BookingSettings> {
@@ -43,6 +45,8 @@ export async function getBookingSettings(): Promise<BookingSettings> {
     bank: (v.bank_details as BookingSettings["bank"]) ?? { bank: "", branch: "", account_name: "", account_number: "" },
     payhereEnabled: v.payhere_enabled === true,
     idRetentionDays: (v.id_image_retention_days as number) ?? 90,
+    prepGapHours: (v.prep_gap_hours as number) ?? 2,
+    maxDaysAhead: (v.max_days_ahead as number) ?? 90,
   };
 }
 

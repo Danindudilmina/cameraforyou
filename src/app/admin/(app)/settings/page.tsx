@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Mail } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settingKeys } from "@/lib/settings/definitions";
@@ -36,6 +38,12 @@ export default async function SettingsPage() {
         </div>
         {confirmedCount < rows.length && <p className="text-sm">{t.launchBlocked}</p>}
         {session.role !== "owner" && <p className="text-sm text-muted">{t.readOnly}</p>}
+        {session.role === "owner" && (
+          <Link href="/admin/settings/messages" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+            <Mail aria-hidden className="size-5" />
+            {getMessages().admin.messagesEditor.link}
+          </Link>
+        )}
       </div>
       <SettingsEditor rows={rows} canEdit={session.role === "owner"} />
     </div>

@@ -2,7 +2,8 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { Plus, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -51,7 +52,16 @@ export function UnitsManager({ productId, units, locations }: Props) {
                 {u.isDemo && <StatusLabel tone="info">DEMO</StatusLabel>}
                 {u.purchaseCost && <span className="text-sm text-muted tabular">{formatRs(Number(u.purchaseCost))}</span>}
               </summary>
-              <div className="border-t border-line p-3">
+              <div className="flex flex-col gap-3 border-t border-line p-3">
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/admin/units/${u.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                    {t.history}
+                  </Link>
+                  <a href={`/admin/units/${u.id}/label`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                    <QrCode aria-hidden className="size-5" />
+                    {t.qrLabel}
+                  </a>
+                </div>
                 <UnitForm productId={productId} unit={u} locations={locations} />
               </div>
             </details>

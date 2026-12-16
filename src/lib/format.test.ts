@@ -92,3 +92,11 @@ describe("calendar arithmetic", () => {
     expect(shortDayLabel("2026-12-19")).toBe("Sat 19 Dec");
   });
 });
+
+import { colomboLocalInput } from "./format";
+describe("colomboLocalInput", () => {
+  it("shows Colombo time for datetime fields", () => {
+    expect(colomboLocalInput(new Date("2026-12-22T04:30:00Z"))).toBe("2026-12-22T10:00");
+    expect(colomboLocalInput(new Date("2026-12-31T20:00:00Z"))).toBe("2027-01-01T01:30");
+  });
+});

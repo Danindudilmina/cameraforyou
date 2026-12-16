@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GearImport } from "@/components/admin/GearImport";
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
@@ -112,10 +113,13 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
       )}
 
       {/* A file download, not a page: a plain link is right here. */}
-      <a href="/admin/gear/export" download className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+      <div className="flex flex-wrap gap-x-6">
+        <a href="/admin/gear/export" download className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
         <Download aria-hidden className="size-5" />
         {t.exportCsv}
       </a>
+        <GearImport />
+      </div>
     </div>
   );
 }

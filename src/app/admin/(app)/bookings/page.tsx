@@ -7,6 +7,7 @@ import { one } from "@/lib/cn";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { inputClass } from "@/components/ui/styles";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -14,10 +15,76 @@ export const metadata: Metadata = { title: "Bookings" };
 
 type Row = { code: string; status: BookingStatus; pickup_at: string; rental_fee: number; is_demo: boolean; customers: { full_name: string } | { full_name: string }[] | null };
 
-export default async function AdminBookingsPage() {
+const STATUSES: BookingStatus[] = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up", "returned", "closed", "cancelled", "rejected", "expired", "no_show"];
+
+async function search(q: string, status: string | null): Promise<Row[]> {
+  const db = createAdminClient();
+  const term = q.replace(/[%_,()*]/g, " ").trim();
+  const digits = term.replace(/\D/g, "");
+  const ids = new Set<string>();
+  if (term) {
+    const [{ data: byCode }, { data: people }, { data: gear }] = await Promise.all([
+      db.from("bookings").select("id").ilike("code", `%${term}%`).limit(50),
+      db.from("customers").select("id").or(`full_name.ilike.%${term}%,email.ilike.%${term}%${digits.length >= 4 ? `,phone.ilike.%${digits.slice(-9)}%` : ""}`).limit(50),
+      db.from("products").select("id").ilike("name", `%${term}%`).limit(50),
+    ]);
+    for (const r of byCode ?? []) ids.add(r.id);
+    if (people?.length) for (const r of (await db.from("bookings").select("id").in("customer_id", people.map((p) => p.id)).limit(100)).data ?? []) ids.add(r.id);
+    if (gear?.length) for (const r of (await db.from("booking_items").select("booking_id").in("product_id", gear.map((p) => p.id)).limit(200)).data ?? []) ids.add(r.booking_id);
+    if (!ids.size) return [];
+  }
+  let query = db.from("bookings").select("code, status, pickup_at, rental_fee, is_demo, customers (full_name)").neq("status", "held");
+  if (term) query = query.in("id", [...ids]);
+  if (status) query = query.eq("status", status);
+  const { data } = await query.order("pickup_at", { ascending: false }).limit(100);
+  return (data ?? []) as Row[];
+}
+
+export default async function AdminBookingsPage({ searchParams }: PageProps<"/admin/bookings">) {
   const me = await requireStaff(["owner", "staff"]);
   const t = getMessages();
   const a = t.admin.bookings;
+  const x = t.admin.extra;
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
+  const status = typeof sp.status === "string" && (STATUSES as string[]).includes(sp.status) ? sp.status : null;
+  const searchForm = (
+    <form className="flex flex-col gap-2 sm:flex-row sm:items-end" role="search">
+      <label className="flex flex-1 flex-col gap-1.5">
+        <span className="font-medium">{x.search}</span>
+        <input name="q" type="search" defaultValue={q} className={inputClass} enterKeyHint="search" />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-medium">{x.statusFilter}</span>
+        <select name="status" defaultValue={status ?? ""} className={inputClass}>
+          <option value="">{x.all}</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t.booking.statusHeading[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="min-h-11 rounded-card border border-ink px-4 font-semibold">
+        {x.searchGo}
+      </button>
+    </form>
+  );
+  if (q || status) {
+    const found = await search(q, status);
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-3xl font-bold">{a.title}</h1>
+        {searchForm}
+        <section className="flex flex-col gap-2">
+          <h2 className="text-xl font-bold">
+            {x.results} <span className="text-muted">({found.length})</span>
+          </h2>
+          {found.length === 0 ? <p className="text-muted">{x.noResults}</p> : <RowList rows={found} t={t} />}
+        </section>
+      </div>
+    );
+  }
   // Server-checked above; partners and customers never reach this page.
   const { data } = await createAdminClient()
     .from("bookings")
@@ -37,6 +104,7 @@ export default async function AdminBookingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-3xl font-bold">{a.title}</h1>
+      {searchForm}
       {groups.map((g) =>
         g.rows.length || g.empty ? (
           <section key={g.title} className="flex flex-col gap-2">
@@ -46,31 +114,38 @@ export default async function AdminBookingsPage() {
             {g.rows.length === 0 ? (
               <p className="text-muted">{g.empty}</p>
             ) : (
-              <ul className="flex flex-col gap-2">
-                {g.rows.map((r) => (
-                  <li key={r.code}>
-                    <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 hover:bg-off-white">
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="font-semibold">
-                          {one(r.customers)?.full_name} <span className="font-normal tracking-wide text-muted">{r.code}</span>
-                        </span>
-                        <span className="text-sm text-muted tabular">
-                          {formatDayTime(new Date(r.pickup_at))} · {formatRs(r.rental_fee)}
-                        </span>
-                      </span>
-                      <span className="flex flex-col items-end gap-1">
-                        <StatusLabel tone={r.status === "awaiting_review" || r.status === "payment_review" ? "info" : "neutral"}>{a.action[r.status] ?? t.booking.statusHeading[r.status]}</StatusLabel>
-                        {r.is_demo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
-                      </span>
-                      <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <RowList rows={g.rows} t={t} />
             )}
           </section>
         ) : null,
       )}
     </div>
+  );
+}
+
+function RowList({ rows, t }: { rows: Row[]; t: ReturnType<typeof getMessages> }) {
+  const a = t.admin.bookings;
+  return (
+    <ul className="flex flex-col gap-2">
+      {rows.map((r) => (
+        <li key={r.code}>
+          <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 hover:bg-off-white">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">
+                {one(r.customers)?.full_name} <span className="font-normal tracking-wide text-muted">{r.code}</span>
+              </span>
+              <span className="text-sm text-muted tabular">
+                {formatDayTime(new Date(r.pickup_at))} · {formatRs(r.rental_fee)}
+              </span>
+            </span>
+            <span className="flex flex-col items-end gap-1">
+              <StatusLabel tone={r.status === "awaiting_review" || r.status === "payment_review" ? "info" : "neutral"}>{a.action[r.status] ?? t.booking.statusHeading[r.status]}</StatusLabel>
+              {r.is_demo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

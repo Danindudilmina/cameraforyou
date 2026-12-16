@@ -310,3 +310,152 @@ export async function archiveUnit(unitId: string): Promise<ActionResult> {
   refresh(data.product_id);
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Import from a spreadsheet (the same columns as "Download CSV"). Adds and updates; never deletes.
+// ---------------------------------------------------------------------------
+
+export type ImportSummary = { newProducts: number; updatedProducts: number; newUnits: number; updatedUnits: number; errors: string[] };
+
+const COLS = {
+  product: "Product",
+  slug: "Slug",
+  category: "Category",
+  brand: "Brand",
+  summary: "Summary",
+  mount: "Mount",
+  sensor: "Sensor",
+  price: "Price a day (Rs)",
+  deposit: "Deposit (Rs)",
+  replacement: "Replacement value (Rs)",
+  status: "Status",
+  serial: "Unit serial",
+  unitName: "Unit name",
+  condition: "Condition",
+  available: "Unit available",
+  bought: "Purchase date",
+  cost: "Purchase cost (Rs)",
+} as const;
+
+const CONDITIONS = ["excellent", "good", "fair", "needs_repair", "retired"];
+const money = (v: string) => (v === "" ? null : /^\d+$/.test(v.replace(/[,\s]|Rs/gi, "")) ? Number(v.replace(/[,\s]|Rs/gi, "")) : NaN);
+
+async function planImport(csv: string) {
+  const { parseCsv } = await import("@/lib/csv");
+  const rows = parseCsv(csv);
+  const errors: string[] = [];
+  if (rows.length < 2) return { errors: ["The file has no rows. Use the same columns as Download CSV."], products: [], units: [] };
+  const head = rows[0];
+  const at = (k: keyof typeof COLS) => head.findIndex((h) => h.toLowerCase() === COLS[k].toLowerCase());
+  for (const k of ["product", "category", "price", "deposit"] as const) if (at(k) < 0) errors.push(`Missing column "${COLS[k]}".`);
+  if (errors.length) return { errors, products: [], units: [] };
+
+  const supabase = await db();
+  const [{ data: cats }, { data: existing }, { data: locs }] = await Promise.all([
+    supabase.from("categories").select("id, name"),
+    supabase.from("products").select("id, slug, name"),
+    supabase.from("locations").select("id, slug").eq("slug", "moratuwa"),
+  ]);
+  const products = new Map<string, { id: string | null; slug: string | null; row: Record<string, unknown>; brand: string }>();
+  const units: { key: string; serial: string; row: Record<string, unknown> }[] = [];
+  rows.slice(1).forEach((r, n) => {
+    const line = n + 2;
+    const get = (k: keyof typeof COLS) => (at(k) >= 0 ? (r[at(k)] ?? "").trim() : "");
+    const name = get("product");
+    if (!name) return errors.push(`Row ${line}: no product name.`);
+    const cat = (cats ?? []).find((c) => c.name.toLowerCase() === get("category").toLowerCase());
+    if (!cat) return errors.push(`Row ${line}: category "${get("category")}" doesn't exist.`);
+    const price = money(get("price"));
+    const deposit = money(get("deposit"));
+    const replacement = money(get("replacement"));
+    if (!price || Number.isNaN(price)) return errors.push(`Row ${line}: price a day must be a whole number of rupees.`);
+    if (deposit === null || Number.isNaN(deposit)) return errors.push(`Row ${line}: deposit must be a whole number of rupees.`);
+    if (Number.isNaN(replacement)) return errors.push(`Row ${line}: replacement value must be a whole number.`);
+    const slug = get("slug") || null;
+    const found = (existing ?? []).find((p) => (slug ? p.slug === slug : p.name.toLowerCase() === name.toLowerCase()));
+    const key = found?.id ?? slug ?? name.toLowerCase();
+    if (!products.has(key)) {
+      const status = get("status").toLowerCase();
+      products.set(key, {
+        id: found?.id ?? null,
+        slug: found?.slug ?? null,
+        brand: get("brand"),
+        row: {
+          name,
+          category_id: cat.id,
+          summary: get("summary") || null,
+          mount: get("mount") || null,
+          sensor: get("sensor") || null,
+          daily_price: price,
+          deposit,
+          replacement_value: replacement,
+          ...(status === "published" ? { published: true } : status === "hidden" ? { published: false } : {}),
+        },
+      });
+    }
+    const serial = get("serial");
+    if (serial) {
+      const cond = get("condition").toLowerCase().replace(/\s+/g, "_") || "good";
+      const cost = money(get("cost"));
+      const bought = get("bought");
+      if (!CONDITIONS.includes(cond)) return errors.push(`Row ${line}: condition must be one of ${CONDITIONS.join(", ")}.`);
+      if (Number.isNaN(cost)) return errors.push(`Row ${line}: purchase cost must be a whole number.`);
+      if (bought && !/^\d{4}-\d{2}-\d{2}$/.test(bought)) return errors.push(`Row ${line}: purchase date must look like 2026-12-31.`);
+      units.push({
+        key,
+        serial,
+        row: { serial_number: serial, label: get("unitName") || null, condition: cond, active: !/^no$/i.test(get("available")), purchase_date: bought || null, purchase_cost: cost, location_id: locs?.[0]?.id },
+      });
+    }
+  });
+  return { errors, products: [...products.entries()], units };
+}
+
+export async function previewImport(csv: string): Promise<ImportSummary> {
+  await requireStaff(["owner"]);
+  if (csv.length > 2_000_000) return { newProducts: 0, updatedProducts: 0, newUnits: 0, updatedUnits: 0, errors: ["The file is too big (2 MB at most)."] };
+  const plan = await planImport(csv);
+  const supabase = await db();
+  const serials = plan.units.map((u) => u.serial);
+  const { data: known } = serials.length ? await supabase.from("units").select("serial_number").in("serial_number", serials) : { data: [] };
+  const knownSet = new Set((known ?? []).map((u) => u.serial_number));
+  return {
+    newProducts: plan.products.filter(([, p]) => !p.id).length,
+    updatedProducts: plan.products.filter(([, p]) => p.id).length,
+    newUnits: plan.units.filter((u) => !knownSet.has(u.serial)).length,
+    updatedUnits: plan.units.filter((u) => knownSet.has(u.serial)).length,
+    errors: plan.errors,
+  };
+}
+
+export async function runImport(csv: string): Promise<ActionResult<ImportSummary>> {
+  const me = await requireStaff(["owner"]);
+  const summary = await previewImport(csv);
+  if (summary.errors.length) return { ok: false, error: summary.errors.slice(0, 5).join(" ") };
+  const plan = await planImport(csv);
+  const supabase = await db();
+  const ids = new Map<string, string>();
+  for (const [key, p] of plan.products) {
+    const brand_id = p.brand ? await brandIdFor(supabase, p.brand) : null;
+    if (p.id) {
+      const { error } = await supabase.from("products").update({ ...p.row, brand_id }).eq("id", p.id);
+      if (error) return { ok: false, error: `${String(p.row.name)}: ${error.message}` };
+      ids.set(key, p.id);
+    } else {
+      const slug = await uniqueSlug(supabase, slugify(String(p.row.name)));
+      const { data, error } = await supabase.from("products").insert({ ...p.row, brand_id, slug }).select("id").single();
+      if (error) return { ok: false, error: `${String(p.row.name)}: ${error.message}` };
+      ids.set(key, data.id);
+    }
+  }
+  for (const u of plan.units) {
+    const product_id = ids.get(u.key);
+    const { data: found } = await supabase.from("units").select("id, product_id").eq("serial_number", u.serial).maybeSingle();
+    if (found && found.product_id !== product_id) return { ok: false, error: `Serial ${u.serial} already belongs to other gear.` };
+    const { error } = found ? await supabase.from("units").update(u.row).eq("id", found.id) : await supabase.from("units").insert({ ...u.row, product_id });
+    if (error) return { ok: false, error: `${u.serial}: ${error.message}` };
+  }
+  await createAdminClient().from("audit_log").insert({ actor_id: me.userId, action: "gear.import", entity: "products", entity_id: "csv", details: summary });
+  refresh();
+  return { ok: true, data: summary };
+}

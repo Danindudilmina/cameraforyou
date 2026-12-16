@@ -5,17 +5,21 @@ import { usePathname } from "next/navigation";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 
-/** Admin sections. Only built screens appear (Today and Calendar arrive in Phase 4). */
+/** Admin sections. Only built screens appear. */
 export function AdminNav({ isOwner }: { isOwner: boolean }) {
   const t = useMessages().admin;
   const pathname = usePathname();
   const items = isOwner
     ? [
+        { href: "/admin/today", label: t.todayNav },
+        { href: "/admin/calendar", label: t.calendarNav },
         { href: "/admin/bookings", label: t.bookingsNav },
         { href: "/admin/gear", label: t.gearNav },
         { href: "/admin/settings", label: t.settingsNav },
       ]
     : [
+        { href: "/admin/today", label: t.todayNav },
+        { href: "/admin/calendar", label: t.calendarNav },
         { href: "/admin/bookings", label: t.bookingsNav },
         { href: "/admin/settings", label: t.settingsNav },
       ];

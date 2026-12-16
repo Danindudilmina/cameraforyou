@@ -1,0 +1,220 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { SelectField, TextField, inputClass } from "@/components/ui/Field";
+import { useMessages } from "@/i18n/client";
+import { fill } from "@/i18n/fill";
+import { cn } from "@/lib/cn";
+import {
+  addDiscount,
+  changeDates,
+  decideExtension,
+  markNoShow,
+  moneySent,
+  previewDates,
+  resendMessage,
+  saveNotes,
+  swapUnit,
+} from "@/app/admin/(app)/bookings/counter-actions";
+
+type R = { ok: true } | { ok: false; error: string };
+
+function useRun() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const run = (fn: () => Promise<R>, after?: () => void) =>
+    start(async () => {
+      setError(null);
+      const r = await fn();
+      if (!r.ok) return setError(r.error);
+      after?.();
+      router.refresh();
+    });
+  const err = error && (
+    <p role="alert" className="font-medium text-danger">
+      {error}
+    </p>
+  );
+  return { pending, run, err };
+}
+
+export function MoneySentButton({ code, paymentId, label }: { code: string; paymentId: string; label: string }) {
+  const { pending, run, err } = useRun();
+  return (
+    <div className="flex flex-col gap-1">
+      <Button variant="secondary" loading={pending} onClick={() => run(() => moneySent(code, paymentId))}>
+        {label}
+      </Button>
+      {err}
+    </div>
+  );
+}
+
+export function ExtensionDecision({ code, requestId }: { code: string; requestId: string }) {
+  const x = useMessages().admin.extra;
+  const { pending, run, err } = useRun();
+  const [declining, setDeclining] = useState(false);
+  const [why, setWhy] = useState("");
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button loading={pending && !declining} onClick={() => run(() => decideExtension(code, requestId, true, ""))}>
+          {x.approve}
+        </Button>
+        <Button variant="secondary" onClick={() => setDeclining(!declining)}>
+          {x.decline}
+        </Button>
+      </div>
+      {declining && (
+        <div className="flex flex-col gap-2">
+          <TextField label={x.declineReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+          <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => decideExtension(code, requestId, false, why))}>
+            {x.decline}
+          </Button>
+        </div>
+      )}
+      {err}
+    </div>
+  );
+}
+
+export function SwapUnit({ code, itemId, options }: { code: string; itemId: string; options: { id: string; label: string }[] }) {
+  const x = useMessages().admin.extra;
+  const { pending, run, err } = useRun();
+  const [to, setTo] = useState(options[0]?.id ?? "");
+  if (!options.length) return <p className="text-sm text-muted">{x.noOtherUnit}</p>;
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <SelectField label={x.swapTo} value={to} onChange={(e) => setTo(e.currentTarget.value)}>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </SelectField>
+      <Button variant="secondary" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to))}>
+        {x.swap}
+      </Button>
+      {err}
+    </div>
+  );
+}
+
+export function NotesForm({ code, notes }: { code: string; notes: string }) {
+  const x = useMessages().admin.extra;
+  const { pending, run, err } = useRun();
+  const [v, setV] = useState(notes);
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1.5">
+        <span className="font-semibold">{x.notes}</span>
+        <span className="text-sm text-muted">{x.notesHint}</span>
+        <textarea rows={3} className={cn(inputClass, "py-2")} value={v} onChange={(e) => setV(e.currentTarget.value)} />
+      </label>
+      <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => saveNotes(code, v))}>
+        {x.saveNotes}
+      </Button>
+      {err}
+    </div>
+  );
+}
+
+export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; pickup: string; ret: string; pickupLocked: boolean }) {
+  const t = useMessages().admin;
+  const x = t.extra;
+  const { pending, run, err } = useRun();
+  const [open, setOpen] = useState(false);
+  const [p, setP] = useState(pickup);
+  const [r, setR] = useState(ret);
+  const [why, setWhy] = useState("");
+  const [preview, setPreview] = useState<string | null>(null);
+  const check = async (np: string, nr: string) => {
+    const res = await previewDates(code, np, nr);
+    setPreview(res.ok ? `${fill(x.newFee, { fee: res.fee })}${res.clash ? ` · ${fill(t.calendar.clash, { what: res.clash })}` : ""}` : res.error);
+  };
+  if (!open)
+    return (
+      <Button variant="secondary" className="self-start" onClick={() => setOpen(true)}>
+        {x.changeDates}
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-ink p-3">
+      <TextField label={x.newPickup} type="datetime-local" value={p} disabled={pickupLocked} onChange={(e) => { setP(e.currentTarget.value); check(e.currentTarget.value, r); }} />
+      <TextField label={x.newReturn} type="datetime-local" value={r} onChange={(e) => { setR(e.currentTarget.value); check(p, e.currentTarget.value); }} />
+      {preview && <p className="font-medium">{preview}</p>}
+      <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <div className="flex flex-wrap gap-2">
+        <Button loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
+          {x.saveDates}
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          {t.counter.back}
+        </Button>
+      </div>
+      {err}
+    </div>
+  );
+}
+
+export function DiscountForm({ code }: { code: string }) {
+  const x = useMessages().admin.extra;
+  const { pending, run, err } = useRun();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [why, setWhy] = useState("");
+  if (!open)
+    return (
+      <Button variant="secondary" className="self-start" onClick={() => setOpen(true)}>
+        {x.discount}
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-ink p-3">
+      <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
+      <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <Button className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
+        {x.saveDiscount}
+      </Button>
+      {err}
+    </div>
+  );
+}
+
+export function NoShowButton({ code }: { code: string }) {
+  const c = useMessages().admin.counter;
+  const { pending, run, err } = useRun();
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState("");
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-start font-medium text-danger underline underline-offset-4">
+        {c.noShow}
+      </button>
+    );
+  return (
+    <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
+      <TextField label={c.lowerReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => markNoShow(code, why))}>
+        {c.noShowConfirm}
+      </Button>
+      {err}
+    </div>
+  );
+}
+
+export function ResendButton({ code, logId }: { code: string; logId: string }) {
+  const x = useMessages().admin.extra;
+  const { pending, run, err } = useRun();
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <Button variant="ghost" loading={pending} onClick={() => run(() => resendMessage(code, logId))}>
+        {x.resend}
+      </Button>
+      {err}
+    </span>
+  );
+}
