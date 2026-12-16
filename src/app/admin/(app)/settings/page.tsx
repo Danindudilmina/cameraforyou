@@ -7,6 +7,9 @@ import { fill } from "@/i18n/fill";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { SettingsEditor, type SettingRow } from "./SettingsEditor";
 
+// Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
