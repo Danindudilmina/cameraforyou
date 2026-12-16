@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* Camera For You design tokens. See CLAUDE.md "Brand" and docs/spec.md section 3. */
+@theme {
+  --color-*: initial;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-ink: #141414;
+  --color-magenta: #bf3c7e;
+  --color-magenta-dark: #a52f6b;
+  --color-magenta-light: #e06aa3;
+  --color-magenta-tint: #fbeaf2;
+  --color-off-white: #faf8f9;
+  --color-surface: #ffffff;
+  --color-line: #e6e1e4;
+  --color-muted: #5c565a;
+  --color-success: #1e7a46;
+  --color-danger: #b3261e;
+  --color-info: #1f5fa8;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-heading: var(--font-archivo), "Arial", sans-serif;
+  --font-sans: var(--font-inter), "Arial", sans-serif;
+
+  --radius-card: 8px;
+  --container-content: 1200px;
+
+  --breakpoint-sm: 40rem; /* 640px tablet */
+  --breakpoint-md: 64rem; /* 1024px desktop */
+  --breakpoint-lg: 80rem;
+}
+
+/* Sinhala: the font loads only when the page language is Sinhala. */
+:lang(si) {
+  --font-sans: var(--font-noto-sinhala), var(--font-inter), sans-serif;
+  --font-heading: var(--font-noto-sinhala), var(--font-archivo), sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-off-white);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--font-heading);
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+
+/* Prices line up in columns. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible focus everywhere: magenta ring. */
+:focus-visible {
+  outline: 2px solid var(--color-magenta);
+  outline-offset: 2px;
+}
+
+/* iPhones do not zoom into fields with 16px text or larger. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
