@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { getFeatures } from "@/lib/features";
+import { getMessages } from "@/i18n";
+import { KitForm } from "@/components/admin/KitForm";
+import { kitProductOptions } from "../options";
+
+export const instant = false;
+export const metadata: Metadata = { title: "Add kit" };
+
+export default async function NewKitPage() {
+  await requireStaff(["owner"]);
+  if (!(await getFeatures()).kits) notFound();
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-3xl font-bold">{getMessages().admin.kits.add}</h1>
+      <KitForm products={await kitProductOptions()} value={{ name: "", description: "", dailyPrice: "", deposit: "", published: false, archived: false, items: [] }} />
+    </div>
+  );
+}

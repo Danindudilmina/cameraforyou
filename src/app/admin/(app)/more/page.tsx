@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeRow } from "@/components/ui/ThemeChoice";
-import { BarChart3, ChevronRight, KeyRound, Users, Package, Printer, ScanLine, Settings, Truck, Warehouse } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, KeyRound, Users, Package, Printer, ScanLine, Settings, Truck, Warehouse } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { getFeatures } from "@/lib/features";
@@ -17,6 +17,7 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
   const features = await getFeatures();
   const links = [
     me.role === "owner" && { href: "/admin/gear", label: t.more.gear, Icon: Package },
+    me.role === "owner" && features.kits && { href: "/admin/kits", label: t.more.kits, Icon: Boxes },
     me.role === "owner" && features.reports && { href: "/admin/reports", label: t.more.reports, Icon: BarChart3 },
     me.role !== "partner" && { href: "/admin/labels", label: t.more.labels, Icon: Printer },
     me.role !== "partner" && { href: "/admin/scan?mode=prepare", label: t.more.prepare, Icon: ScanLine },

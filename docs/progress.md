@@ -57,3 +57,22 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - "Most searched but unavailable gear" (spec 11): the site doesn't record searches yet. After Task 6, Reports can show which gear people asked to be told about.
 
 **Next:** Task 4, Kits.
+
+## Task 4: Kits — done (switch OFF)
+
+**Done**
+- **Admin → More → Kits** (owner, once switched on): add or edit a kit with name, description, what's inside (gear + how many), price per day and deposit, and "show on the site". While you type, it shows what the items would cost one by one. Kits are archived, never deleted.
+- **Customer pages** `/kits` and `/kits/<name>`: the kit price for the chosen dates, what's inside, and "Add to booking". "Kits" appears in the top menu only when switched on and at least one kit is on the site. Kits are added to the site map (search engines) only after launch.
+- **Kits are free only when every item inside is free** at the chosen place and dates. Gear booked on its own in the same booking is counted too. Example: 2 kits need 2 of each item.
+- The booking saves one item per unit inside the kit, tagged with the kit. The kit price and deposit are shared across the items so they add up exactly. The database still holds every unit, so double booking stays impossible.
+- A DEMO kit ("Sony wedding kit (DEMO)") was made for testing. `npm run demo:remove` removes it, and demo:check counts it.
+
+**Tested**
+- 5 new automatic tests: kit free only when every item is free, gear plus kit counted together, price split adds up exactly, web names, kit lines in the cart.
+- In the browser at 360px (switched on for the test, then off again): Kits list, kit page, cart with price/deposit as separate lines. Asking for 2 kits correctly showed "Booked out: Sigma 35mm" and blocked Continue. 1 kit → test booking CFY-UNTM: 2 items tagged to the kit, Rs 24,000 + Rs 50,000 deposit add up, both units held in the database.
+- Full rental test and 20-people-at-once test still pass.
+
+**Not tested**
+- The admin kit form while signed in (I can't sign in). Kit photos (DEMO gear has none).
+
+**Next:** Task 5, Coupons.

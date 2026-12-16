@@ -39,7 +39,7 @@ async function Details() {
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.checkout.details.title}</h1>
         <p className="text-sm text-muted tabular">
-          {plural(t.cart.itemCount, quote.lines.reduce((n, l) => n + l.qty, 0))}, {plural(t.common.days, quote.days)}, {formatRs(quote.rentalFee)}
+          {plural(t.cart.itemCount, quote.lines.reduce((n, l) => n + l.qty, 0) + quote.kits.reduce((n, l) => n + l.qty, 0))}, {plural(t.common.days, quote.days)}, {formatRs(quote.rentalFee)}
         </p>
       </div>
       <p className="flex items-start gap-2 rounded-card bg-magenta-tint p-3 font-medium">

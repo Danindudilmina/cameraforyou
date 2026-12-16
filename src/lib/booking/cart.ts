@@ -1,11 +1,18 @@
-/** The cart lives in a cookie: "productId:qty,productId:qty". The server re-checks everything in it. */
+/**
+ * The cart lives in a cookie: "productId:qty,productId:qty". A kit is "k" + kitId. The server
+ * re-checks everything in it.
+ */
 export const CART_COOKIE = "cfy_cart";
 export const MAX_CART_LINES = 20;
 export const MAX_QTY = 5;
 
 export type CartLine = { id: string; qty: number };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = /^k?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Kit lines carry "k" before the kit's id. */
+export const kitLineId = (kitId: string) => `k${kitId}`;
+export const isKitLine = (l: CartLine) => l.id.startsWith("k");
 
 export function parseCart(raw: string | null | undefined): CartLine[] {
   if (!raw) return [];

@@ -7,7 +7,10 @@ import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing"
 import { chargedDays } from "@/lib/rental-days";
 import { getAvailability, getCatalogue, type ProductDetail } from "@/lib/catalogue/data";
 import { pickupAt, returnAt, type ChosenDates } from "@/lib/catalogue/dates";
-import { CART_COOKIE, parseCart, type CartLine } from "./cart";
+import { CART_COOKIE, isKitLine, parseCart, type CartLine } from "./cart";
+import { getKits, type Kit } from "@/lib/catalogue/kits";
+import { getFeatures } from "@/lib/features";
+import { unitsNeeded } from "@/lib/kits";
 import { advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
 
 /** Booking rules, read fresh from Settings every time money is involved. */
@@ -61,8 +64,20 @@ export type QuoteLine = {
   ok: boolean;
 };
 
+export type KitQuoteLine = {
+  kit: Kit;
+  qty: number;
+  price: RentalPrice; // for one kit
+  lineTotal: number;
+  deposit: number; // for all kits on this line
+  /** First item that is short for these dates, if any. */
+  shortOf: string | null;
+  ok: boolean;
+};
+
 export type Quote = {
   lines: QuoteLine[];
+  kits: KitQuoteLine[];
   days: number;
   rentalFee: number;
   fullPrice: number;
@@ -86,44 +101,70 @@ export const getCartLines = cache(async (): Promise<CartLine[]> => {
  */
 export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?: BookingSettings): Promise<Quote> {
   const s = settings ?? (await getBookingSettings());
-  const ids = cart.map((l) => l.id);
-  const [catalogue, availability, fresh] = await Promise.all([
+  const gear = cart.filter((l) => !isKitLine(l));
+  const features = await getFeatures();
+  const kitCart = features.kits ? cart.filter(isKitLine).map((l) => ({ id: l.id.slice(1), qty: l.qty })) : [];
+  const ids = gear.map((l) => l.id);
+  const kitIds = kitCart.map((l) => l.id);
+  const db = createAdminClient();
+  const [catalogue, availability, fresh, kits, freshKits] = await Promise.all([
     getCatalogue(),
     getAvailability(dates),
-    ids.length
-      ? createAdminClient().from("products").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", ids)
-      : Promise.resolve({ data: [], error: null }),
+    ids.length ? db.from("products").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
+    kitIds.length ? getKits() : Promise.resolve([] as Kit[]),
+    kitIds.length ? db.from("kits").select("id, daily_price, deposit, published, archived_at").in("id", kitIds) : Promise.resolve({ data: [], error: null }),
   ]);
   if (fresh.error) throw new Error(fresh.error.message);
+  if (freshKits.error) throw new Error(freshKits.error.message);
   const live = new Map((fresh.data ?? []).filter((p) => p.published && !p.archived_at).map((p) => [p.id, p]));
+  const liveKits = new Map((freshKits.data ?? []).filter((k) => k.published && !k.archived_at).map((k) => [k.id, k]));
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
+  const kitById = new Map(kits.map((k) => [k.id, k]));
   const days = chargedDays(pickupAt(dates), returnAt(dates), s.graceHours);
 
+  const keptGear = gear.filter((l) => byId.has(l.id) && live.has(l.id));
+  const keptKits = kitCart.filter((l) => kitById.has(l.id) && liveKits.has(l.id));
+  // Gear on its own and gear inside kits share the same units: count them together.
+  const need = unitsNeeded(
+    keptGear,
+    keptKits.map((l) => ({ qty: l.qty, items: kitById.get(l.id)!.items.map((i) => ({ productId: i.product.id, qty: i.qty })) })),
+  );
+  const freeOf = (id: string) => availability.get(id)?.freeUnits ?? 0;
+  const enough = (id: string) => freeOf(id) >= (need.get(id) ?? 0);
+
   const lines: QuoteLine[] = [];
-  for (const l of cart) {
-    const shown = byId.get(l.id);
-    const db = live.get(l.id);
-    if (!shown || !db) continue;
-    const price = rentalPrice(db.daily_price, days, (db.discount_tiers as DiscountTier[] | null) ?? s.discounts);
+  for (const l of keptGear) {
+    const shown = byId.get(l.id)!;
+    const row = live.get(l.id)!;
+    const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const a = availability.get(l.id);
-    const free = a?.freeUnits ?? 0;
     lines.push({
-      product: { ...shown, dailyPrice: db.daily_price, deposit: db.deposit },
+      product: { ...shown, dailyPrice: row.daily_price, deposit: row.deposit },
       qty: l.qty,
       price,
       lineTotal: price.total * l.qty,
-      deposit: db.deposit * l.qty,
-      freeUnits: free,
-            nextFree: a?.nextFree ?? null,
-      ok: free >= l.qty,
+      deposit: row.deposit * l.qty,
+      freeUnits: a?.freeUnits ?? 0,
+      nextFree: a?.nextFree ?? null,
+      ok: enough(l.id),
     });
   }
-  const rentalFee = lines.reduce((n, l) => n + l.lineTotal, 0);
-  const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
-  const depositTotal = lines.reduce((n, l) => n + l.deposit, 0);
+  const kitLines: KitQuoteLine[] = keptKits.map((l) => {
+    const row = liveKits.get(l.id)!;
+    const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: row.deposit };
+    const price = rentalPrice(row.daily_price, days, s.discounts);
+    const short = kit.items.find((i) => !enough(i.product.id));
+    return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: row.deposit * l.qty, shortOf: short?.product.name ?? null, ok: !short };
+  });
+
+  const rentalFee = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
+  const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
+  const depositTotal = lines.reduce((n, l) => n + l.deposit, 0) + kitLines.reduce((n, l) => n + l.deposit, 0);
   const advance = advanceAmount(rentalFee, s.advance);
+  const count = lines.length + kitLines.length;
   return {
     lines,
+    kits: kitLines,
     days,
     rentalFee,
     fullPrice,
@@ -131,6 +172,6 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     depositTotal,
     advance,
     balance: rentalFee - advance,
-    allFree: lines.length > 0 && lines.every((l) => l.ok),
+    allFree: count > 0 && lines.every((l) => l.ok) && kitLines.every((l) => l.ok),
   };
 }

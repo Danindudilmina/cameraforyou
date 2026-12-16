@@ -16,9 +16,9 @@ import { useCart } from "./cart-store";
 import { cartCount } from "@/lib/booking/cart";
 
 /** Product, cart and checkout pages show their own action bar, so the bottom nav steps aside (one bar at a time). */
-const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/cart$|^\/checkout/;
+const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$|^\/cart$|^\/checkout/;
 
-export function SiteChrome({ hoursLabel, children }: { hoursLabel: string; children: React.ReactNode }) {
+export function SiteChrome({ hoursLabel, showKits = false, children }: { hoursLabel: string; showKits?: boolean; children: React.ReactNode }) {
   const t = useMessages();
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -30,6 +30,7 @@ export function SiteChrome({ hoursLabel, children }: { hoursLabel: string; child
       <SiteHeader
         links={[
           { href: "/gear", label: t.nav.gear },
+          ...(showKits ? [{ href: "/kits", label: t.nav.kits }] : []),
           { href: "/cart", label: count ? `${t.nav.booking} (${count})` : t.nav.booking },
           { href: "/account", label: t.nav.account },
         ]}

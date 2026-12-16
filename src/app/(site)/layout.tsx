@@ -4,6 +4,8 @@ import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
 import { getPlaces, getPublicSettings } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
+import { getFeatures } from "@/lib/features";
+import { getKits } from "@/lib/catalogue/kits";
 import { DatesProvider } from "@/components/site/DatesProvider";
 import { SiteChrome } from "@/components/site/SiteChrome";
 import { Wordmark } from "@/components/brand/Logo";
@@ -12,12 +14,13 @@ import { Mail, MapPin, Phone } from "lucide-react";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const t = getMessages();
-  const [settings, places] = await Promise.all([getPublicSettings(), getPlaces()]);
+  const [settings, places, features] = await Promise.all([getPublicSettings(), getPlaces(), getFeatures()]);
+  const showKits = features.kits && (await getKits()).length > 0;
   const hours = hoursLabel(settings.rules, t);
 
   return (
     <DatesProvider rules={settings.rules} graceHours={settings.graceHours} places={places}>
-      <SiteChrome hoursLabel={hours}>
+      <SiteChrome hoursLabel={hours} showKits={showKits}>
         <main id="main" className="flex-1">
           {children}
         </main>

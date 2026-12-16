@@ -20,7 +20,7 @@ export type LaunchCheck = { id: string; ok: boolean; owner: boolean };
 async function demoCount(): Promise<number> {
   const db = createAdminClient();
   const counts = await Promise.all(
-    (["products", "units", "bookings", "customers"] as const).map((t) => db.from(t).select("id", { count: "exact", head: true }).eq("is_demo", true)),
+    (["products", "units", "bookings", "customers", "kits"] as const).map((t) => db.from(t).select("id", { count: "exact", head: true }).eq("is_demo", true)),
   );
   return counts.reduce((n, c) => n + (c.count ?? 0), 0);
 }

@@ -14,6 +14,10 @@ import { DateBar } from "@/components/site/DateBar";
 import { GearGridSkeleton, nextFreeLabel, productHref } from "@/components/site/GearGrid";
 import { CartQty, SwapButton } from "@/components/site/CartControls";
 import { ProductDatesButton } from "@/components/site/ProductDateActions";
+import { getFeatures } from "@/lib/features";
+import { getKits, type Kit } from "@/lib/catalogue/kits";
+import { isKitLine, kitLineId } from "@/lib/booking/cart";
+import { kitContents, kitHref } from "@/components/site/KitParts";
 
 export const metadata: Metadata = { title: getMessages().cart.title, robots: { index: false } };
 
@@ -27,9 +31,11 @@ export default function CartPage() {
 
 async function Cart() {
   const t = getMessages();
-  const [lines, dates, catalogue] = await Promise.all([getCartLines(), getChosenDates(), getCatalogue()]);
+  const [lines, dates, catalogue, features] = await Promise.all([getCartLines(), getChosenDates(), getCatalogue(), getFeatures()]);
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
-  const known = lines.filter((l) => byId.has(l.id));
+  const kits = features.kits && lines.some(isKitLine) ? await getKits() : [];
+  const kitByLine = new Map(kits.map((k) => [kitLineId(k.id), k]));
+  const known = lines.filter((l) => byId.has(l.id) || kitByLine.has(l.id));
 
   if (!known.length) {
     return (
@@ -50,6 +56,14 @@ async function Cart() {
         <p className="text-muted">{t.cart.chooseDates}</p>
         <ul className="flex flex-col gap-3">
           {known.map((l) => {
+            const k = kitByLine.get(l.id);
+            if (k)
+              return (
+                <li key={l.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
+                  <KitLineHead kit={k} />
+                  <CartQty id={l.id} name={k.name} qty={l.qty} />
+                </li>
+              );
             const p = byId.get(l.id)!;
             return (
               <li key={l.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
@@ -135,6 +149,29 @@ async function Cart() {
                 </li>
               );
             })}
+            {quote.kits.map((line) => (
+              <li key={line.kit.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
+                <KitLineHead kit={line.kit} />
+                {line.ok ? (
+                  <p className="tabular">
+                    <span className="font-semibold">{formatRs(line.lineTotal)}</span>{" "}
+                    <span className="text-muted">
+                      {daysLabel}
+                      {line.qty > 1 && `, ${fill(t.cart.perUnit, { price: formatRs(line.price.total) })}`}
+                    </span>
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <p className="flex items-center gap-2 font-semibold text-danger">
+                      <CircleX aria-hidden className="size-5 shrink-0" />
+                      {t.cart.notFree}
+                    </p>
+                    {line.shortOf && <p className="text-sm text-muted">{fill(t.kits.shortOf, { items: line.shortOf })}</p>}
+                  </div>
+                )}
+                <CartQty id={kitLineId(line.kit.id)} name={line.kit.name} qty={line.qty} />
+              </li>
+            ))}
           </ul>
           {suggestions.length > 0 && (
             <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3" aria-labelledby="cart-suggest">
@@ -212,6 +249,25 @@ function LineHead({ product: p }: { product: { name: string; summary: string | n
       <span className="flex min-w-0 flex-col">
         <span className="font-semibold">{p.name}</span>
         {p.summary && <span className="text-sm text-muted">{p.summary}</span>}
+      </span>
+    </Link>
+  );
+}
+
+function KitLineHead({ kit }: { kit: Kit }) {
+  const t = getMessages();
+  const img = kit.items.find((i) => i.product.images[0])?.product.images[0];
+  return (
+    <Link href={kitHref(kit)} className="flex items-center gap-3">
+      <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white">
+        {img && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full object-contain" />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="font-semibold">{kit.name}</span>
+        <span className="text-sm text-muted">{fill(t.kits.cartNote, { items: kitContents(kit) })}</span>
       </span>
     </Link>
   );

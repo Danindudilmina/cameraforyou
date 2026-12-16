@@ -14,3 +14,13 @@ describe("cart cookie", () => {
     expect(parseCart(null)).toEqual([]);
   });
 });
+
+describe("kit lines", () => {
+  it("keeps kit lines (k + id) apart from gear", async () => {
+    const { parseCart, isKitLine, kitLineId } = await import("./cart");
+    const id = "0f0e0d0c-0b0a-4000-8000-000000000001";
+    const lines = parseCart(`${id}:1,${kitLineId(id)}:2,kbad:1`);
+    expect(lines).toEqual([{ id, qty: 1 }, { id: `k${id}`, qty: 2 }]);
+    expect(lines.map(isKitLine)).toEqual([false, true]);
+  });
+});

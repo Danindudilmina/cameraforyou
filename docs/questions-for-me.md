@@ -17,3 +17,9 @@ Small questions found while working on my own. For each one I chose the safest o
 
 6. **Reports include DEMO bookings** while they exist (a note says so). They disappear when you remove the demo data.
 7. **"Most searched but unavailable gear"** isn't in Reports yet, because the site doesn't save what people search for. I chose not to start saving searches without asking you. Instead, Reports will show which gear customers asked to be told about (from the "Tell me when it's free" feature, task 6).
+
+## Task 4: Kits
+
+8. **Kit discount for long rentals.** A kit uses the shop-wide long-rental discount (3+ days 10%, 7+ days 25%), not the discounts of the items inside. Tell me if kits should have their own.
+9. **Review screen shows the items** inside a kit one by one (not the kit name). Each item is what the customer collects, so I left it that way.
+10. **Test booking CFY-UNTM** (DEMO kit) was left on hold and runs out by itself after 20 minutes.

@@ -11,6 +11,7 @@ import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, windowDeadline } from "./rules";
 import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
+import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, siteUrl, tokenMatches } from "./token";
 
 export type BookingStatus =
@@ -179,9 +180,11 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   if (hoursBefore(now, pickup) < notice) return { ok: false, reason: "tooSoon" };
 
   const quote = await quoteCart(cart, dates, settings);
-  if (!quote.lines.length) return { ok: false, reason: "empty" };
+  if (!quote.lines.length && !quote.kits.length) return { ok: false, reason: "empty" };
   const notFree = quote.lines.find((l) => !l.ok);
   if (notFree) return { ok: false, reason: "unavailable", name: notFree.product.name };
+  const kitShort = quote.kits.find((l) => !l.ok);
+  if (kitShort) return { ok: false, reason: "unavailable", name: kitShort.kit.name };
 
   const db = createAdminClient();
   // One unfinished checkout per customer: release any older one first.
@@ -203,6 +206,17 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const items = quote.lines.flatMap((l) =>
     Array.from({ length: l.qty }, () => ({ product_id: l.product.id, daily_price: l.product.dailyPrice, deposit: l.product.deposit, line_total: l.price.total })),
   );
+  // A kit becomes one booking item per unit inside it; its price and deposit are shared out so the
+  // items add up exactly to the kit's own price.
+  const kitItems = quote.kits.flatMap((l) =>
+    Array.from({ length: l.qty }, () => {
+      const units = l.kit.items.flatMap((i) => Array.from({ length: i.qty }, () => i.product));
+      const totals = splitKitTotal(l.price.total, units);
+      const deposits = splitKitTotal(l.kit.deposit, units);
+      return units.map((p, n) => ({ product_id: p.id, daily_price: p.dailyPrice, deposit: deposits[n], line_total: totals[n], kit_id: l.kit.id }));
+    }).flat(),
+  );
+  items.push(...kitItems.map((k) => ({ product_id: k.product_id, daily_price: k.daily_price, deposit: k.deposit, line_total: k.line_total })));
   const snapshot = {
     days: quote.days,
     lines: quote.lines.map((l) => ({
@@ -216,6 +230,17 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
       discount_percent: l.price.discountPercent,
       capped_at_days: l.price.cappedAtDays ?? null,
     })),
+    kits: quote.kits.map((l) => ({
+      kit_id: l.kit.id,
+      name: l.kit.name,
+      qty: l.qty,
+      daily_price: l.kit.dailyPrice,
+      deposit: l.kit.deposit,
+      full_price: l.price.fullPrice,
+      total: l.price.total,
+      discount_percent: l.price.discountPercent,
+      items: l.kit.items.map((i) => ({ product_id: i.product.id, name: i.product.name, qty: i.qty })),
+    })),
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,
@@ -223,7 +248,7 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   };
   const id = randomUUID();
   const holdUntil = new Date(now.getTime() + settings.checkoutHoldMinutes * 60_000);
-  const isDemo = quote.lines.some((l) => l.product.isDemo);
+  const isDemo = quote.lines.some((l) => l.product.isDemo) || quote.kits.some((l) => l.kit.isDemo || l.kit.items.some((i) => i.product.isDemo));
 
   const { data: code, error } = await db.rpc("create_held_booking", {
     p_booking_id: id,
@@ -248,9 +273,23 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
     p_note: extra.note,
     p_is_demo: isDemo,
   });
+  if (!error && kitItems.length) {
+    // Mark which booking items belong to which kit. Items of the same product with the same price
+    // and deposit are interchangeable, so match on all three.
+    const { data: rows } = await db.from("booking_items").select("id, product_id, line_total, deposit").eq("booking_id", id).is("kit_id", null);
+    const key = (r: { product_id: string; line_total: number; deposit: number }) => `${r.product_id}|${r.line_total}|${r.deposit}`;
+    const pool = new Map<string, string[]>();
+    for (const r of rows ?? []) pool.set(key(r), [...(pool.get(key(r)) ?? []), r.id]);
+    const byKit = new Map<string, string[]>();
+    for (const k of kitItems) {
+      const itemId = pool.get(key(k))?.pop();
+      if (itemId) byKit.set(k.kit_id, [...(byKit.get(k.kit_id) ?? []), itemId]);
+    }
+    for (const [kitId, itemIds] of byKit) await db.from("booking_items").update({ kit_id: kitId }).in("id", itemIds);
+  }
   if (error) {
     if (error.message === "unavailable") {
-      const name = quote.lines.find((l) => l.product.id === error.details)?.product.name;
+      const name = quote.lines.find((l) => l.product.id === error.details)?.product.name ?? quote.kits.find((l) => l.kit.items.some((i) => i.product.id === error.details))?.kit.name;
       return { ok: false, reason: "unavailable", name };
     }
     console.error("create_held_booking failed:", error.message);

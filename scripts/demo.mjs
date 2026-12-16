@@ -173,6 +173,14 @@ async function remove() {
     const { error: e2 } = await db.from("units").delete().in("id", unitIds);
     if (e2) throw e2;
   }
+  // DEMO kits, and any kit with a DEMO item inside (their items go with them).
+  const { data: demoKitItems } = productIds.length ? await db.from("kit_items").select("kit_id").in("product_id", productIds) : { data: [] };
+  const { data: demoKits } = await db.from("kits").select("id").eq("is_demo", true);
+  const kitIds = [...new Set([...(demoKits ?? []).map((k) => k.id), ...(demoKitItems ?? []).map((k) => k.kit_id)])];
+  if (kitIds.length) {
+    const { error } = await db.from("kits").delete().in("id", kitIds);
+    if (error) throw error;
+  }
   if (productIds.length) {
     const { data: imgs } = await db.from("product_images").select("storage_path").in("product_id", productIds);
     const paths = (imgs ?? []).flatMap((i) => [i.storage_path, ...["480", "960", "1600"].map((w) => i.storage_path.replace(/\.webp$/, `-${w}.webp`))]);
@@ -193,8 +201,9 @@ async function check() {
   const { count: p } = await db.from("products").select("id", { count: "exact", head: true }).eq("is_demo", true);
   const { count: u } = await db.from("units").select("id", { count: "exact", head: true }).eq("is_demo", true);
   const { count: b } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("is_demo", true);
-  if (p || u || b) {
-    console.log(`Demo data is present: ${p} products, ${u} units, ${b} bookings. Public launch is blocked until you run: npm run demo:remove`);
+  const { count: k } = await db.from("kits").select("id", { count: "exact", head: true }).eq("is_demo", true);
+  if (p || u || b || k) {
+    console.log(`Demo data is present: ${p} products, ${u} units, ${b} bookings, ${k} kits. Public launch is blocked until you run: npm run demo:remove`);
     process.exit(2);
   }
   console.log("No demo data. OK.");
