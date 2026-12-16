@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, KeyRound, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
+import { ChevronRight, KeyRound, Users, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 
@@ -18,6 +18,7 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
     me.role !== "partner" && { href: "/admin/scan?mode=prepare", label: t.more.prepare, Icon: ScanLine },
     { href: "/admin/scan?mode=stock", label: t.more.stock, Icon: Warehouse },
     me.role !== "partner" && { href: "/admin/settings", label: t.more.settings, Icon: Settings },
+    me.role === "owner" && { href: "/admin/staff", label: t.more.staff, Icon: Users },
     { href: "/admin/password", label: t.more.password, Icon: KeyRound },
   ].filter(Boolean) as { href: string; label: string; Icon: typeof Package }[];
   return (
