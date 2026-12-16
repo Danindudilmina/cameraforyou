@@ -1,14 +1,13 @@
 "use client";
 
+import { inputClass } from "./styles";
+export { inputClass };
+
 import { useId, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 
-export const inputClass =
-  "block w-full min-h-12 rounded-card border border-line bg-surface px-3 text-base text-ink " +
-  "placeholder:text-muted/70 focus:border-magenta focus-visible:outline-2 focus-visible:outline-magenta " +
-  "aria-invalid:border-danger disabled:bg-off-white disabled:text-muted";
 
 type FieldShellProps = {
   id: string;

@@ -1,0 +1,196 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
+import { cacheLife, cacheTag } from "next/cache";
+import { createPublicClient, productImageUrl } from "@/lib/supabase/public";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing";
+import { chargedDays } from "@/lib/rental-days";
+import type { Availability, CatalogueProduct } from "./search";
+import { DATES_COOKIE, pickupAt, returnAt, validDates, type ChosenDates, type DateRules } from "./dates";
+
+export const CATALOGUE_TAG = "catalogue";
+export const SETTINGS_TAG = "settings";
+
+export type ProductImage = { src: string; srcSet: string; alt: string; width: number; height: number };
+
+export type ProductDetail = CatalogueProduct & {
+  categoryName: string;
+  description: string | null;
+  specs: Record<string, string>;
+  inBox: string[];
+  deposit: number;
+  replacementValue: number | null;
+  damageInfo: string | null;
+  discountTiers: DiscountTier[] | null;
+  worksWith: string[];
+  images: ProductImage[];
+};
+
+export type Category = { slug: string; name: string };
+export type Brand = { slug: string; name: string };
+
+export type Catalogue = {
+  categories: Category[];
+  brands: Brand[];
+  products: ProductDetail[];
+};
+
+/** Photos are stored at three widths: name-480.webp, name-960.webp and name.webp (1600px). */
+function imageFor(path: string, alt: string, width: number | null, height: number | null): ProductImage {
+  const base = path.replace(/\.webp$/, "");
+  const w = width ?? 1600;
+  const h = height ?? 1200;
+  return {
+    src: productImageUrl(`${base}-960.webp`),
+    srcSet: [`${productImageUrl(`${base}-480.webp`)} 480w`, `${productImageUrl(`${base}-960.webp`)} 960w`, `${productImageUrl(path)} ${w}w`].join(", "),
+    alt,
+    width: w,
+    height: h,
+  };
+}
+
+/** Published gear, shared by every visitor. Admin changes refresh it straight away (tag "catalogue"). */
+export async function getCatalogue(): Promise<Catalogue> {
+  "use cache";
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("hours");
+  if (!isSupabaseConfigured()) return { categories: [], brands: [], products: [] };
+
+  const db = createPublicClient();
+  const [cats, brands, prods] = await Promise.all([
+    db.from("categories").select("id, slug, name, sort_order").eq("published", true).order("sort_order"),
+    db.from("brands").select("id, slug, name").order("name"),
+    db
+      .from("products")
+      .select(
+        "id, slug, name, summary, description, mount, sensor, specs, in_box, shoot_types, search_terms, daily_price, discount_tiers, deposit, replacement_value, damage_info, popular, created_at, is_demo, works_with, category_id, brand_id, product_images (storage_path, alt, width, height, sort_order)",
+      )
+      .eq("published", true)
+      .is("archived_at", null),
+  ]);
+  if (cats.error || brands.error || prods.error) {
+    throw new Error(`Could not load the catalogue: ${(cats.error ?? brands.error ?? prods.error)?.message}`);
+  }
+  const catById = new Map(cats.data.map((c) => [c.id, c]));
+  const brandById = new Map(brands.data.map((b) => [b.id, b]));
+  const products: ProductDetail[] = [];
+  for (const p of prods.data) {
+    const cat = catById.get(p.category_id);
+    if (!cat) continue; // category hidden
+    const brand = p.brand_id ? brandById.get(p.brand_id) : undefined;
+    const imgs = [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order);
+    products.push({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      summary: p.summary,
+      categorySlug: cat.slug,
+      categoryName: cat.name,
+      brandSlug: brand?.slug ?? null,
+      brandName: brand?.name ?? null,
+      mount: p.mount,
+      sensor: p.sensor,
+      shootTypes: p.shoot_types ?? [],
+      searchTerms: p.search_terms ?? [],
+      dailyPrice: p.daily_price,
+      popular: p.popular,
+      createdAt: p.created_at,
+      isDemo: p.is_demo,
+      description: p.description,
+      specs: Object.fromEntries(Object.entries((p.specs ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(v)])),
+      inBox: p.in_box ?? [],
+      deposit: p.deposit,
+      replacementValue: p.replacement_value,
+      damageInfo: p.damage_info,
+      discountTiers: (p.discount_tiers as DiscountTier[] | null) ?? null,
+      worksWith: p.works_with ?? [],
+      images: imgs.map((i) => imageFor(i.storage_path, i.alt ?? p.name, i.width, i.height)),
+    });
+  }
+  const usedBrands = new Set(products.map((p) => p.brandSlug));
+  return {
+    categories: cats.data.map((c) => ({ slug: c.slug, name: c.name })),
+    brands: brands.data.filter((b) => usedBrands.has(b.slug)).map((b) => ({ slug: b.slug, name: b.name })),
+    products,
+  };
+}
+
+export type PublicSettings = {
+  rules: DateRules;
+  graceHours: number;
+  discounts: DiscountTier[];
+};
+
+const DEFAULTS: PublicSettings = {
+  rules: { opensAt: 540, closesAt: 1140, openDays: [1, 2, 3, 4, 5, 6, 7], closedDates: [], maxDaysAhead: 90 },
+  graceHours: 2,
+  discounts: [],
+};
+
+const toMinutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** The Settings that public pages need. Saving a setting refreshes this straight away (tag "settings"). */
+export async function getPublicSettings(): Promise<PublicSettings> {
+  "use cache";
+  cacheTag(SETTINGS_TAG);
+  cacheLife("hours");
+  if (!isSupabaseConfigured() || !process.env.SUPABASE_SECRET_KEY) return DEFAULTS;
+  const { data, error } = await createAdminClient()
+    .from("settings")
+    .select("key, value")
+    .in("key", ["opening_hours", "closed_dates", "max_days_ahead", "late_grace_hours", "long_rental_discounts"]);
+  if (error) throw new Error(`Could not load settings: ${error.message}`);
+  const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
+  const hours = v.opening_hours as { open: string; close: string; days: number[] } | undefined;
+  return {
+    rules: {
+      opensAt: hours ? toMinutes(hours.open) : DEFAULTS.rules.opensAt,
+      closesAt: hours ? toMinutes(hours.close) : DEFAULTS.rules.closesAt,
+      openDays: hours?.days ?? DEFAULTS.rules.openDays,
+      closedDates: (v.closed_dates as string[] | undefined) ?? [],
+      maxDaysAhead: (v.max_days_ahead as number | undefined) ?? 90,
+    },
+    graceHours: (v.late_grace_hours as number | undefined) ?? 2,
+    discounts: (v.long_rental_discounts as DiscountTier[] | undefined) ?? [],
+  };
+}
+
+/** The visitor's chosen dates from their cookie, or null. Makes the caller dynamic: use inside <Suspense>. */
+export const getChosenDates = cache(async (): Promise<ChosenDates | null> => {
+  await connection(); // the check uses the current time
+  const [jar, settings] = await Promise.all([cookies(), getPublicSettings()]);
+  return validDates(jar.get(DATES_COOKIE)?.value, settings.rules);
+});
+
+/** Live availability for the chosen dates (never cached: old availability must not look current). */
+export const getAvailability = cache(async (dates: ChosenDates): Promise<Map<string, Availability>> => {
+  const { data, error } = await createPublicClient().rpc("catalogue_availability", {
+    p_start: pickupAt(dates).toISOString(),
+    p_end: returnAt(dates).toISOString(),
+  });
+  if (error) throw new Error(`Could not check availability: ${error.message}`);
+  return new Map(
+    (data as { product_id: string; free_units: number; next_free_start: string | null }[]).map((r) => [
+      r.product_id,
+      { freeUnits: r.free_units, nextFree: r.next_free_start },
+    ]),
+  );
+});
+
+/** Days on which a product has no free unit, for the product calendar. */
+export async function getBusyDays(productId: string, from: string, to: string): Promise<{ day: string; reason: "booked" | "maintenance" }[]> {
+  const { data, error } = await createPublicClient().rpc("product_busy_days", { p_product: productId, p_from: from, p_to: to });
+  if (error) throw new Error(`Could not check the calendar: ${error.message}`);
+  return data as { day: string; reason: "booked" | "maintenance" }[];
+}
+
+export function priceFor(product: Pick<ProductDetail, "dailyPrice" | "discountTiers">, dates: ChosenDates, settings: PublicSettings): RentalPrice {
+  const days = chargedDays(pickupAt(dates), returnAt(dates), settings.graceHours);
+  return rentalPrice(product.dailyPrice, days, product.discountTiers ?? settings.discounts);
+}

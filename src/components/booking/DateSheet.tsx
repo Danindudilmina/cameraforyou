@@ -29,6 +29,8 @@ type Props = {
   unavailableDays?: ReadonlySet<DateKey>;
   productName?: string;
   graceHours?: number;
+  /** Extra check on the server rules (e.g. a pickup time that has already passed). Returns a message or null. */
+  validate?: (dates: BookingDates) => string | null;
 };
 
 function timeLabel(minutes: number) {
@@ -52,6 +54,7 @@ export default function DateSheet({
   unavailableDays,
   productName,
   graceHours = 2,
+  validate,
 }: Props) {
   const t = useMessages();
   const tc = t.calendar;
@@ -71,7 +74,14 @@ export default function DateSheet({
     const p = colomboDateTime(range.start, Math.floor(pickupMin / 60), pickupMin % 60);
     const r = colomboDateTime(range.end, Math.floor(returnMin / 60), returnMin % 60);
     if (r <= p) timeProblem = tc.returnBeforePickup;
-    else days = chargedDays(p, r, graceHours);
+    else {
+      days = chargedDays(p, r, graceHours);
+      const problem = validate?.({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin });
+      if (problem) {
+        timeProblem = problem;
+        days = null;
+      }
+    }
   }
   const ready = days !== null;
 

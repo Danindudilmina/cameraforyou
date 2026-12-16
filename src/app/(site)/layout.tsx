@@ -1,0 +1,63 @@
+import { getMessages } from "@/i18n";
+import { fill } from "@/i18n/fill";
+import { business, whatsappLink } from "@/config/business";
+import { getPublicSettings } from "@/lib/catalogue/data";
+import { hoursLabel } from "@/lib/catalogue/hours";
+import { DatesProvider } from "@/components/site/DatesProvider";
+import { SiteChrome } from "@/components/site/SiteChrome";
+import { Wordmark } from "@/components/brand/Logo";
+import { WhatsAppIcon } from "@/components/layout/icons";
+import { Mail, MapPin, Phone } from "lucide-react";
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const t = getMessages();
+  const settings = await getPublicSettings();
+  const hours = hoursLabel(settings.rules, t);
+
+  return (
+    <DatesProvider rules={settings.rules} graceHours={settings.graceHours}>
+      <SiteChrome hoursLabel={hours}>
+        <main id="main" className="flex-1">
+          {children}
+        </main>
+        <footer className="bg-black text-white">
+          <div className="mx-auto grid max-w-content gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 md:grid-cols-3">
+            <div className="flex flex-col gap-3">
+              <Wordmark on="dark" title={t.brand.name} className="h-5 w-auto self-start" />
+              <p className="text-sm tracking-wide text-white/70">{t.brand.taglineShort}</p>
+            </div>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
+              <p className="flex items-center gap-2 text-white/80">
+                <MapPin aria-hidden className="size-4" />
+                {business.area}
+              </p>
+              <p className="text-white/80">
+                {t.site.footerHours}: {hours}
+              </p>
+              {business.mapUrl && (
+                <a href={business.mapUrl} className="flex min-h-11 items-center font-medium underline underline-offset-4">
+                  {t.home.mapLink}
+                </a>
+              )}
+            </div>
+            <div className="flex flex-col">
+              <a href={whatsappLink()} className="flex min-h-11 items-center gap-3 font-medium">
+                <WhatsAppIcon className="size-5" />
+                {t.site.messageUs}
+              </a>
+              <a href={`tel:${business.phoneE164}`} className="flex min-h-11 items-center gap-3 font-medium">
+                <Phone aria-hidden className="size-5" />
+                {fill(t.site.callUs, { phone: business.phoneDisplay })}
+              </a>
+              <a href={`mailto:${business.email}`} className="flex min-h-11 items-center gap-3 font-medium break-all">
+                <Mail aria-hidden className="size-5 shrink-0" />
+                {business.email}
+              </a>
+            </div>
+          </div>
+        </footer>
+      </SiteChrome>
+    </DatesProvider>
+  );
+}

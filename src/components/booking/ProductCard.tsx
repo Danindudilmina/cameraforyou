@@ -14,6 +14,10 @@ export type ProductCardProps = {
   summary: string;
   pricePerDay: number;
   imageUrl?: string | null;
+  /** Responsive photo (several widths) */
+  image?: { src: string; srcSet: string; width: number; height: number } | null;
+  /** Load the photo straight away (cards visible on first screen) */
+  priority?: boolean;
   availability: CardAvailability;
   labels: {
     perDay: string;
@@ -26,7 +30,7 @@ export type ProductCardProps = {
 };
 
 /** Whole card is one link. Hover or keyboard focus: 2px magenta outline (not a ring). */
-export function ProductCard({ href, name, summary, pricePerDay, imageUrl, availability, labels, isDemo }: ProductCardProps) {
+export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image, priority, availability, labels, isDemo }: ProductCardProps) {
   return (
     <Link
       href={href}
@@ -36,8 +40,22 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, availa
       )}
     >
       <div className="relative aspect-[4/3] bg-off-white">
-        {imageUrl ? (
-          // Real photos arrive in Phase 2 with next/image sizing.
+        {image ? (
+          // Photos are stored at 480, 960 and 1600px wide (WebP), so the browser picks the right one.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={image.src}
+            srcSet={image.srcSet}
+            sizes="(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw"
+            width={image.width}
+            height={image.height}
+            alt=""
+            className="h-full w-full object-contain"
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : undefined}
+            decoding="async"
+          />
+        ) : imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imageUrl} alt="" className="h-full w-full object-contain" loading="lazy" />
         ) : (

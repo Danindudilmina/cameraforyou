@@ -52,6 +52,15 @@ export function AccountIcon({ filled, className }: P) {
   );
 }
 
+/** Bookmark for saved gear (never a heart). */
+export function SavedIcon({ filled, className }: P) {
+  return (
+    <svg {...common} className={className}>
+      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" fill={filled ? "currentColor" : "none"} />
+    </svg>
+  );
+}
+
 /** Speech bubble with a handset: stands for WhatsApp in the header. */
 export function WhatsAppIcon({ className }: { className?: string }) {
   return (

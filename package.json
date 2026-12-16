@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:push": "node --env-file=.env.local scripts/db-push.mjs",
-    "keys": "node scripts/set-keys.mjs"
+    "keys": "node scripts/set-keys.mjs",
+    "demo:add": "node --env-file=.env.local scripts/demo.mjs add",
+    "demo:remove": "node --env-file=.env.local scripts/demo.mjs remove",
+    "demo:check": "node --env-file=.env.local scripts/demo.mjs check"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

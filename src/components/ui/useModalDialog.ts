@@ -49,14 +49,19 @@ export function useModalDialog(
     return () => window.removeEventListener("popstate", onPop);
   }, [open]);
 
-  // Unmounting while open: remove our history entry.
-  useEffect(
-    () => () => {
-      if (pushedHistory.current) {
-        pushedHistory.current = false;
-        window.history.back();
-      }
-    },
-    [],
-  );
+  // Unmounting while open: remove our history entry. Wait one tick first: in development React
+  // unmounts and remounts every component once, and the dialog must survive that.
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      setTimeout(() => {
+        if (!alive.current && pushedHistory.current) {
+          pushedHistory.current = false;
+          window.history.back();
+        }
+      }, 0);
+    };
+  }, []);
 }

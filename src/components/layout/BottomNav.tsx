@@ -5,39 +5,67 @@ import { usePathname } from "next/navigation";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
-import { AccountIcon, BookingIcon, GearIcon, HomeIcon } from "./icons";
+import {
+  AccountIcon,
+  BookingIcon,
+  GearIcon,
+  HomeIcon,
+  SavedIcon,
+} from "./icons";
 
-type Item = { href: string; label: string; Icon: typeof HomeIcon; badge?: number; badgeLabel?: string };
+type Item = {
+  href: string;
+  label: string;
+  Icon: typeof HomeIcon;
+  badge?: number;
+  badgeLabel?: string;
+};
 
 /**
- * Phone bottom bar: Home, Gear, Booking (with item count), Account.
+ * Phone bottom bar. Only built features appear: Phase 2 has Home, Gear and Saved;
+ * Booking (with item count) and Account join in Phase 3 (`withBooking`).
  * The current page is magenta with a filled icon. Hidden on desktop, and replaced by the
  * main action bar on product, cart, checkout and handover screens.
  */
-export function BottomNav({ bookingCount = 0, currentOverride }: { bookingCount?: number; currentOverride?: string }) {
+export function BottomNav({
+  bookingCount = 0,
+  currentOverride,
+  withBooking = false,
+}: {
+  bookingCount?: number;
+  currentOverride?: string;
+  withBooking?: boolean;
+}) {
   const t = useMessages();
   const pathname = usePathname();
   const current = currentOverride ?? pathname;
-  const items: Item[] = [
-    { href: "/", label: t.nav.home, Icon: HomeIcon },
-    { href: "/gear", label: t.nav.gear, Icon: GearIcon },
-    {
-      href: "/cart",
-      label: t.nav.booking,
-      Icon: BookingIcon,
-      badge: bookingCount,
-      badgeLabel: fill(t.nav.bookingCount, { n: bookingCount }),
-    },
-    { href: "/account", label: t.nav.account, Icon: AccountIcon },
-  ];
-  const isCurrent = (href: string) => (href === "/" ? current === "/" : current.startsWith(href));
+  const items: Item[] = withBooking
+    ? [
+        { href: "/", label: t.nav.home, Icon: HomeIcon },
+        { href: "/gear", label: t.nav.gear, Icon: GearIcon },
+        {
+          href: "/cart",
+          label: t.nav.booking,
+          Icon: BookingIcon,
+          badge: bookingCount,
+          badgeLabel: fill(t.nav.bookingCount, { n: bookingCount }),
+        },
+        { href: "/account", label: t.nav.account, Icon: AccountIcon },
+      ]
+    : [
+        { href: "/", label: t.nav.home, Icon: HomeIcon },
+        { href: "/gear", label: t.nav.gear, Icon: GearIcon },
+        { href: "/saved", label: t.site.saved, Icon: SavedIcon },
+      ];
+  const isCurrent = (href: string) =>
+    href === "/" ? current === "/" : current.startsWith(href);
 
   return (
     <nav
       aria-label={t.nav.mainNav}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="mx-auto grid h-14 max-w-content grid-cols-4">
+      <ul className="mx-auto grid h-14 max-w-content grid-flow-col auto-cols-fr">
         {items.map(({ href, label, Icon, badge, badgeLabel }) => {
           const active = isCurrent(href);
           return (
@@ -45,7 +73,10 @@ export function BottomNav({ bookingCount = 0, currentOverride }: { bookingCount?
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium", active ? "text-magenta" : "text-muted")}
+                className={cn(
+                  "flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium",
+                  active ? "text-magenta" : "text-muted",
+                )}
               >
                 <span className="relative">
                   <Icon filled={active} className="size-6" />
@@ -70,7 +101,9 @@ export function BottomNav({ bookingCount = 0, currentOverride }: { bookingCount?
 export function ActionBar({ children }: { children: React.ReactNode }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
-      <div className="mx-auto flex max-w-content items-center gap-3">{children}</div>
+      <div className="mx-auto flex max-w-content items-center gap-3">
+        {children}
+      </div>
     </div>
   );
 }

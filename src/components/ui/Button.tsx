@@ -54,7 +54,7 @@ export function Button({
       onClick={loading ? (e) => e.preventDefault() : props.onClick}
     >
       {loading ? <LensSpinner size={20} label={loadingLabel} /> : null}
-      <span className={cn(loading && "sr-only")}>{children}</span>
+      <span className={cn("inline-flex items-center justify-center gap-2", loading && "sr-only")}>{children}</span>
     </button>
   );
 }

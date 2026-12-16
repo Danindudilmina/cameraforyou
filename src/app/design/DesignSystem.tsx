@@ -433,7 +433,7 @@ export function DesignSystem() {
       </main>
 
       {bar === "nav" ? (
-        <BottomNav bookingCount={2} currentOverride="/gear" />
+        <BottomNav bookingCount={2} currentOverride="/gear" withBooking />
       ) : (
         <ActionBar>
           <div className="flex-1 tabular">
