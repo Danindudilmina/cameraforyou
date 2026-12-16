@@ -10,7 +10,7 @@ export const en = {
   },
   common: {
     theme: {
-      title: "Screen colours",
+      title: "Theme",
       auto: "Auto",
       light: "Light",
       dark: "Dark",

@@ -16,7 +16,7 @@ function applyTheme(c: Choice) {
 }
 
 /**
- * "Screen colours" as one row of a settings list (same look as the rows on More).
+ * "Theme" as one row of a settings list (same look as the rows on More).
  * Tapping it opens a bottom sheet with Auto, Light and Dark. Render it inside a <ul>.
  */
 export function ThemeRow() {
