@@ -1,0 +1,89 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getMessages } from "@/i18n";
+
+/*
+ * WhatsApp, level 1 (QR/WhatsApp add-on, part C): one-tap links. When a customer message goes out
+ * by email, the same event is also queued here as a WhatsApp message for staff to open in WhatsApp
+ * with one tap, only if the customer ticked "booking updates on WhatsApp".
+ * Level 2 (automatic, Meta Cloud API) will send these same queued messages in this one place.
+ * Never put ID images, full ID numbers, bank slips or login codes in these messages.
+ */
+
+/** wa.me link: the number in international form without "+" (0771234567 is stored as +94771234567). */
+export function waLink(phoneE164: string, text: string): string {
+  return `https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+}
+
+/** Messages only worth sending while the booking is still at this step (checked again before opening). */
+const STILL_NEEDED: Record<string, string[]> = {
+  request_received: ["awaiting_review"],
+  approved: ["awaiting_payment", "payment_review"],
+  awaiting_payment: ["awaiting_payment", "payment_review"],
+  slip_rejected: ["awaiting_payment"],
+  confirmed: ["confirmed"],
+  pickup_tomorrow: ["confirmed"],
+  picked_up: ["picked_up"],
+  return_soon: ["picked_up"],
+  overdue: ["picked_up"],
+  part_return: ["picked_up", "returned"],
+};
+
+export function stillNeeded(template: string, bookingStatus: string | null): boolean {
+  const ok = STILL_NEEDED[template];
+  return !ok || !bookingStatus || ok.includes(bookingStatus);
+}
+
+/** The built-in WhatsApp wording, or the owner's edit from Settings → Messages. */
+export async function waTemplate(template: string): Promise<string | null> {
+  const builtIn = getMessages().emails.wa[template];
+  if (!builtIn) return null;
+  const { data } = await createAdminClient().from("settings").select("value").eq("key", "message_templates").maybeSingle();
+  const edited = (data?.value as Record<string, { body?: string }> | null)?.[`wa_${template}`]?.body?.trim();
+  return edited || builtIn;
+}
+
+/** Fills {placeholders}; lists that are one item per line in emails become comma lists. */
+export function fillWa(text: string, vars: Record<string, string | number>): string {
+  return text
+    .replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
+    .replace(/\{(\w+)\}/g, "");
+}
+
+const flat = (v: string | number) => (typeof v === "string" ? v.replace(/\s*\n\s*/g, ", ") : v);
+
+/**
+ * Queue the WhatsApp version of a customer message. Never throws (a message must never block a
+ * booking step). The same message for the same booking is queued once, even if the step runs twice.
+ */
+export async function queueWhatsApp(m: { template: string; bookingId?: string | null; customerId?: string | null; vars?: Record<string, string | number>; resendOf?: string | null }): Promise<void> {
+  try {
+    if (!m.customerId || !m.bookingId || !m.vars || m.resendOf) return;
+    const tpl = await waTemplate(m.template);
+    if (!tpl) return;
+    const db = createAdminClient();
+    const { data: c } = await db.from("customers").select("phone, whatsapp_opt_in").eq("id", m.customerId).maybeSingle();
+    if (!c?.whatsapp_opt_in || !c.phone) return;
+    const vars = Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, k === "link" ? v : flat(v)]));
+    const body = fillWa(tpl, vars);
+    const { count } = await db
+      .from("message_log")
+      .select("id", { count: "exact", head: true })
+      .eq("channel", "whatsapp")
+      .eq("booking_id", m.bookingId)
+      .eq("template", m.template)
+      .eq("body", body);
+    if (count) return;
+    await db.from("message_log").insert({
+      channel: "whatsapp",
+      template: m.template,
+      recipient: c.phone,
+      booking_id: m.bookingId,
+      customer_id: m.customerId,
+      status: "queued",
+      body,
+    });
+  } catch (e) {
+    console.error("queueWhatsApp failed:", e instanceof Error ? e.message : e);
+  }
+}

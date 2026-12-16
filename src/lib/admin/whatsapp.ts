@@ -4,6 +4,9 @@ import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { bookingUrl } from "@/lib/booking/token";
 import { itemLines, type BookingView } from "@/lib/booking/service";
+import { waLink } from "@/lib/messages/whatsapp";
+
+export { waLink };
 
 /*
  * One-tap WhatsApp links (spec 10): the admin taps, WhatsApp opens with the message written.
@@ -13,9 +16,6 @@ import { itemLines, type BookingView } from "@/lib/booking/service";
 
 export type WaKind = "pay" | "pickup" | "return" | "overdue" | "depositBack";
 
-export function waLink(phoneE164: string, text: string): string {
-  return `https://wa.me/${phoneE164.replace(/^\+/, "")}?text=${encodeURIComponent(text)}`;
-}
 
 export function waMessage(kind: WaKind, b: BookingView, extra: { amount?: number } = {}): string {
   const t = getMessages().admin.wa;

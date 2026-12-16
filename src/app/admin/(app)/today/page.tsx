@@ -6,6 +6,8 @@ import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
+import { stillNeeded } from "@/lib/messages/whatsapp";
+import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { ButtonLink } from "@/components/ui/Button";
@@ -92,6 +94,27 @@ export default async function TodayPage() {
     const b = one(x.bookings);
     if (!b) continue;
     needs.push({ key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, tone: "info" });
+  }
+
+  // One-tap WhatsApp messages waiting to be sent (still needed for the booking's current step).
+  const { data: waTodo } = await db
+    .from("message_log")
+    .select("id, template, bookings (code, status, is_demo, customers (full_name))")
+    .eq("channel", "whatsapp")
+    .in("status", ["queued", "opened"])
+    .order("created_at")
+    .limit(100);
+  const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
+  const waByBooking = new Map<string, { name: string; demo: boolean; labels: string[] }>();
+  for (const m of waTodo ?? []) {
+    const b = one(m.bookings);
+    if (!b || !stillNeeded(m.template, b.status)) continue;
+    const g = waByBooking.get(b.code) ?? { name: one(b.customers)?.full_name ?? "", demo: Boolean(b.is_demo), labels: [] as string[] };
+    g.labels.push(labels[m.template] ?? m.template);
+    waByBooking.set(b.code, g);
+  }
+  for (const [code, g] of waByBooking) {
+    needs.push({ key: `wa-${code}`, code, name: g.name, demo: g.demo, detail: `${a.whatsapp}: ${g.labels.join(", ")}`, href: `/admin/bookings/${code}`, button: a.sendWhatsapp, tone: "info" });
   }
 
   // Packed: items scanned in Prepare (the unit still on the booking).

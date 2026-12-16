@@ -49,7 +49,7 @@ export async function findOrCreateCustomer(v: { fullName: string; phone: string;
       const { count } = await db.from("customers").select("id", { count: "exact", head: true }).eq("email", email);
       if (!count) update.email = email;
     }
-    if (v.whatsapp && !row.whatsapp_opt_in) Object.assign(update, { whatsapp_opt_in: true, whatsapp_opt_in_at: new Date().toISOString() });
+    if (v.whatsapp && !row.whatsapp_opt_in) Object.assign(update, { whatsapp_opt_in: true, whatsapp_opt_in_at: new Date().toISOString(), whatsapp_opt_in_source: "checkout" });
     if (Object.keys(update).length) {
       const { data, error } = await db.from("customers").update(update).eq("id", row.id).select(COLS).single();
       if (error) throw new Error(error.message);
@@ -66,6 +66,7 @@ export async function findOrCreateCustomer(v: { fullName: string; phone: string;
       email,
       whatsapp_opt_in: v.whatsapp,
       whatsapp_opt_in_at: v.whatsapp ? new Date().toISOString() : null,
+      whatsapp_opt_in_source: v.whatsapp ? "checkout" : null,
     })
     .select(COLS)
     .single();

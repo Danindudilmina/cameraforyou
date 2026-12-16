@@ -13,6 +13,9 @@ import { moneyState } from "@/lib/booking/counter";
 import { itemLines, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
+import { stillNeeded, waLink } from "@/lib/messages/whatsapp";
+import { emailCatalogue } from "@/lib/messages/catalogue";
+import { WaQueue, type WaRow } from "@/components/admin/WaQueue";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ButtonLink } from "@/components/ui/Button";
@@ -51,7 +54,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const [{ data: extra }, { data: ext }, { data: msgs }, { data: pickupHandover }] = await Promise.all([
     db.from("bookings").select("purpose, customer_note").eq("id", b.id).single(),
     db.from("extension_requests").select("id, new_return_at, extra_days, extra_fee, customer_note").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
-    db.from("message_log").select("id, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
+    db.from("message_log").select("id, channel, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
     db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle(),
   ]);
 
@@ -113,7 +116,20 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
-  const wa = waChoices(b, now, money.owedBack);
+  const wa = b.customer.whatsappOptIn ? waChoices(b, now, money.owedBack) : [];
+  const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
+  const emails = (msgs ?? []).filter((m) => m.channel === "email");
+  const waRows: WaRow[] = (msgs ?? [])
+    .filter((m) => m.channel === "whatsapp")
+    .map((m) => ({
+      id: m.id,
+      label: labels[m.template] ?? m.template,
+      status: m.status,
+      error: m.error,
+      when: formatDayTime(new Date(m.created_at)),
+      body: m.body ?? "",
+      href: stillNeeded(m.template, b.status) ? waLink(m.recipient, m.body ?? "") : null,
+    }));
   const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : sp.done === "part" ? t.admin.counter.partDone : null;
 
   const main =
@@ -196,6 +212,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               </p>
             )}
           </section>
+          <WaQueue rows={waRows} customerId={b.customer.id} code={b.code} optedIn={b.customer.whatsappOptIn} />
 
           <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <ul className="font-semibold">
@@ -309,7 +326,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           <section className="flex flex-col gap-2">
             <h2 className="font-semibold">{x.messages}</h2>
             <ul className="flex flex-col gap-1">
-              {(msgs ?? []).map((m) => (
+              {emails.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">{m.subject ?? m.template}</span>

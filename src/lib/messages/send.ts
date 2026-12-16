@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { business } from "@/config/business";
+import { queueWhatsApp } from "./whatsapp";
 
 /*
  * All outgoing messages go through here (spec section 10), so the WhatsApp Business API can be
@@ -73,6 +74,8 @@ export async function sendEmail(original: Email): Promise<{ ok: boolean; error?:
     const t = await edited(m.template);
     if (t) m = { ...m, subject: fillVars(t.subject, m.vars), text: fillVars(t.body, m.vars) };
   }
+  // The WhatsApp version for staff to send with one tap (customers who agreed only).
+  await queueWhatsApp(original);
   if (!m.to) {
     await db.from("message_log").insert({
       channel: "email",
