@@ -40,7 +40,7 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
         {t.labels.shortCode}: <span className="text-xl font-bold tabular">{shortCode}</span>
       </p>
       {lost && (
-        <div role="alert" className="flex flex-col gap-1 rounded-card border border-danger/30 bg-[#FBEDEC] p-3 text-danger">
+        <div role="alert" className="flex flex-col gap-1 rounded-card border border-danger/30 bg-danger-tint p-3 text-danger">
           <p className="flex items-center gap-2 font-semibold">
             <CircleAlert aria-hidden className="size-5" />
             {fill(t.lost.reported, { when: lost.when })}

@@ -31,7 +31,8 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 - Wordmark: `cameraforyou.` lowercase; "camera" white on dark or black on light; "foryou." always magenta. Redrawn from Montserrat Regular. The icon's "you" is redrawn from Hind Regular.
 - Colours (Tailwind tokens in `src/app/globals.css`): black #000000, ink #141414, magenta #BF3C7E, magenta-dark #A52F6B, magenta-light #E06AA3 (small magenta text on black only), magenta-tint #FBEAF2, off-white #FAF8F9, surface #FFFFFF, line #E6E1E4, muted #5C565A, success #1E7A46, danger #B3261E, info #1F5FA8.
 - Magenta text on black is only for the logo, icons and headings 24px+. Magenta is never an error colour: errors, overdue, delete and cancel use `danger` with an icon and a word.
-- About 70% light, 20% black, 10% magenta. One solid magenta button per view. Catalogue, product, checkout and admin pages stay light.
+- About 70% light, 20% black, 10% magenta. One solid magenta button per view. Catalogue, product, checkout and admin pages are light by default.
+- Dark mode (owner decision, 17 Dec 2026): whole site and admin follow the phone's setting, with a Light / Dark / Auto choice on Account and admin More. Use the colour tokens (they switch in `globals.css`); never fixed colour codes in components. Small magenta text on dark uses magenta-light. QR codes and the signature pad stay black on white.
 - Type: Archivo (wide) for headings, Inter for body, Noto Sans Sinhala loaded only for Sinhala. Body 16px minimum; inputs 16px minimum. Prices use tabular numbers.
 - 8px corners, thin borders not heavy shadows, 8px spacing grid, max width 1200px.
 - The lens ring means "this is your choice" only: calendar pickup/return days, shoot-type selection, progress steps, booking confirmed, loading. Product cards get a 2px magenta outline on hover/focus. Respect reduced motion.

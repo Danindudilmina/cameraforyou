@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ThemeChoice } from "@/components/ui/ThemeChoice";
 import { ChevronRight, KeyRound, Users, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
@@ -40,6 +41,9 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
           </li>
         ))}
       </ul>
+      <section className="rounded-card border border-line bg-surface p-4">
+        <ThemeChoice />
+      </section>
     </div>
   );
 }

@@ -9,6 +9,13 @@ export const en = {
     taglineShort: "CAPTURE IT YOUR WAY.",
   },
   common: {
+    theme: {
+      title: "Screen colours",
+      auto: "Auto",
+      light: "Light",
+      dark: "Dark",
+      help: "Auto follows your phone's light or dark setting. Saved on this phone only.",
+    },
     close: "Close",
     back: "Back",
     retry: "Try again",

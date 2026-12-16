@@ -151,7 +151,7 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
                       key={d}
                       className={cn(
                         "flex min-h-11 min-w-16 cursor-pointer flex-col items-center justify-center rounded-card border px-2 py-1 leading-tight font-semibold has-focus-visible:outline-2 has-focus-visible:outline-magenta",
-                        on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted",
+                        on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-muted",
                       )}
                     >
                       <input

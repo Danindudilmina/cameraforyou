@@ -30,8 +30,8 @@ export function ProgressLenses({
             <li key={s.key} className="flex flex-1 flex-col items-center gap-1.5 text-center" aria-current={state === "current" ? "step" : undefined}>
               <span className="relative flex items-center">
                 <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-                  <circle cx="12" cy="12" r="11" fill={state === "todo" ? "#FFFFFF" : "#BF3C7E"} stroke={state === "todo" ? "#E6E1E4" : "none"} strokeWidth="2" />
-                  <circle cx="12" cy="12" r="8" fill={state === "todo" ? "#FFFFFF" : "#000000"} stroke={state === "todo" ? "#5C565A" : "none"} strokeWidth="2" />
+                  <circle cx="12" cy="12" r="11" fill={state === "todo" ? "var(--color-surface)" : "#BF3C7E"} stroke={state === "todo" ? "var(--color-line)" : "none"} strokeWidth="2" />
+                  <circle cx="12" cy="12" r="8" fill={state === "todo" ? "var(--color-surface)" : "#000000"} stroke={state === "todo" ? "var(--color-muted)" : "none"} strokeWidth="2" />
                   <circle
                     cx="12"
                     cy="12"

@@ -15,7 +15,7 @@ export function PaymentWatch({ text }: { text: string }) {
     return () => clearInterval(id);
   }, [router]);
   return (
-    <p role="status" className="rounded-card border border-info/40 bg-[#EAF0F8] p-4 font-medium text-info">
+    <p role="status" className="rounded-card border border-info/40 bg-info-tint p-4 font-medium text-info">
       {text}
     </p>
   );

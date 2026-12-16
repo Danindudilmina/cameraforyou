@@ -30,9 +30,15 @@ export const viewport: Viewport = {
   themeColor: "#000000",
 };
 
+const THEME_SCRIPT = `try{var t=localStorage.getItem("cfy_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${inter.variable} ${notoSinhala.variable}`}>
+    <html lang="en" className={`${archivo.variable} ${inter.variable} ${notoSinhala.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Light / Dark choice saved on this phone, applied before the page paints (no flash). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <I18nProvider messages={getMessages("en")}>{children}</I18nProvider>
       </body>

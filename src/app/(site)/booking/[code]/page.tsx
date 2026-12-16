@@ -209,7 +209,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         )}
       </section>
 
-      {ext && <p className="rounded-card border border-info/40 bg-[#EAF0F8] p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>}
+      {ext && <p className="rounded-card border border-info/40 bg-info-tint p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>}
       {canExtend && <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} />}
 
       {(s === "returned" || s === "closed") && (depositBack.length > 0 || charges.length > 0) && (

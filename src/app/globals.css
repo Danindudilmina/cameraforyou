@@ -17,6 +17,12 @@
   --color-success: #1e7a46;
   --color-danger: #b3261e;
   --color-info: #1f5fa8;
+  --color-success-tint: #eaf4ee;
+  --color-danger-tint: #fbedec;
+  --color-danger-tint-strong: #f6dad8;
+  --color-info-tint: #eaf0f8;
+  /* The "camera" part of the logo on the page background (black on light, white on dark). */
+  --color-logo-ink: #000000;
   --color-transparent: transparent;
   --color-current: currentColor;
 
@@ -29,6 +35,63 @@
   --breakpoint-sm: 40rem; /* 640px tablet */
   --breakpoint-md: 64rem; /* 1024px desktop */
   --breakpoint-lg: 80rem;
+}
+
+/*
+ * Dark mode (owner decision, 17 Dec 2026): follows the phone's setting, or the Light / Dark / Auto
+ * choice saved on this device (data-theme on <html>, set before the page paints).
+ * Black, white and magenta stay the same; light surfaces become dark and text becomes light.
+ */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f2eef0;
+  --color-surface: #1c191b;
+  --color-off-white: #110f10;
+  --color-line: #3b3538;
+  --color-muted: #b4abb0;
+  --color-magenta-dark: #d4579a;
+  --color-magenta-tint: #3a1c2c;
+  --color-success: #5cc489;
+  --color-danger: #f47b70;
+  --color-info: #74aef0;
+  --color-success-tint: #14301f;
+  --color-danger-tint: #3a1d1b;
+  --color-danger-tint-strong: #4b2421;
+  --color-info-tint: #172638;
+  --color-logo-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ink: #f2eef0;
+    --color-surface: #1c191b;
+    --color-off-white: #110f10;
+    --color-line: #3b3538;
+    --color-muted: #b4abb0;
+    --color-magenta-dark: #d4579a;
+    --color-magenta-tint: #3a1c2c;
+    --color-success: #5cc489;
+    --color-danger: #f47b70;
+    --color-info: #74aef0;
+    --color-success-tint: #14301f;
+    --color-danger-tint: #3a1d1b;
+    --color-danger-tint-strong: #4b2421;
+    --color-info-tint: #172638;
+    --color-logo-ink: #ffffff;
+}
+}
+
+/* Small magenta text on dark backgrounds uses the lighter magenta (brand rule), so it stays readable. */
+:root[data-theme="dark"] :is(.text-magenta, .hover\:text-magenta:hover) {
+  color: var(--color-magenta-light);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.text-magenta, .hover\:text-magenta:hover) {
+    color: var(--color-magenta-light);
+  }
 }
 
 /* Sinhala: the font loads only when the page language is Sinhala. */

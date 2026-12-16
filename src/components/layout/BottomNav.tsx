@@ -81,7 +81,7 @@ export function BottomNav({
                 <span className="relative">
                   <Icon filled={active} className="size-6" />
                   {badge ? (
-                    <span className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-white tabular">
+                    <span className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-surface tabular">
                       <span aria-hidden>{badge}</span>
                       <span className="sr-only">{badgeLabel}</span>
                     </span>

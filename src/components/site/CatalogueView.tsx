@@ -40,7 +40,7 @@ export async function CatalogueView({ category, searchParams }: { category: stri
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex min-h-11 items-center rounded-full border px-4 font-medium whitespace-nowrap",
-                      active ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink",
+                      active ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink",
                     )}
                   >
                     {c.name}

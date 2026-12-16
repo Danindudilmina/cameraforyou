@@ -20,11 +20,11 @@ type Kind = "rental" | "hold" | "maintenance" | "block" | "overdue";
 type Bar = { id: string; unitId: string; kind: Kind; from: Date; to: Date; label: string; href: string | null; reason: string | null; blockId: string | null };
 
 const barStyle: Record<Kind, string> = {
-  rental: "bg-ink text-white",
+  rental: "bg-ink text-surface",
   hold: "border border-dashed border-ink bg-surface text-ink",
-  maintenance: "border border-info/40 bg-[#EAF0F8] text-info",
+  maintenance: "border border-info/40 bg-info-tint text-info",
   block: "border border-line bg-off-white text-muted",
-  overdue: "border border-danger bg-[#FBEDEC] text-danger",
+  overdue: "border border-danger bg-danger-tint text-danger",
 };
 
 const isKey = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);

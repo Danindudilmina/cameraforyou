@@ -90,9 +90,9 @@ export function signal(tone: Tone | "waiting", sound = true) {
 }
 
 const look: Record<Tone | "waiting", { cls: string; Icon: typeof CircleCheck }> = {
-  good: { cls: "border-success bg-[#EAF4EE] text-success", Icon: CircleCheck },
-  bad: { cls: "border-danger bg-[#FBEDEC] text-danger", Icon: CircleAlert },
-  warn: { cls: "border-info bg-[#EAF0F8] text-info", Icon: TriangleAlert },
+  good: { cls: "border-success bg-success-tint text-success", Icon: CircleCheck },
+  bad: { cls: "border-danger bg-danger-tint text-danger", Icon: CircleAlert },
+  warn: { cls: "border-info bg-info-tint text-info", Icon: TriangleAlert },
   waiting: { cls: "border-line bg-off-white text-ink", Icon: CloudOff },
 };
 

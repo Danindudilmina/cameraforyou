@@ -165,7 +165,7 @@ export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: 
       </div>
 
       {cam === "denied" && (
-        <div role="alert" className="flex flex-col gap-2 rounded-card border border-danger/30 bg-[#FBEDEC] p-4 text-ink">
+        <div role="alert" className="flex flex-col gap-2 rounded-card border border-danger/30 bg-danger-tint p-4 text-ink">
           <p className="font-semibold text-danger">{m.denied}</p>
           <p>{isIphone ? m.deniedIphone : m.deniedAndroid}</p>
         </div>

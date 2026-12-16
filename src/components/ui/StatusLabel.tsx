@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 type Tone = "success" | "danger" | "info" | "neutral";
 
 const tones: Record<Tone, { cls: string; Icon: typeof Info }> = {
-  success: { cls: "border-success/30 bg-[#EAF4EE] text-success", Icon: CircleCheck },
-  danger: { cls: "border-danger/30 bg-[#FBEDEC] text-danger", Icon: CircleAlert },
-  info: { cls: "border-info/30 bg-[#EAF0F8] text-info", Icon: Info },
+  success: { cls: "border-success/30 bg-success-tint text-success", Icon: CircleCheck },
+  danger: { cls: "border-danger/30 bg-danger-tint text-danger", Icon: CircleAlert },
+  info: { cls: "border-info/30 bg-info-tint text-info", Icon: Info },
   neutral: { cls: "border-line bg-off-white text-ink", Icon: Clock },
 };
 

@@ -26,7 +26,7 @@ export function Wordmark({ on = "dark", className, title = "Camera For You" }: W
       aria-hidden={title ? undefined : true}
       focusable="false"
     >
-      <path fill={on === "dark" ? "#FFFFFF" : "#000000"} d={CAMERA_PATH} />
+      <path fill={on === "dark" ? "#FFFFFF" : "var(--color-logo-ink, #000000)"} d={CAMERA_PATH} />
       <path fill={MAGENTA} d={FORYOU_PATH} />
     </svg>
   );

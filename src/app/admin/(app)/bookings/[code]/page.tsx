@@ -150,7 +150,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         {a.back}
       </Link>
       {done && (
-        <p role="status" className="rounded-card border border-success/30 bg-[#EAF4EE] p-3 font-semibold text-success">
+        <p role="status" className="rounded-card border border-success/30 bg-success-tint p-3 font-semibold text-success">
           {done}
         </p>
       )}
@@ -165,7 +165,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         </div>
       </div>
       {stillOut.length > 0 && (
-        <p role="status" className="rounded-card border border-danger/30 bg-[#FBEDEC] p-3 font-semibold text-danger">
+        <p role="status" className="rounded-card border border-danger/30 bg-danger-tint p-3 font-semibold text-danger">
           {fill(t.admin.scan.partOpen, { list: stillOut.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
         </p>
       )}
@@ -271,7 +271,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               <dd className="text-right">{formatRs(money.depositHeld)}</dd>
             </dl>
             {owedBack.map((p) => (
-              <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-[#EAF0F8] p-3">
+              <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-info-tint p-3">
                 <span className="font-semibold">
                   {fill(t.admin.money.sendBack, { amount: formatRs(p.amount) })} · {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? p.method}
                 </span>

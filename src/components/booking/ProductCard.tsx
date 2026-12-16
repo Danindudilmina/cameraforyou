@@ -62,7 +62,7 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
           <div aria-hidden className="flex h-full items-center justify-center p-3 text-center text-sm font-medium text-muted">{name}</div>
         )}
         {isDemo && labels.demo && (
-          <span className="absolute top-2 left-2 rounded bg-ink px-1.5 py-0.5 text-xs font-bold tracking-wide text-white">
+          <span className="absolute top-2 left-2 rounded bg-ink px-1.5 py-0.5 text-xs font-bold tracking-wide text-surface">
             {labels.demo}
           </span>
         )}

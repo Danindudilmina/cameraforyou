@@ -159,12 +159,13 @@ export default function DateSheet({
             <MapPin aria-hidden className="size-4" />
             {tc.place}
           </legend>
-          <div className="grid grid-cols-3 gap-2">
+          {/* Widths follow the names, so a long one (Bambalapitiya) is not squeezed at 360px. */}
+          <div className="flex flex-wrap gap-2">
             {places.map((pl) => (
               <label
                 key={pl.slug}
                 className={cn(
-                  "flex min-h-12 cursor-pointer items-center justify-center rounded-card border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-magenta",
+                  "flex min-h-12 flex-auto cursor-pointer items-center justify-center rounded-card border px-3 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-magenta",
                   placeSlug === pl.slug ? "border-2 border-magenta bg-magenta-tint text-ink" : "border-line bg-surface text-ink hover:bg-off-white",
                 )}
               >

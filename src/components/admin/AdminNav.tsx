@@ -74,7 +74,7 @@ export function AdminNav({ role }: { role: "owner" | "staff" | "partner" }) {
                     className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium", active ? "text-magenta" : "text-muted")}
                   >
                     {i.centre ? (
-                      <span className={cn("-mt-5 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-ink text-white", active && "ring-2 ring-magenta")}>
+                      <span className={cn("-mt-5 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-ink text-surface", active && "ring-2 ring-magenta")}>
                         <i.Icon aria-hidden className="size-7" />
                       </span>
                     ) : (

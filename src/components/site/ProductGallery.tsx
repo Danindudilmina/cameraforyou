@@ -27,7 +27,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
     return (
       <div className="relative flex aspect-[4/3] items-center justify-center rounded-card border border-line bg-off-white p-6 text-center">
         <span className="font-heading text-xl font-bold text-muted">{name}</span>
-        {demo && <span className="absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-white">{demo}</span>}
+        {demo && <span className="absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-surface">{demo}</span>}
       </div>
     );
   }
@@ -58,7 +58,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
           </li>
         ))}
       </ul>
-      {demo && <span className="pointer-events-none absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-white">{demo}</span>}
+      {demo && <span className="pointer-events-none absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-surface">{demo}</span>}
       <span className="pointer-events-none absolute right-3 bottom-3 flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-sm text-white tabular">
         <Maximize2 aria-hidden className="size-3.5" />
         {fill(t.product.photoCount, { n: index + 1, total: images.length })}
