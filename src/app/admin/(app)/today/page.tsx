@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "Today" };
 type Item = { id: string; unit_id: string | null; products: { name: string } | { name: string }[] | null; units: { serial_number: string } | { serial_number: string }[] | null };
 type Row = {
   id: string;
+  locations: { name: string } | { name: string }[] | null;
   code: string;
   status: string;
   pickup_at: string;
@@ -26,7 +27,7 @@ type Row = {
   booking_items: Item[] | null;
 };
 
-type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger" | "info"; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number } };
+type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger" | "info"; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
 
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
@@ -49,7 +50,7 @@ export default async function TodayPage() {
   const settings = await getBookingSettings();
   const graceMs = settings.graceHours * 3_600_000;
 
-  const sel = "id, code, status, pickup_at, return_at, is_demo, customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
+  const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
   const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
     db.from("payments").select("id, amount, kind, bookings (code, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
@@ -64,7 +65,7 @@ export default async function TodayPage() {
 
   const needs: Line[] = [];
   for (const r of rows) {
-    const base = { key: r.code, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}` };
+    const base = { key: r.code, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}`, place: one(r.locations)?.name };
     if (r.status === "awaiting_review" && me.role === "owner") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: base.href, button: a.checkId, tone: "info" });
     if (r.status === "payment_review") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, button: a.checkSlip, tone: "info" });
     if (r.status === "picked_up" && new Date(r.return_at).getTime() + graceMs < now.getTime()) {
@@ -107,13 +108,13 @@ export default async function TodayPage() {
   const inDay = (iso: string, from: Date, to: Date) => new Date(iso) >= from && new Date(iso) < to;
   const pickups: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startToday, startTomorrow))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup, packed: packed(r) }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup, packed: packed(r) }));
   const returns: Line[] = rows
     .filter((r) => r.status === "picked_up" && inDay(r.return_at, startToday, startTomorrow) && new Date(r.return_at).getTime() + graceMs >= now.getTime())
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: `${formatTime(new Date(r.return_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.return_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
   const prepare: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startTomorrow, startDayAfter))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
 
   const sections: { title: string; lines: Line[]; empty: string }[] = [
     { title: a.needsYou, lines: needs, empty: a.nothing },
@@ -139,6 +140,7 @@ export default async function TodayPage() {
                   <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="font-semibold">
                       {l.name} <span className="font-normal tracking-wide text-muted">{l.code}</span>
+                      {l.place && <span className="ml-2 rounded bg-off-white px-1.5 text-xs font-semibold">{l.place}</span>}
                       {l.demo && <span className="ml-2 rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                     {l.tone === "danger" ? (

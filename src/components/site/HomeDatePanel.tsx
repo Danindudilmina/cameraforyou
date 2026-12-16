@@ -11,7 +11,7 @@ import { useDates } from "./DatesProvider";
 export function HomeDatePanel() {
   const t = useMessages();
   const router = useRouter();
-  const { dates, openDates, updating } = useDates();
+  const { dates, place, places, openDates, updating } = useDates();
 
   const row = (label: string, value: string | null, onTap?: () => void) => (
     <button
@@ -32,7 +32,7 @@ export function HomeDatePanel() {
       <div className="flex flex-col">
         {row(t.home.pickup, dates ? `${shortDayLabel(dates.start)} ${clockLabel(dates.pickupMinutes)}` : null, () => openDates())}
         {row(t.home.return, dates ? `${shortDayLabel(dates.end)} ${clockLabel(dates.returnMinutes)}` : null, () => openDates())}
-        {row(t.home.from, t.home.location)}
+        {row(t.home.from, place.name, places.length > 1 ? () => openDates() : undefined)}
       </div>
       <Button
         size="lg"

@@ -11,10 +11,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(siteUrl()),
     title: {
-      default: "Camera For You: camera rental in Moratuwa",
+      default: "Camera For You: camera rental in Moratuwa, Bambalapitiya and Galle",
       template: "%s | Camera For You",
     },
-    description: "Cameras, lenses and lighting to rent in Moratuwa. Choose your dates, see the price and book online.",
+    description: "Cameras, lenses and lighting to rent in Moratuwa, Bambalapitiya and Galle. Choose your dates, see the price and book online.",
     applicationName: "Camera For You",
     appleWebApp: { capable: true, title: "Camera For You", statusBarStyle: "black" },
     openGraph: { type: "website", siteName: "Camera For You", locale: "en_LK" },

@@ -65,6 +65,9 @@ export const en = {
     pickupTime: "Pickup time",
     returnTime: "Return time",
     useDates: "Use these dates",
+    place: "Pickup place",
+    placeHint: "Each place has its own gear. Return it to the same place.",
+    tapDay: "Tap a day",
     chooseReturn: "Now choose your return day",
     choosePickup: "Choose your pickup day",
     today: "today",
@@ -130,7 +133,7 @@ export const en = {
   policies: {
     titles: { rental_terms: "Rental terms", privacy: "Privacy notice", cancellation: "Cancellation policy" },
     descriptions: {
-      rental_terms: "The terms for renting camera gear from Camera For You in Moratuwa.",
+      rental_terms: "The terms for renting camera gear from Camera For You.",
       privacy: "What Camera For You collects, why, who can see it and how long it is kept.",
       cancellation: "How refunds work if you or we cancel a Camera For You booking.",
     },
@@ -920,7 +923,7 @@ export const en = {
   site: {
     saved: "Saved",
     footerVisit: "Visit us",
-    footerArea: "Moratuwa, Sri Lanka",
+    footerArea: "Moratuwa, Bambalapitiya and Galle, Sri Lanka",
     footerHours: "Pickup and return",
     hoursEveryDay: "Every day, {open} to {close}",
     hoursSomeDays: "{days}, {open} to {close}",
@@ -948,7 +951,7 @@ export const en = {
   },
   home: {
     heroTitle: "Capture it your way.",
-    heroLine: "Cameras, lenses and lighting to rent in Moratuwa.",
+    heroLine: "Cameras, lenses and lighting to rent in Moratuwa, Bambalapitiya and Galle.",
     pickup: "Pickup",
     return: "Return",
     from: "From",
@@ -964,7 +967,7 @@ export const en = {
     how: [
       { title: "Choose your dates", body: "Pick when you collect and return. Every page then shows what's free and the full price." },
       { title: "Verify and pay the advance", body: "We check your ID once. Then you pay a part of the rental fee to hold the gear." },
-      { title: "Collect and shoot", body: "Pay the balance and a refundable deposit at pickup in Moratuwa. Bring it back and get your deposit." },
+      { title: "Collect and shoot", body: "Pay the balance and a refundable deposit when you collect from your chosen place. Bring it back there and get your deposit." },
     ],
     depositTitle: "Deposits in plain words",
     depositBody:
@@ -1000,6 +1003,8 @@ export const en = {
     emptyTitle: "No gear matches",
     emptyBody: "Try fewer filters or a different spelling, or ask us on WhatsApp.",
     emptyCatalogue: "No gear is listed yet.",
+    emptyPlace: "No gear is kept at {place} yet.",
+    changePlace: "Choose another place",
     askWhatsApp: "Ask on WhatsApp",
   },
   product: {

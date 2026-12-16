@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/auth";
-import { getChosenDates } from "@/lib/catalogue/data";
+import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
 import { pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getSignedInCustomer, type Customer } from "@/lib/customer";
@@ -188,7 +188,9 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const { data: oldHeld } = await db.from("bookings").select("id").eq("customer_id", customer.id).eq("status", "held");
   for (const o of oldHeld ?? []) await db.rpc("move_booking", { p_booking: o.id, p_to: "expired", p_reason: "Started a new booking" });
 
-  const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
+  // Booked at the place the customer chose; the units are reserved only from that place's stock.
+  const place = await getChosenPlace();
+  const { data: loc } = await db.from("locations").select("id").eq("slug", place.slug).eq("active", true).single();
   const { data: terms } = await db
     .from("policy_versions")
     .select("id")

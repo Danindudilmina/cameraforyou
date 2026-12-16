@@ -7,7 +7,8 @@ import { useMessages } from "@/i18n/client";
 import { addDays, type DateKey } from "@/lib/dates";
 import { colomboDateKey } from "@/lib/format";
 import { checkDates, isOpenDay, type ChosenDates, type DateRules } from "@/lib/catalogue/dates";
-import { useChosenDates, writeChosenDates } from "./dates-store";
+import { pickPlace, type Place } from "@/lib/catalogue/place";
+import { useChosenDates, useChosenPlaceSlug, writeChosenDates, writeChosenPlace } from "./dates-store";
 
 // The calendar is only loaded when the sheet is opened (speed budget, spec 3A).
 const DateSheet = dynamic(() => import("@/components/booking/DateSheet"), { ssr: false });
@@ -16,6 +17,9 @@ type OpenOptions = { productName?: string; busyDays?: { day: string; reason: "bo
 
 type Ctx = {
   dates: ChosenDates | null;
+  /** Chosen pickup place (each place has its own gear). */
+  place: Place;
+  places: Place[];
   rules: DateRules;
   graceHours: number;
   /** True while the page refreshes for new dates. */
@@ -32,10 +36,11 @@ export function useDates(): Ctx {
   return ctx;
 }
 
-export function DatesProvider({ rules, graceHours, children }: { rules: DateRules; graceHours: number; children: React.ReactNode }) {
+export function DatesProvider({ rules, graceHours, places, children }: { rules: DateRules; graceHours: number; places: Place[]; children: React.ReactNode }) {
   const t = useMessages();
   const router = useRouter();
   const dates = useChosenDates();
+  const place = pickPlace(useChosenPlaceSlug(), places);
   const [sheet, setSheet] = useState<OpenOptions | null>(null);
   // The sheet is mounted on first use and then kept, so opening and closing only toggles it.
   const [mounted, setMounted] = useState<OpenOptions | null>(null);
@@ -52,7 +57,8 @@ export function DatesProvider({ rules, graceHours, children }: { rules: DateRule
   }, [today, maxDay, rules]);
 
   const apply = useCallback(
-    (d: ChosenDates | null) => {
+    (d: ChosenDates | null, placeSlug?: string) => {
+      if (placeSlug) writeChosenPlace(placeSlug);
       writeChosenDates(d);
       startTransition(() => router.refresh());
     },
@@ -62,6 +68,8 @@ export function DatesProvider({ rules, graceHours, children }: { rules: DateRule
   const value = useMemo<Ctx>(
     () => ({
       dates,
+      place,
+      places,
       rules,
       graceHours,
       updating,
@@ -71,7 +79,7 @@ export function DatesProvider({ rules, graceHours, children }: { rules: DateRule
       },
       clearDates: () => apply(null),
     }),
-    [dates, rules, graceHours, updating, apply],
+    [dates, place, places, rules, graceHours, updating, apply],
   );
 
   return (
@@ -82,11 +90,13 @@ export function DatesProvider({ rules, graceHours, children }: { rules: DateRule
           key={mounted.productName ?? "site"}
           open={sheet !== null}
           onClose={() => setSheet(null)}
-          onConfirm={(d) => {
+          onConfirm={(d, placeSlug) => {
             setSheet(null);
-            apply(d);
+            apply(d, placeSlug);
           }}
           initial={dates ?? undefined}
+          places={places}
+          initialPlace={place.slug}
           today={today}
           maxDay={maxDay}
           opensAt={rules.opensAt}

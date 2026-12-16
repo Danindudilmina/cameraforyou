@@ -6,7 +6,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
-import { getChosenDates } from "@/lib/catalogue/data";
+import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
 import { getCartLines, quoteCart } from "@/lib/booking/quote";
 import { getSignedInCustomer, getSignedInUser } from "@/lib/customer";
 import { needsIdUpload, needsReview } from "@/lib/booking/service";
@@ -27,7 +27,7 @@ export default function CheckoutPage() {
 
 async function Details() {
   const t = getMessages();
-  const [cart, dates, user, customer] = await Promise.all([getCartLines(), getChosenDates(), getSignedInUser(), getSignedInCustomer()]);
+  const [cart, dates, user, customer, place] = await Promise.all([getCartLines(), getChosenDates(), getSignedInUser(), getSignedInCustomer(), getChosenPlace()]);
   if (!cart.length || !dates) redirect("/cart");
   const quote = await quoteCart(cart, dates);
   if (!quote.allFree) redirect("/cart");
@@ -55,7 +55,7 @@ async function Details() {
       <DetailsForm
         signedInEmail={user && customer ? customer.email : null}
         initial={{ fullName: customer?.fullName ?? "", phone: customer ? displayPhone(customer.phone) : "" }}
-        place="Moratuwa"
+        place={place.name}
       />
     </div>
   );

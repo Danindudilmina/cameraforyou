@@ -11,7 +11,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { HomeDatePanel } from "@/components/site/HomeDatePanel";
 import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
-import { getCatalogue, getPublicSettings } from "@/lib/catalogue/data";
+import { forChosenPlace, getCatalogue, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
 
 const categoryIcons: Record<string, typeof Camera> = {
@@ -32,7 +32,7 @@ export default async function Home() {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: business.name,
-    description: "Camera, lens and lighting rental in Moratuwa, Sri Lanka.",
+    description: "Camera, lens and lighting rental in Moratuwa, Bambalapitiya and Galle, Sri Lanka.",
     url: siteUrl(),
     telephone: business.phoneE164,
     email: business.email,
@@ -98,19 +98,9 @@ export default async function Home() {
         </section>
 
         {popular.length > 0 && (
-          <section aria-labelledby="h-popular" className="flex flex-col gap-3">
-            <div className="flex items-end justify-between gap-3">
-              <h2 id="h-popular" className="text-2xl font-bold">
-                {t.home.popular}
-              </h2>
-              <Link href="/gear" className="flex min-h-11 items-center font-medium underline underline-offset-4">
-                {t.home.seeAll}
-              </Link>
-            </div>
-            <Suspense fallback={<GearGridSkeleton count={4} />}>
-              <GearGrid products={popular} limit={8} />
-            </Suspense>
-          </section>
+          <Suspense fallback={<GearGridSkeleton count={4} />}>
+            <Popular products={popular} />
+          </Suspense>
         )}
 
         <section aria-labelledby="h-how" className="flex flex-col gap-4">
@@ -162,5 +152,25 @@ export default async function Home() {
         </section>
       </div>
     </>
+  );
+}
+
+/** Popular gear kept at the chosen place; hidden when that place has none. */
+async function Popular({ products }: { products: ProductDetail[] }) {
+  const t = getMessages();
+  const here = await forChosenPlace(products);
+  if (!here.length) return null;
+  return (
+    <section aria-labelledby="h-popular" className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="h-popular" className="text-2xl font-bold">
+          {t.home.popular}
+        </h2>
+        <Link href="/gear" className="flex min-h-11 items-center font-medium underline underline-offset-4">
+          {t.home.seeAll}
+        </Link>
+      </div>
+      <GearGrid products={here} limit={8} />
+    </section>
   );
 }

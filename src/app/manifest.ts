@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Camera For You",
     short_name: "Camera For You",
-    description: "Cameras, lenses and lighting to rent in Moratuwa.",
+    description: "Cameras, lenses and lighting to rent in Moratuwa, Bambalapitiya and Galle.",
     start_url: "/",
     scope: "/",
     display: "standalone",

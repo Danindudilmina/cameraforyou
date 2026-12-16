@@ -5,7 +5,8 @@ import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
 import { cn } from "@/lib/cn";
-import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/data";
+import { ChangePlaceButton } from "./ChangePlaceButton";
+import { getAvailability, getCatalogue, getChosenDates, getChosenPlace, forChosenPlace } from "@/lib/catalogue/data";
 import { applyFilters, filtersToSearch, parseFilters, sortProducts } from "@/lib/catalogue/search";
 import { inputClass } from "@/components/ui/styles";
 import { ButtonLink } from "@/components/ui/Button";
@@ -62,7 +63,9 @@ async function Results({ category, searchParams }: { category: string | null; se
   const [catalogue, params, dates] = await Promise.all([getCatalogue(), searchParams, getChosenDates()]);
   const availability = dates ? await getAvailability(dates) : null;
   const { filters, sort } = parseFilters(params);
-  const inCategory = catalogue.products.filter((p) => !category || p.categorySlug === category);
+  const [here, place] = await Promise.all([forChosenPlace(catalogue.products), getChosenPlace()]);
+  const inCategory = here.filter((p) => !category || p.categorySlug === category);
+  const noneHere = here.length === 0 && catalogue.products.length > 0;
   const matched = applyFilters(inCategory, filters, availability);
   const sorted = sortProducts(matched, sort, availability);
   const show = Math.min(Math.max(PAGE, Number(params.show) || PAGE), 600);
@@ -110,9 +113,10 @@ async function Results({ category, searchParams }: { category: string | null; se
 
         {sorted.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-5">
-            <h2 className="text-xl font-bold">{inCategory.length ? t.catalogue.emptyTitle : t.catalogue.emptyCatalogue}</h2>
+            <h2 className="text-xl font-bold">{inCategory.length ? t.catalogue.emptyTitle : noneHere ? fill(t.catalogue.emptyPlace, { place: place.name }) : t.catalogue.emptyCatalogue}</h2>
             {inCategory.length > 0 && <p className="text-muted">{t.catalogue.emptyBody}</p>}
             <div className="flex flex-wrap gap-2">
+              {noneHere && <ChangePlaceButton />}
               {inCategory.length > 0 && (
                 <ButtonLink href={base} variant="secondary">
                   {t.catalogue.clearAll}

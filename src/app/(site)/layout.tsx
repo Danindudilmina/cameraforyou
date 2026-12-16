@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
-import { getPublicSettings } from "@/lib/catalogue/data";
+import { getPlaces, getPublicSettings } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
 import { DatesProvider } from "@/components/site/DatesProvider";
 import { SiteChrome } from "@/components/site/SiteChrome";
@@ -12,11 +12,11 @@ import { Mail, MapPin, Phone } from "lucide-react";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const t = getMessages();
-  const settings = await getPublicSettings();
+  const [settings, places] = await Promise.all([getPublicSettings(), getPlaces()]);
   const hours = hoursLabel(settings.rules, t);
 
   return (
-    <DatesProvider rules={settings.rules} graceHours={settings.graceHours}>
+    <DatesProvider rules={settings.rules} graceHours={settings.graceHours} places={places}>
       <SiteChrome hoursLabel={hours}>
         <main id="main" className="flex-1">
           {children}
@@ -31,7 +31,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
               <p className="flex items-center gap-2 text-white/80">
                 <MapPin aria-hidden className="size-4" />
-                {business.area}
+                {places.map((p) => p.name).join(", ")}
               </p>
               <p className="text-white/80">
                 {t.site.footerHours}: {hours}

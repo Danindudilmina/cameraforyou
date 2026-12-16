@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { DATES_COOKIE, parseDates, serializeDates, type ChosenDates } from "@/lib/catalogue/dates";
+import { PLACE_COOKIE } from "@/lib/catalogue/place";
 
 /*
  * The customer's chosen dates live in a cookie, so the server can show availability and prices for
@@ -35,5 +36,21 @@ export function writeChosenDates(d: ChosenDates | null) {
   document.cookie = d
     ? `${DATES_COOKIE}=${encodeURIComponent(serializeDates(d))}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax${secure}`
     : `${DATES_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+  listeners.forEach((l) => l());
+}
+
+function readPlace(): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${PLACE_COOKIE}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/** Chosen pickup place slug from the cookie (null = not chosen yet, or on the server). */
+export function useChosenPlaceSlug(): string | null {
+  return useSyncExternalStore(subscribe, readPlace, () => null);
+}
+
+export function writeChosenPlace(slug: string) {
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `${PLACE_COOKIE}=${encodeURIComponent(slug)}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax${secure}`;
   listeners.forEach((l) => l());
 }

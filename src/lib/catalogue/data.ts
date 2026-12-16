@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing";
 import { chargedDays } from "@/lib/rental-days";
 import type { Availability, CatalogueProduct } from "./search";
+import { MAIN_PLACE, PLACE_COOKIE, pickPlace, type Place } from "./place";
 import { DATES_COOKIE, pickupAt, returnAt, validDates, type ChosenDates, type DateRules } from "./dates";
 
 export const CATALOGUE_TAG = "catalogue";
@@ -168,11 +169,55 @@ export const getChosenDates = cache(async (): Promise<ChosenDates | null> => {
   return validDates(jar.get(DATES_COOKIE)?.value, settings.rules);
 });
 
-/** Live availability for the chosen dates (never cached: old availability must not look current). */
+/** Active pickup places, main place first, then by name. */
+export async function getPlaces(): Promise<Place[]> {
+  "use cache";
+  cacheTag(SETTINGS_TAG);
+  cacheLife("hours");
+  if (!isSupabaseConfigured()) return [{ slug: MAIN_PLACE, name: "Moratuwa" }];
+  const { data } = await createPublicClient().from("locations").select("slug, name").eq("active", true).order("name");
+  const list = (data ?? []) as Place[];
+  return [...list.filter((p) => p.slug === MAIN_PLACE), ...list.filter((p) => p.slug !== MAIN_PLACE)];
+}
+
+/** The visitor's chosen pickup place (cookie, checked against the active places). */
+export const getChosenPlace = cache(async (): Promise<Place> => {
+  await connection();
+  const [jar, places] = await Promise.all([cookies(), getPlaces()]);
+  return pickPlace(jar.get(PLACE_COOKIE)?.value, places);
+});
+
+/** Products that have at least one rentable unit kept at a place (each place has its own gear). */
+export async function getPlaceProductIds(slug: string): Promise<string[]> {
+  "use cache";
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("hours");
+  if (!isSupabaseConfigured() || !process.env.SUPABASE_SECRET_KEY) return [];
+  const { data } = await createAdminClient()
+    .from("units")
+    .select("product_id, locations!inner (slug)")
+    .eq("locations.slug", slug)
+    .eq("active", true)
+    .is("archived_at", null)
+    .neq("condition", "retired");
+  return [...new Set((data ?? []).map((u) => u.product_id as string))];
+}
+
+/** Only the products kept at the chosen place (all of them while there is only one place). */
+export async function forChosenPlace<T extends { id: string }>(products: T[]): Promise<T[]> {
+  const [places, place] = await Promise.all([getPlaces(), getChosenPlace()]);
+  if (places.length < 2) return products;
+  const here = new Set(await getPlaceProductIds(place.slug));
+  return products.filter((p) => here.has(p.id));
+}
+
+/** Live availability for the chosen dates at the chosen place (never cached: old availability must not look current). */
 export const getAvailability = cache(async (dates: ChosenDates): Promise<Map<string, Availability>> => {
+  const place = await getChosenPlace();
   const { data, error } = await createPublicClient().rpc("catalogue_availability", {
     p_start: pickupAt(dates).toISOString(),
     p_end: returnAt(dates).toISOString(),
+    p_location: place.slug,
   });
   if (error) throw new Error(`Could not check availability: ${error.message}`);
   return new Map(
@@ -185,7 +230,8 @@ export const getAvailability = cache(async (dates: ChosenDates): Promise<Map<str
 
 /** Days on which a product has no free unit, for the product calendar. */
 export async function getBusyDays(productId: string, from: string, to: string): Promise<{ day: string; reason: "booked" | "maintenance" }[]> {
-  const { data, error } = await createPublicClient().rpc("product_busy_days", { p_product: productId, p_from: from, p_to: to });
+  const place = await getChosenPlace();
+  const { data, error } = await createPublicClient().rpc("product_busy_days", { p_product: productId, p_from: from, p_to: to, p_location: place.slug });
   if (error) throw new Error(`Could not check the calendar: ${error.message}`);
   return data as { day: string; reason: "booked" | "maintenance" }[];
 }

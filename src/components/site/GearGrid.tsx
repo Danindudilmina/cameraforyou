@@ -1,7 +1,7 @@
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { ProductCard, type CardAvailability } from "@/components/booking/ProductCard";
-import { getAvailability, getChosenDates, getPublicSettings, priceFor, type ProductDetail } from "@/lib/catalogue/data";
+import { getAvailability, getChosenDates, getPublicSettings, priceFor, type ProductDetail, forChosenPlace } from "@/lib/catalogue/data";
 import { sortProducts, type Availability } from "@/lib/catalogue/search";
 import { colomboDateKey } from "@/lib/format";
 import { shortDayLabel } from "@/lib/dates";
@@ -41,7 +41,8 @@ export async function GearGrid({
   const t = getMessages();
   const [dates, settings] = await Promise.all([getChosenDates(), getPublicSettings()]);
   const availability = dates ? await getAvailability(dates) : null;
-  const ordered = keepOrder ? products : sortProducts(products.map((p) => ({ product: p, score: 1 })), "recommended", availability) as ProductDetail[];
+  const here = await forChosenPlace(products);
+  const ordered = keepOrder ? here : sortProducts(here.map((p) => ({ product: p, score: 1 })), "recommended", availability) as ProductDetail[];
   const shown = limit ? ordered.slice(0, limit) : ordered;
 
   return (

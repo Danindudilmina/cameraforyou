@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowRight, CircleAlert } from "lucide-react";
+import { CircleAlert, MapPin } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { inputClass } from "@/components/ui/Field";
@@ -18,7 +18,10 @@ export type BookingDates = { start: DateKey; end: DateKey; pickupMinutes: number
 type Props = {
   open: boolean;
   onClose: () => void;
-  onConfirm: (dates: BookingDates) => void;
+  /** placeSlug is the chosen pickup place (each place has its own gear). */
+  onConfirm: (dates: BookingDates, placeSlug?: string) => void;
+  places?: { slug: string; name: string }[];
+  initialPlace?: string;
   initial?: Partial<BookingDates>;
   today: DateKey;
   maxDay: DateKey;
@@ -55,6 +58,8 @@ export default function DateSheet({
   productName,
   graceHours = 2,
   validate,
+  places = [],
+  initialPlace,
 }: Props) {
   const t = useMessages();
   const tc = t.calendar;
@@ -64,6 +69,9 @@ export default function DateSheet({
   const [pickupMin, setPickupMin] = useState(initial?.pickupMinutes ?? opensAt);
   const [returnMin, setReturnMin] = useState(initial?.returnMinutes ?? opensAt);
   const [note, setNote] = useState<{ text: string; tone: "guide" | "problem" } | null>(null);
+  const [placeSlug, setPlaceSlug] = useState(initialPlace ?? places[0]?.slug);
+  // Busy days belong to the place the sheet was opened for; another place has its own gear.
+  const busy = placeSlug === initialPlace ? unavailableDays : undefined;
 
   const times: number[] = [];
   for (let m = opensAt; m <= closesAt; m += 30) times.push(m);
@@ -136,7 +144,7 @@ export default function DateSheet({
             aria-disabled={!ready || undefined}
             onClick={() => {
               if (!ready || !range.start || !range.end) return;
-              onConfirm({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin });
+              onConfirm({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin }, placeSlug);
             }}
           >
             {tc.useDates}
@@ -145,14 +153,42 @@ export default function DateSheet({
         </div>
       }
     >
-      <div className="-mt-4 mb-2 flex items-center gap-2 border-b border-line py-3 text-sm" aria-hidden>
-        <span className={cn("rounded-card px-2 py-1", !range.start && "bg-magenta-tint font-semibold")}>
-          {tc.pickup} <strong className="tabular">{range.start ? shortDayLabel(range.start) : "–"}</strong>
-        </span>
-        <ArrowRight className="size-4 text-muted" />
-        <span className={cn("rounded-card px-2 py-1", range.start && !range.end && "bg-magenta-tint font-semibold")}>
-          {tc.return} <strong className="tabular">{range.end ? shortDayLabel(range.end) : "–"}</strong>
-        </span>
+      {places.length > 1 && (
+        <fieldset className="mb-4 flex flex-col gap-2">
+          <legend className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+            <MapPin aria-hidden className="size-4" />
+            {tc.place}
+          </legend>
+          <div className="grid grid-cols-3 gap-2">
+            {places.map((pl) => (
+              <label
+                key={pl.slug}
+                className={cn(
+                  "flex min-h-12 cursor-pointer items-center justify-center rounded-card border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-magenta",
+                  placeSlug === pl.slug ? "border-2 border-magenta bg-magenta-tint text-ink" : "border-line bg-surface text-ink hover:bg-off-white",
+                )}
+              >
+                <input type="radio" name="cfy-place" value={pl.slug} checked={placeSlug === pl.slug} onChange={() => setPlaceSlug(pl.slug)} className="sr-only" />
+                {pl.name}
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-muted">{tc.placeHint}</p>
+        </fieldset>
+      )}
+      <div className="mb-2 grid grid-cols-2 gap-2" aria-hidden>
+        {(
+          [
+            [tc.pickup, range.start, pickupMin, !range.start],
+            [tc.return, range.end, returnMin, !!range.start && !range.end],
+          ] as const
+        ).map(([label, day, mins, active]) => (
+          <div key={label} className={cn("flex flex-col rounded-card border px-3 py-2", active ? "border-2 border-magenta" : "border-line")}>
+            <span className="text-xs font-medium text-muted">{label}</span>
+            <span className="text-lg font-bold tabular">{day ? shortDayLabel(day) : "–"}</span>
+            <span className="text-sm text-muted tabular">{day ? timeLabel(mins) : active ? tc.tapDay : "\u00a0"}</span>
+          </div>
+        ))}
       </div>
       <DateRangeCalendar
         today={today}
@@ -162,7 +198,7 @@ export default function DateSheet({
           setRange(v);
         }}
         closedDays={closedDays}
-        unavailableDays={unavailableDays}
+        unavailableDays={busy}
         productName={productName}
         onMessage={(text, tone) => setNote({ text, tone })}
       />

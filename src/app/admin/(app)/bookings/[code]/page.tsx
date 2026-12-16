@@ -144,6 +144,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         </h1>
         <div className="flex flex-wrap gap-2">
           <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
+          <StatusLabel tone="neutral">{b.location.name}</StatusLabel>
           {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
         </div>
       </div>
