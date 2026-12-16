@@ -54,6 +54,7 @@ Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label 
 - QR records handovers; it is not GPS. Never suggest tracking on the site.
 - Database changes for the add-on only add, and must be reversible. Customers who booked before WhatsApp consent existed get email only.
 - WhatsApp: official platform only (wa.me links, Meta Cloud API). Never unofficial WhatsApp Web or phone automation. Business-started messages use Meta-approved **utility** templates. WhatsApp only with the customer's ticked consent (unticked by default); "STOP" turns it off, email continues. One message per event; re-check status just before sending; reminders only 8:00 am to 9:00 pm Colombo. Never send ID images, full ID numbers, bank slips or login codes. A failed WhatsApp falls back to email plus a one-tap link and never blocks pickup, return or payment.
+- Owner decision (17 Dec 2026): WhatsApp stays at one-tap wa.me links (free). Do not build step 3 (automatic sending, Meta Cloud API) unless the owner asks again.
 - Number +94 76 700 3456 stays on the WhatsApp Business app: coexistence only, never full migration, never ask the owner to delete their account. Get the owner's written yes on number and monthly cost before connecting Meta.
 
 ## Tech
