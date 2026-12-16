@@ -7,6 +7,7 @@ import { TextField } from "@/components/ui/Field";
 import { LensSpinner } from "@/components/ui/LensSpinner";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
+import { hadTap, useSoundUnlock } from "./feedback";
 
 /*
  * The camera scanner (docs/addon-qr-whatsapp.md, Part A). Opens the back camera inside the
@@ -36,6 +37,7 @@ async function makeDetector(): Promise<Detector> {
 
 export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: (raw: string, method: "camera" | "typed") => void; autoStart?: boolean; paused?: boolean }) {
   const m = useMessages().admin.scan;
+  useSoundUnlock();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const detector = useRef<Detector | null>(null);
@@ -85,8 +87,10 @@ export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: 
 
   // Start when shown; stop when the page is hidden or left (the camera light goes off).
   useEffect(() => {
+    // Opens by itself only after a tap on this page (e.g. the Scan button). Opened straight from a
+    // link, the person taps "Start camera" first: that tap is what lets the phone beep and buzz.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starting the camera is the effect
-    if (autoStart) void start();
+    if (autoStart && hadTap()) void start();
     const onHide = () => {
       if (document.hidden) stop();
     };

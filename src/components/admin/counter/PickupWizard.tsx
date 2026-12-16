@@ -16,7 +16,7 @@ import { finishPickup } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking, swapScannedUnit } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
-import { ScanResult, WaitingNote, signal, unlockSound, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
+import { ScanResult, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 
 type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
@@ -234,7 +234,7 @@ export function PickupWizard(p: PickupProps) {
       )}
 
       {s.step === 1 && (
-        <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+        <div className="flex flex-col gap-4">
           <p className="text-lg">{sc.itemsIntro}</p>
           <Scanner onCode={(raw, method) => void onCode(raw, method)} />
           <WaitingNote n={queue.pending} />

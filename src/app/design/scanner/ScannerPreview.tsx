@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Scanner } from "@/components/admin/scan/Scanner";
-import { ScanResult, WaitingNote, signal, unlockSound, type Shown } from "@/components/admin/scan/feedback";
+import { ScanResult, WaitingNote, signal, type Shown } from "@/components/admin/scan/feedback";
 import { parseScan } from "@/lib/labels/codes";
 
 export function ScannerPreview() {
   const [shown, setShown] = useState<Shown | null>(null);
   return (
-    <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+    <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">Scan</h1>
       <Scanner
         autoStart={false}

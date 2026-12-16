@@ -16,7 +16,13 @@ import type { ScanReply, Tone } from "@/lib/scan/service";
 let audio: AudioContext | null = null;
 
 function beep(freq: number, at: number, ms: number) {
-  if (!audio) return;
+  // After any earlier tap on this site, phones let sound start here too.
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+  } catch {
+    return;
+  }
   const o = audio.createOscillator();
   const g = audio.createGain();
   o.frequency.value = freq;
@@ -29,12 +35,41 @@ function beep(freq: number, at: number, ms: number) {
   o.stop(audio.currentTime + at + ms / 1000 + 0.02);
 }
 
-/** Phones only allow sound after a tap: call this from any tap on a scanning screen. */
+/**
+ * Phones only allow sound after a finished tap (finger lifted), not on touch-down.
+ * iPhone: "playback" lets the beep play even with the silent switch on; a silent sound inside
+ * the tap completes the unlock.
+ */
 export function unlockSound() {
   try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = "playback";
     audio ??= new AudioContext();
     if (audio.state === "suspended") void audio.resume();
+    const src = audio.createBufferSource();
+    src.buffer = audio.createBuffer(1, 1, 22050);
+    src.connect(audio.destination);
+    src.start(0);
   } catch {}
+}
+
+const TAP_EVENTS = ["pointerup", "touchend", "click", "keydown"] as const;
+
+/** Unlocks sound on every tap anywhere on the page while a scanner is shown. */
+export function useSoundUnlock() {
+  useEffect(() => {
+    const on = () => unlockSound();
+    for (const e of TAP_EVENTS) document.addEventListener(e, on, { capture: true, passive: true });
+    return () => {
+      for (const e of TAP_EVENTS) document.removeEventListener(e, on, { capture: true });
+    };
+  }, []);
+}
+
+/** True once this page has had a tap, so sound and vibration are allowed. */
+export function hadTap(): boolean {
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return ua ? ua.hasBeenActive : true;
 }
 
 export function signal(tone: Tone | "waiting", sound = true) {

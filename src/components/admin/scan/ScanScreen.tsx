@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { markReady, scanLookup, scanPrepare, scanStock, sendToMaintenance, stockSummary } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
-import { ScanResult, WaitingNote, signal, unlockSound, useScanQueue, type Pending, type Shown } from "./feedback";
+import { ScanResult, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
 
 type Mode = "lookup" | "prepare" | "stock";
 
@@ -91,7 +91,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
   };
 
   return (
-    <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+    <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{m.title}</h1>
 
       <div role="tablist" aria-label={m.title} className="grid grid-cols-3 gap-1 rounded-card border border-line bg-off-white p-1">

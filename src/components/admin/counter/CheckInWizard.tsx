@@ -14,7 +14,7 @@ import { finishCheckIn } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
-import { ScanResult, WaitingNote, signal, unlockSound, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
+import { ScanResult, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { WizardFrame, useOnline } from "./parts";
 
 /*
@@ -147,7 +147,7 @@ export function CheckInWizard(p: CheckInProps) {
       error={error}
     >
       {!online && <OfflineNotice forceShow />}
-      <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+      <div className="flex flex-col gap-4">
         <p className="text-lg">{sc.returnIntro}</p>
         <Scanner onCode={(raw, method) => void onCode(raw, method)} />
         <WaitingNote n={queue.pending} />
