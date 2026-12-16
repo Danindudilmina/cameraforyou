@@ -5,6 +5,8 @@ import { CircleAlert, CircleCheck, CloudOff, TriangleAlert } from "lucide-react"
 import { useMessages } from "@/i18n/client";
 import { plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
 import type { ScanReply, Tone } from "@/lib/scan/service";
 
 /*
@@ -96,6 +98,41 @@ const look: Record<Tone | "waiting", { cls: string; Icon: typeof CircleCheck }> 
 };
 
 export type Shown = { tone: Tone | "waiting"; title: string; detail?: string; key: string };
+
+/**
+ * The result of a scan opens at once as a bottom sheet over the camera, so nobody has to scroll
+ * to find it. The camera waits while it is open. A good scan closes by itself after 2.5 seconds
+ * when `autoClose` (counting items at pickup, return, prepare and stock check); problems stay
+ * until "Scan next" is tapped. The phone's back button closes it too.
+ */
+export function ScanSheet({ shown, onClose, autoClose = false, children }: { shown: Shown | null; onClose: () => void; autoClose?: boolean; children?: React.ReactNode }) {
+  const m = useMessages().admin.scan;
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  const key = shown?.key;
+  const good = shown?.tone === "good";
+  useEffect(() => {
+    if (!key || !good || !autoClose) return;
+    const id = window.setTimeout(() => closeRef.current(), 2500);
+    return () => window.clearTimeout(id);
+  }, [key, good, autoClose]);
+  return (
+    <Sheet
+      open={Boolean(shown)}
+      onClose={onClose}
+      title={m.resultTitle}
+      footer={
+        <Button size="lg" className="w-full" onClick={onClose}>
+          {m.scanNext}
+        </Button>
+      }
+    >
+      <ScanResult shown={shown}>{children}</ScanResult>
+    </Sheet>
+  );
+}
 
 /** The result of the latest scan, announced to screen readers. */
 export function ScanResult({ shown, children }: { shown: Shown | null; children?: React.ReactNode }) {

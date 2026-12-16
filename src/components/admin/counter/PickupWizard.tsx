@@ -16,7 +16,7 @@ import { finishPickup } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking, swapScannedUnit } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
-import { ScanResult, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
+import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 
 type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
@@ -236,15 +236,15 @@ export function PickupWizard(p: PickupProps) {
       {s.step === 1 && (
         <div className="flex flex-col gap-4">
           <p className="text-lg">{sc.itemsIntro}</p>
-          <Scanner onCode={(raw, method) => void onCode(raw, method)} />
+          <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} />
           <WaitingNote n={queue.pending} />
-          <ScanResult shown={shown}>
+          <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose>
             {swap && (
               <Button variant="secondary" className="self-start" loading={busy} onClick={() => void applySwap()}>
                 {fill(sc.useInstead, { unit: swap.shortCode })}
               </Button>
             )}
-          </ScanResult>
+          </ScanSheet>
           <p className="text-xl font-bold tabular" aria-live="polite">
             {fill(sc.scannedOf, { n: scannedCount, total: p.items.length })}
           </p>

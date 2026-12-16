@@ -459,6 +459,8 @@ export const en = {
     scan: {
       nav: "Scan",
       title: "Scan",
+      resultTitle: "Scan result",
+      scanNext: "Scan next",
       modes: { lookup: "Look up", prepare: "Prepare", stock: "Stock check" },
       modeHelp: {
         lookup: "Scan any item to see where it is and what to do next.",

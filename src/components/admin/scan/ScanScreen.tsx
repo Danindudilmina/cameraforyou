@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { markReady, scanLookup, scanPrepare, scanStock, sendToMaintenance, stockSummary } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
-import { ScanResult, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
+import { ScanSheet, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
 
 type Mode = "lookup" | "prepare" | "stock";
 
@@ -111,11 +111,13 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
       </div>
       <p className="text-muted">{m.modeHelp[mode]}</p>
 
-      <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(lost)} />
+      <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(lost) || Boolean(shown)} />
       <WaitingNote n={queue.pending} />
       <Checkbox label={m.sound} checked={sound} onChange={(e) => setSound(e.currentTarget.checked)} />
 
-      <ScanResult shown={shown}>{mode === "lookup" && reply && <LookupActions r={reply} onDone={(text) => setShown({ tone: "good", title: text, key: crypto.randomUUID() })} />}</ScanResult>
+      <ScanSheet shown={lost ? null : shown} onClose={() => setShown(null)} autoClose={mode !== "lookup"}>
+        {mode === "lookup" && reply && <LookupActions r={reply} onDone={(text) => setShown({ tone: "good", title: text, key: crypto.randomUUID() })} />}
+      </ScanSheet>
 
       {mode === "stock" && (
         <section className="flex flex-col gap-3">

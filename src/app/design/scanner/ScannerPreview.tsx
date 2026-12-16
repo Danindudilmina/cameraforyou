@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Scanner } from "@/components/admin/scan/Scanner";
-import { ScanResult, WaitingNote, signal, type Shown } from "@/components/admin/scan/feedback";
+import { ScanResult, ScanSheet, WaitingNote, signal, type Shown } from "@/components/admin/scan/feedback";
 import { parseScan } from "@/lib/labels/codes";
 
 export function ScannerPreview() {
@@ -12,6 +12,7 @@ export function ScannerPreview() {
       <h1 className="text-3xl font-bold">Scan</h1>
       <Scanner
         autoStart={false}
+        paused={Boolean(shown)}
         onCode={(raw) => {
           const t = parseScan(raw);
           const tone = t ? "good" : "bad";
@@ -20,7 +21,7 @@ export function ScannerPreview() {
         }}
       />
       <WaitingNote n={2} />
-      <ScanResult shown={shown} />
+      <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose />
       <ScanResult shown={{ key: "w", tone: "warn", title: "U-0002 is the same model as U-0001 and is free for this booking." }} />
       <ScanResult shown={{ key: "b", tone: "bad", title: "This is a Canon EOS R6. The booking needs: Sony A7 III, Sigma 35mm f/1.4." }} />
     </div>
