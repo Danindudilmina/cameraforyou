@@ -108,6 +108,15 @@ dialog.cfy-sheet[open] {
 dialog.cfy-sheet::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
+.cfy-scan-panel {
+  animation: cfy-panel-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 -1px 0 rgb(0 0 0 / 0.04);
+}
+@keyframes cfy-panel-up {
+  from {
+    transform: translateY(16px);
+  }
+}
 @keyframes cfy-sheet-in {
   from {
     transform: translateY(24px);

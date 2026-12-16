@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, CloudOff, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, CloudOff, TriangleAlert, X } from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
-import { Sheet } from "@/components/ui/Sheet";
 import type { ScanReply, Tone } from "@/lib/scan/service";
 
 /*
@@ -100,13 +99,16 @@ const look: Record<Tone | "waiting", { cls: string; Icon: typeof CircleCheck }> 
 export type Shown = { tone: Tone | "waiting"; title: string; detail?: string; key: string };
 
 /**
- * The result of a scan opens at once as a bottom sheet over the camera, so nobody has to scroll
- * to find it. The camera waits while it is open. A good scan closes by itself after 2.5 seconds
- * when `autoClose` (counting items at pickup, return, prepare and stock check); problems stay
- * until "Scan next" is tapped. The phone's back button closes it too.
+ * The result of a scan appears at once in a panel fixed to the bottom of the screen, over the
+ * bottom bar, so nobody has to scroll to find it. It is a plain panel, not a <dialog>: the page
+ * is not dimmed and the camera keeps showing (iPhone Safari hid a modal over a live camera).
+ * The camera waits while it is open. A good scan closes by itself after 2.5 seconds when
+ * `autoClose` (counting items at pickup, return, prepare and stock check); problems stay until
+ * "Scan next" or the X is tapped. Escape closes it on a keyboard.
  */
 export function ScanSheet({ shown, onClose, autoClose = false, children }: { shown: Shown | null; onClose: () => void; autoClose?: boolean; children?: React.ReactNode }) {
   const m = useMessages().admin.scan;
+  const common = useMessages().common;
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -118,19 +120,36 @@ export function ScanSheet({ shown, onClose, autoClose = false, children }: { sho
     const id = window.setTimeout(() => closeRef.current(), 2500);
     return () => window.clearTimeout(id);
   }, [key, good, autoClose]);
+  useEffect(() => {
+    if (!key) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [key]);
+  if (!shown) return null;
   return (
-    <Sheet
-      open={Boolean(shown)}
-      onClose={onClose}
-      title={m.resultTitle}
-      footer={
+    <section
+      key={shown.key}
+      aria-label={m.resultTitle}
+      className="cfy-scan-panel fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-lg border-t border-line bg-surface md:inset-x-auto md:right-6 md:bottom-6 md:w-[420px] md:rounded-lg md:border"
+    >
+      <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-4">
+        <h2 className="text-lg font-semibold">{m.resultTitle}</h2>
+        <button type="button" onClick={onClose} className="flex size-11 items-center justify-center rounded-card" aria-label={common.close}>
+          <X aria-hidden className="size-6" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+        <ScanResult shown={shown}>{children}</ScanResult>
+      </div>
+      <div className="px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <Button size="lg" className="w-full" onClick={onClose}>
           {m.scanNext}
         </Button>
-      }
-    >
-      <ScanResult shown={shown}>{children}</ScanResult>
-    </Sheet>
+      </div>
+    </section>
   );
 }
 
