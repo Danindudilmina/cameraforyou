@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check, ChevronRight, Monitor, Moon, Sun, SunMoon } from "lucide-react";
 import { useMessages } from "@/i18n/client";
-import { cn } from "@/lib/cn";
+import { Sheet } from "./Sheet";
 
 /** Light / Dark / Auto, saved on this device only. Auto follows the phone's own setting. */
 export const THEME_KEY = "cfy_theme";
@@ -15,9 +15,14 @@ function applyTheme(c: Choice) {
   else root.setAttribute("data-theme", c);
 }
 
-export function ThemeChoice() {
+/**
+ * "Screen colours" as one row of a settings list (same look as the rows on More).
+ * Tapping it opens a bottom sheet with Auto, Light and Dark. Render it inside a <ul>.
+ */
+export function ThemeRow() {
   const t = useMessages().common.theme;
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     let saved: string | null = null;
     try {
@@ -35,6 +40,7 @@ export function ThemeChoice() {
       else localStorage.setItem(THEME_KEY, c);
     } catch {}
     applyTheme(c);
+    setOpen(false);
   };
 
   const options: { c: Choice; label: string; Icon: typeof Sun }[] = [
@@ -42,27 +48,38 @@ export function ThemeChoice() {
     { c: "light", label: t.light, Icon: Sun },
     { c: "dark", label: t.dark, Icon: Moon },
   ];
+  const current = options.find((o) => o.c === choice);
+
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 font-semibold">{t.title}</legend>
-      <div className="grid grid-cols-3 gap-2">
-        {options.map(({ c, label, Icon }) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={choice === c}
-            onClick={() => pick(c)}
-            className={cn(
-              "flex min-h-12 items-center justify-center gap-2 rounded-card border px-2 font-semibold",
-              choice === c ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink",
-            )}
-          >
-            <Icon aria-hidden className="size-5 shrink-0" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="text-sm text-muted">{t.help}</p>
-    </fieldset>
+    <li>
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold hover:bg-off-white">
+        <SunMoon aria-hidden className="size-5 text-muted" />
+        <span className="flex-1">{t.title}</span>
+        {current && <span className="font-normal text-muted">{current.label}</span>}
+        <ChevronRight aria-hidden className="size-5 text-muted" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t.title}>
+        <div className="flex flex-col gap-3 pb-2">
+          <ul role="radiogroup" aria-label={t.title} className="flex flex-col divide-y divide-line rounded-card border border-line">
+            {options.map(({ c, label, Icon }) => (
+              <li key={c}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === c}
+                  onClick={() => pick(c)}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold hover:bg-off-white"
+                >
+                  <Icon aria-hidden className="size-5 text-muted" />
+                  <span className="flex-1">{label}</span>
+                  {choice === c && <Check aria-hidden className="size-5 text-success" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted">{t.help}</p>
+        </div>
+      </Sheet>
+    </li>
   );
 }

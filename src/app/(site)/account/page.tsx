@@ -15,7 +15,7 @@ import { PageLoading } from "@/components/site/PageLoading";
 import { SavedList, type SavedItem } from "@/components/site/SavedList";
 import { productHref } from "@/components/site/GearGrid";
 import { ForgetPhone } from "@/components/site/ForgetPhone";
-import { ThemeChoice } from "@/components/ui/ThemeChoice";
+import { ThemeRow } from "@/components/ui/ThemeChoice";
 import { bookAgain } from "./actions";
 
 export const metadata: Metadata = { title: getMessages().account.title, robots: { index: false } };
@@ -115,9 +115,9 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
       {bookings.length > 0 && <ForgetPhone />}
 
-      <section className="rounded-card border border-line bg-surface p-4">
-        <ThemeChoice />
-      </section>
+      <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
+        <ThemeRow />
+      </ul>
     </>
   );
 }

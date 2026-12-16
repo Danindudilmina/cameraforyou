@@ -76,7 +76,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
             {t.search}
           </label>
           <input id="admin-gear-q" name="q" type="search" defaultValue={q} placeholder={t.search} className={`${inputClass} min-w-0 flex-1`} />
-          <button type="submit" className="min-h-11 rounded-card border border-ink px-4 font-semibold">
+          <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-5 font-semibold hover:border-ink">
             {t.filter.go}
           </button>
         </div>

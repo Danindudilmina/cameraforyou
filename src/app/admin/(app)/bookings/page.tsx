@@ -65,7 +65,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
           ))}
         </select>
       </label>
-      <button type="submit" className="min-h-11 rounded-card border border-ink px-4 font-semibold">
+      <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-5 font-semibold hover:border-ink">
         {x.searchGo}
       </button>
     </form>
