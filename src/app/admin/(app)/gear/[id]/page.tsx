@@ -10,8 +10,6 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ProductForm } from "@/components/admin/ProductForm";
-import { PhotoManager } from "@/components/admin/PhotoManager";
-import { UnitsManager } from "@/components/admin/UnitsManager";
 import { ProductActions } from "@/components/admin/ProductActions";
 import { gearFormOptions } from "../options";
 
@@ -21,7 +19,8 @@ export const metadata: Metadata = { title: "Edit gear" };
 export default async function EditGearPage({ params, searchParams }: PageProps<"/admin/gear/[id]">) {
   await requireStaff(["owner"]);
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, saved } = await searchParams;
+  const done = created ?? saved;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const t = getMessages().admin.gear;
   const supabase = await createClient();
@@ -35,6 +34,8 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
   const images = [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const units = [...(p.units ?? [])].filter((u) => !u.archived_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const status = p.archived_at ? "archived" : p.published ? "published" : "hidden";
+  // A fresh form after each save, so it shows what was saved.
+  const formKey = `${p.updated_at}-${images.map((i) => `${i.id}${i.alt}`).join()}-${units.map((u) => JSON.stringify(u)).join()}`;
   const specs = Object.entries((p.specs ?? {}) as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join("\n");
 
   return (
@@ -56,13 +57,13 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
         </div>
       </div>
 
-      {created === "1" && (
+      {done === "1" && (
         <p role="status" className="flex items-center gap-2 font-medium text-success">
           <CircleCheck aria-hidden className="size-5 shrink-0" />
-          {t.newGear.created}
+          {created ? t.newGear.created : t.newGear.saved}
         </p>
       )}
-      {created === "part" && (
+      {done === "part" && (
         <p role="alert" className="flex items-start gap-2 font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
           {t.newGear.createdPart}
@@ -71,6 +72,22 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProductForm
+          key={formKey}
+          locations={o.locations}
+          images={images.map((i) => ({ key: i.id, id: i.id, url: productImageUrl(i.storage_path.replace(/\.webp$/, "-480.webp")), alt: i.alt ?? "", originalAlt: i.alt ?? "" }))}
+          units={units.map((u) => ({
+            key: u.id,
+            id: u.id,
+            serial: u.serial_number,
+            label: u.label ?? "",
+            locationId: u.location_id,
+            condition: u.condition,
+            purchaseDate: u.purchase_date ?? "",
+            purchaseCost: u.purchase_cost == null ? "" : String(u.purchase_cost),
+            notes: u.notes ?? "",
+            active: u.active,
+            isDemo: u.is_demo,
+          }))}
           categories={o.categories}
           brands={o.brands}
           otherProducts={o.otherProducts}
@@ -99,33 +116,6 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
           }}
         />
         <div className="flex flex-col gap-4">
-          <section id="photos" className="flex scroll-mt-20 flex-col gap-3 rounded-card border border-line bg-surface p-4">
-            <h2 className="text-xl font-bold">{t.sections.photos}</h2>
-            <PhotoManager
-              productId={p.id}
-              productName={p.name}
-              images={images.map((i) => ({ id: i.id, url: productImageUrl(i.storage_path.replace(/\.webp$/, "-480.webp")), alt: i.alt ?? "" }))}
-            />
-          </section>
-          <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-            <h2 className="text-xl font-bold">{t.sections.units}</h2>
-            <UnitsManager
-              productId={p.id}
-              locations={o.locations}
-              units={units.map((u) => ({
-                id: u.id,
-                serialNumber: u.serial_number,
-                label: u.label ?? "",
-                locationId: u.location_id,
-                condition: u.condition,
-                purchaseDate: u.purchase_date ?? "",
-                purchaseCost: u.purchase_cost == null ? "" : String(u.purchase_cost),
-                notes: u.notes ?? "",
-                active: u.active,
-                isDemo: u.is_demo,
-              }))}
-            />
-          </section>
           <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <ProductActions productId={p.id} archived={Boolean(p.archived_at)} />
           </section>

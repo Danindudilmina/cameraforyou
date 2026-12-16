@@ -13,6 +13,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { inputClass } from "@/components/ui/styles";
 import { matchScore } from "@/lib/catalogue/search";
+import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Gear" };
@@ -22,16 +23,28 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
   const t = getMessages().admin.gear;
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
-  const showArchived = sp.archived === "1";
+  const pick = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 40) : "");
+  const cat = pick("cat");
+  const place = pick("place");
+  const status = pick("status");
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, name, summary, daily_price, published, archived_at, is_demo, mount, sensor, search_terms, categories (name, slug), brands (name), units (id, active, archived_at), product_images (storage_path, sort_order)")
-    .order("created_at", { ascending: false });
+  const [{ data, error }, { data: locs }] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, name, summary, daily_price, published, archived_at, is_demo, mount, sensor, search_terms, categories (name, slug), brands (name), units (id, active, archived_at, location_id), product_images (storage_path, sort_order)")
+      .order("created_at", { ascending: false }),
+    supabase.from("locations").select("id, name").eq("active", true).order("name"),
+  ]);
   if (error) return <StatusLabel tone="danger">{error.message}</StatusLabel>;
 
+  const liveUnits = (p: (typeof data)[number]) => (p.units ?? []).filter((u) => !u.archived_at);
+  const cats = [...new Map(data.map((p) => one(p.categories)).filter((c): c is { name: string; slug: string } => Boolean(c)).map((c) => [c.slug, c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const filtering = Boolean(q || cat || place || status);
   const rows = data
-    .filter((p) => showArchived || !p.archived_at)
+    .filter((p) => (status === "archived" ? Boolean(p.archived_at) : !p.archived_at))
+    .filter((p) => !status || status === "archived" || (status === "published" ? p.published : status === "hidden" ? !p.published : status === "noUnits" ? liveUnits(p).length === 0 : status === "demo" ? p.is_demo : true))
+    .filter((p) => !cat || one(p.categories)?.slug === cat)
+    .filter((p) => !place || liveUnits(p).some((u) => u.location_id === place))
     .filter(
       (p) =>
         !q ||
@@ -57,27 +70,70 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
         </ButtonLink>
       </div>
 
-      <form className="flex flex-wrap items-center gap-3" role="search">
-        <label htmlFor="admin-gear-q" className="sr-only">
-          {t.search}
-        </label>
-        <input id="admin-gear-q" name="q" type="search" defaultValue={q} placeholder={t.search} className={`${inputClass} min-w-0 flex-1 basis-56`} />
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" name="archived" value="1" defaultChecked={showArchived} className="size-5 accent-magenta" />
-          {t.showArchived}
-        </label>
-        <button type="submit" className="min-h-11 rounded-card border border-ink px-4 font-semibold">
-          {t.search.split(" ")[0]}
-        </button>
+      <form className="flex flex-col gap-3" role="search">
+        <div className="flex gap-2">
+          <label htmlFor="admin-gear-q" className="sr-only">
+            {t.search}
+          </label>
+          <input id="admin-gear-q" name="q" type="search" defaultValue={q} placeholder={t.search} className={`${inputClass} min-w-0 flex-1`} />
+          <button type="submit" className="min-h-11 rounded-card border border-ink px-4 font-semibold">
+            {t.filter.go}
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t.filter.category}</span>
+            <AutoSubmitSelect name="cat" defaultValue={cat} className={inputClass}>
+              <option value="">{t.filter.all}</option>
+              {cats.map(([slug, name]) => (
+                <option key={slug} value={slug}>
+                  {name}
+                </option>
+              ))}
+            </AutoSubmitSelect>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t.filter.place}</span>
+            <AutoSubmitSelect name="place" defaultValue={place} className={inputClass}>
+              <option value="">{t.filter.allPlaces}</option>
+              {(locs ?? []).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </AutoSubmitSelect>
+          </label>
+          <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
+            <span className="text-sm font-medium">{t.filter.status}</span>
+            <AutoSubmitSelect name="status" defaultValue={status} className={inputClass}>
+              <option value="">{t.filter.allStatus}</option>
+              <option value="published">{t.status.published}</option>
+              <option value="hidden">{t.status.hidden}</option>
+              <option value="noUnits">{t.filter.noUnits}</option>
+              <option value="demo">DEMO</option>
+              <option value="archived">{t.status.archived}</option>
+            </AutoSubmitSelect>
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <p className="text-sm text-muted" role="status">
+            {plural(t.filter.count, rows.length)}
+          </p>
+          {filtering && (
+            <Link href="/admin/gear" className="flex min-h-11 items-center font-medium underline underline-offset-4">
+              {t.filter.clear}
+            </Link>
+          )}
+        </div>
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-5">{t.empty}</p>
+        <p className="rounded-card border border-line bg-surface p-5">{filtering ? t.filter.none : t.empty}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((p) => {
             const img = [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
-            const units = (p.units ?? []).filter((u) => !u.archived_at);
+            const units = liveUnits(p);
             const status = p.archived_at ? "archived" : p.published ? "published" : "hidden";
             return (
               <li key={p.id}>

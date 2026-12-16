@@ -192,23 +192,27 @@ const imageInput = z.object({
   alt: text(160),
 });
 
-export async function addProductImage(input: z.input<typeof imageInput>): Promise<ActionResult> {
+export async function addProductImage(input: z.input<typeof imageInput>): Promise<ActionResult<{ id: string }>> {
   await requireStaff(["owner"]);
   const v = imageInput.parse(input);
   if (!v.path.startsWith(`products/${v.productId}/`)) return { ok: false, error: "wrong folder" };
   const supabase = await db();
   const { data: last } = await supabase.from("product_images").select("sort_order").eq("product_id", v.productId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("product_images").insert({
-    product_id: v.productId,
-    storage_path: v.path,
-    width: v.width,
-    height: v.height,
-    alt: v.alt || null,
-    sort_order: (last?.sort_order ?? -1) + 1,
-  });
+  const { data, error } = await supabase
+    .from("product_images")
+    .insert({
+      product_id: v.productId,
+      storage_path: v.path,
+      width: v.width,
+      height: v.height,
+      alt: v.alt || null,
+      sort_order: (last?.sort_order ?? -1) + 1,
+    })
+    .select("id")
+    .single();
   if (error) return { ok: false, error: error.message };
   refresh(v.productId);
-  return { ok: true };
+  return { ok: true, data: { id: data.id } };
 }
 
 export async function removeProductImage(imageId: string): Promise<ActionResult> {
@@ -241,6 +245,19 @@ export async function moveProductImage(imageId: string, direction: -1 | 1): Prom
     if (list[k].sort_order !== k) await supabase.from("product_images").update({ sort_order: k }).eq("id", list[k].id);
   }
   refresh(img.product_id);
+  return { ok: true };
+}
+
+/** Put the photos in this order (the first is shown on cards). */
+export async function setImageOrder(productId: string, imageIds: string[]): Promise<ActionResult> {
+  await requireStaff(["owner"]);
+  const pid = idSchema.parse(productId);
+  const list = z.array(idSchema).max(50).parse(imageIds);
+  const supabase = await db();
+  for (let k = 0; k < list.length; k++) {
+    await supabase.from("product_images").update({ sort_order: k }).eq("id", list[k]).eq("product_id", pid);
+  }
+  refresh(pid);
   return { ok: true };
 }
 
@@ -302,12 +319,12 @@ export async function saveUnit(input: UnitInput): Promise<ActionResult> {
 }
 
 /** Before creating new gear: which of these serial numbers are already used by another unit. */
-export async function takenSerials(serials: string[]): Promise<string[]> {
+export async function takenSerials(serials: string[], exceptUnitIds: string[] = []): Promise<string[]> {
   await requireStaff(["owner"]);
   const list = serials.map((x) => x.trim()).filter(Boolean).slice(0, 50);
   if (!list.length) return [];
-  const { data } = await (await db()).from("units").select("serial_number").in("serial_number", list);
-  return (data ?? []).map((u) => u.serial_number);
+  const { data } = await (await db()).from("units").select("id, serial_number").in("serial_number", list);
+  return (data ?? []).filter((u) => !exceptUnitIds.includes(u.id)).map((u) => u.serial_number);
 }
 
 export async function archiveUnit(unitId: string): Promise<ActionResult> {
