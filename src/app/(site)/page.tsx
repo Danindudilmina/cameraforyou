@@ -14,6 +14,7 @@ import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
 import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
+import { getFeatures } from "@/lib/features";
 
 const categoryIcons: Record<string, typeof Camera> = {
   cameras: Camera,
@@ -24,7 +25,7 @@ const categoryIcons: Record<string, typeof Camera> = {
 
 export default async function Home() {
   const t = getMessages();
-  const [catalogue, settings, places] = await Promise.all([getCatalogue(), getPublicSettings(), getPlaces()]);
+  const [catalogue, settings, places, features] = await Promise.all([getCatalogue(), getPublicSettings(), getPlaces(), getFeatures()]);
   const popular = catalogue.products.filter((p) => p.popular);
 
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -92,9 +93,16 @@ export default async function Home() {
         </section>
 
         <section aria-labelledby="h-shooting" className="flex flex-col gap-3">
-          <h2 id="h-shooting" className="text-2xl font-bold">
-            {t.home.shooting}
-          </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 id="h-shooting" className="text-2xl font-bold">
+              {t.home.shooting}
+            </h2>
+            {features.gear_finder && (
+              <Link href="/finder" className="inline-flex min-h-11 items-center font-semibold text-magenta-dark underline underline-offset-4">
+                {t.finder.navLink}
+              </Link>
+            )}
+          </div>
           <ShootTypeRow />
         </section>
 

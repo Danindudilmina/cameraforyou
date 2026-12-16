@@ -24,7 +24,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const t = getMessages().admin;
   const u = t.unitPage;
   const db = createAdminClient();
-  const { data: unit } = await db.from("units").select("id, serial_number, label, short_code, lost_at, lost_reason, condition, purchase_date, purchase_cost, notes, product_id, products (name), locations (name)").eq("id", id).maybeSingle();
+  const { data: unit } = await db.from("units").select("id, serial_number, label, short_code, lost_at, lost_reason, condition, purchase_date, purchase_cost, notes, product_id, products (name), locations!location_id (name)").eq("id", id).maybeSingle();
   if (!unit) notFound();
   const [{ data: items }, { data: maint }, { data: res }] = await Promise.all([
     db.from("booking_items").select("line_total, bookings (code, status, pickup_at, return_at, customers (full_name))").eq("unit_id", id).limit(200),

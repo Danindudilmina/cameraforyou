@@ -195,7 +195,7 @@ export async function getPlaceProductIds(slug: string): Promise<string[]> {
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SECRET_KEY) return [];
   const { data } = await createAdminClient()
     .from("units")
-    .select("product_id, locations!inner (slug)")
+    .select("product_id, locations!location_id!inner (slug)")
     .eq("locations.slug", slug)
     .eq("active", true)
     .is("archived_at", null)

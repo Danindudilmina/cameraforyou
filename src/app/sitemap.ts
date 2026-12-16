@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/gear`, changeFrequency: "daily", priority: 0.9 },
     ...categories.map((c) => ({ url: `${base}/gear/${c.slug}`, changeFrequency: "daily" as const, priority: 0.8 })),
     ...products.filter((p) => !p.isDemo).map((p) => ({ url: `${base}/gear/${p.categorySlug}/${p.slug}`, changeFrequency: "weekly" as const, priority: 0.7 })),
+    ...(features.gear_finder ? [{ url: `${base}/finder`, changeFrequency: "monthly" as const, priority: 0.5 }] : []),
     ...(kits.length ? [{ url: `${base}/kits`, changeFrequency: "weekly" as const, priority: 0.7 }] : []),
     ...kits.map((k) => ({ url: `${base}/kits/${k.slug}`, changeFrequency: "weekly" as const, priority: 0.6 })),
     ...["/terms", "/cancellation-policy", "/privacy"].map((path) => ({ url: `${base}${path}`, changeFrequency: "monthly" as const, priority: 0.2 })),

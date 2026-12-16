@@ -34,3 +34,7 @@ Small questions found while working on my own. For each one I chose the safest o
 
 14. **Email alerts go out at any hour** (they're triggered by a cancellation or return, not a reminder). WhatsApp ones wait on Today for staff to send. Tell me if emails should also wait until 8 am.
 15. **Alerts stop an hour before the pickup time** the customer asked for: there's no point telling them later.
+
+## Task 7: Gear finder
+
+16. **The budget is per item, per day** (e.g. "up to Rs 10,000" hides a Rs 12,000 lens), not a total for the whole kit. That is simpler to understand on a phone. Tell me if you want a total budget instead.

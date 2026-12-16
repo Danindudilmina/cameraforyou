@@ -20,7 +20,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   return (
     <DatesProvider rules={settings.rules} graceHours={settings.graceHours} places={places}>
-      <SiteChrome hoursLabel={hours} showKits={showKits}>
+      <SiteChrome hoursLabel={hours} showKits={showKits} showFinder={features.gear_finder}>
         <main id="main" className="flex-1">
           {children}
         </main>

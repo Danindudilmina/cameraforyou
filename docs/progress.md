@@ -156,3 +156,34 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - One test alert for Canon EOS R6 (DEMO), number 077 000 0009. It goes away with `npm run demo:remove`.
 
 **Next:** Task 7, Gear finder.
+
+## Task 7: Gear finder — done (switch OFF)
+
+**Done**
+- **Customers** (once switched on) see **Help me choose** in the menu and beside "What are you shooting?" on the home page. Two questions:
+  1. What are you shooting? (Wedding, Portrait, Travel, Video & reels, Wildlife, Events)
+  2. What can you spend a day, per item? (your price steps, or Any price)
+- Results are grouped by type (Cameras, Lenses, …), with availability and the total for their dates, like the rest of the site. Under them: "Ask us on WhatsApp" and "See all gear for this".
+- **The rules are plain and yours to edit** (Admin → More → Gear finder, owner only). No AI. For each shoot type:
+  - show or hide it
+  - a short tip shown above the results
+  - **Show these first**: your top picks, in your order, with up/down buttons
+  - Gear you've marked "Good for" that shoot in the gear form shows automatically after your picks (popular first, then cheapest).
+  - Up to four price steps (start at Rs 5,000 / 10,000 / 20,000).
+
+**Bug found and fixed while testing (important)**
+- Since task 1 ("move gear between places"), the "which gear is at this place" lookup was failing quietly. On a fresh server, gear lists filtered by place could show **no gear**, and the admin unit page could show "not found".
+- Both queries are fixed. I checked every other query that joins units to places against the database: all OK.
+
+**Tested**
+- 5 new automatic tests: matching, owner's picks first, budget, hidden shoot type, safe reading of saved rules.
+- In the browser at 360px (switch on, then off again):
+  - Wedding + up to Rs 10,000 shows 2 cameras, 3 lenses, 1 flash, 1 battery, with prices for the chosen dates.
+  - "Not free" shows on the booked camera.
+  - The owner's editor is fine at 360px (dev preview).
+- Type check, lint, 159 unit tests, security, full rental, double-booking race, 18 database tests all pass.
+
+**Not tested**
+- Saving the rules while signed in as owner (I can't sign in). Saving uses the same pattern as the other settings.
+
+**Next:** Task 8, Reviews.
