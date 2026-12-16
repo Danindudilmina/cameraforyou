@@ -114,14 +114,18 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   const wa = waChoices(b, now, money.owedBack);
-  const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : null;
+  const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : sp.done === "part" ? t.admin.counter.partDone : null;
 
   const main =
     b.status === "confirmed"
       ? { href: `/admin/bookings/${b.code}/pickup`, label: t.admin.today.startPickup }
       : b.status === "picked_up"
         ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.today.startReturn }
-        : null;
+        : b.status === "returned" && b.items.some((i) => i.itemStatus === "returned" && !i.inspectedAt)
+          ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.scan.inspectTitle }
+          : null;
+  // Part return: some gear is back, some still with the customer.
+  const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -143,6 +147,12 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
         </div>
       </div>
+      {stillOut.length > 0 && (
+        <p role="status" className="rounded-card border border-danger/30 bg-[#FBEDEC] p-3 font-semibold text-danger">
+          {fill(t.admin.scan.partOpen, { list: stillOut.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
+        </p>
+      )}
+      {b.status === "returned" && main && <p className="text-muted">{t.admin.scan.inspectLater}</p>}
       {main && (
         <ButtonLink href={main.href} size="lg" className="md:max-w-sm">
           {main.label}

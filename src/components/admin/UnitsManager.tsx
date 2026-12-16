@@ -57,7 +57,7 @@ export function UnitsManager({ productId, units, locations }: Props) {
                   <Link href={`/admin/units/${u.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
                     {t.history}
                   </Link>
-                  <a href={`/admin/units/${u.id}/label`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                  <a href={`/admin/labels?unit=${u.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
                     <QrCode aria-hidden className="size-5" />
                     {t.qrLabel}
                   </a>

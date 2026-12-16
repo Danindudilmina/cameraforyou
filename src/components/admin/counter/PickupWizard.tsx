@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CircleCheck, ScanLine } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, TextField, inputClass } from "@/components/ui/Field";
 import { Markdown } from "@/components/site/Markdown";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
@@ -11,9 +13,13 @@ import { formatRs } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { clearState, photoStore, savedState, saveState } from "@/lib/client/photo-store";
 import { finishPickup } from "@/app/admin/(app)/bookings/counter-actions";
+import { scanForBooking, swapScannedUnit } from "@/app/admin/(app)/scan/actions";
+import type { ScanReply } from "@/lib/scan/service";
+import { Scanner } from "@/components/admin/scan/Scanner";
+import { ScanResult, WaitingNote, signal, unlockSound, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 
-type Item = { id: string; name: string; serial: string | null; inBox: string[] };
+type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
 type Method = "cash" | "bank_transfer";
 
 export type PickupProps = {
@@ -24,6 +30,10 @@ export type PickupProps = {
   money: { balance: number; deposit: number; depositTotal: number };
   isOwner: boolean;
   terms: { version: number; body: string; draft: boolean };
+  /** Items already scanned for this pickup (saved on the server, so any phone can continue). */
+  scannedIds: string[];
+  /** Opened from the Scan screen with this item's code: scan it straight away. */
+  initialScan: string | null;
 };
 
 type State = {
@@ -31,6 +41,8 @@ type State = {
   idChecked: boolean;
   idNumber: string;
   ticks: Record<string, boolean>;
+  scanned: Record<string, boolean>;
+  skips: Record<string, string>;
   box: Record<string, boolean>;
   shots: Shot[];
   marks: string;
@@ -54,6 +66,8 @@ export function PickupWizard(p: PickupProps) {
     idChecked: false,
     idNumber: "",
     ticks: {},
+    scanned: Object.fromEntries(p.scannedIds.map((id) => [id, true])),
+    skips: {},
     box: {},
     shots: [],
     marks: "",
@@ -71,8 +85,9 @@ export function PickupWizard(p: PickupProps) {
   useEffect(() => {
     const saved = savedState<State>(key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring from this phone once
-    if (saved) setS({ ...saved, signed: false, signaturePath: null });
+    if (saved) setS({ ...saved, scanned: { ...(saved.scanned ?? {}), ...Object.fromEntries(p.scannedIds.map((id) => [id, true])) }, skips: saved.skips ?? {}, signed: false, signaturePath: null });
     setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per booking: later server scans arrive as replies
   }, [key]);
   useEffect(() => {
     if (loaded) saveState(key, s);
@@ -86,13 +101,59 @@ export function PickupWizard(p: PickupProps) {
     window.scrollTo({ top: 0 });
   };
 
-  const allTicked = p.items.every((i) => s.ticks[i.id] && i.inBox.every((b, n) => s.box[`${i.id}-${n}`]));
+  const sc = useMessages().admin.scan;
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [swap, setSwap] = useState<ScanReply["swap"] | null>(null);
+  const itemDone = (i: Item) => (i.unitId ? Boolean(s.scanned[i.id]) || (p.isOwner && (s.skips[i.id]?.trim().length ?? 0) >= 3) : Boolean(s.ticks[i.id]));
+  const onReply = (r: ScanReply, key: string) => {
+    signal(r.tone);
+    setShown({ tone: r.tone, title: r.title, detail: r.detail, key });
+    setSwap(r.swap ?? null);
+    if (r.itemId && (r.result === "ok" || r.result === "already")) setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: true } }));
+  };
+  const queue = useScanQueue(
+    `cfy_pickup_scans_${p.code}`,
+    (x) => scanForBooking(p.code, "pickup", x),
+    (r, x) => onReply(r, x.clientId),
+  );
+  const onCode = async (raw: string, method: "camera" | "typed") => {
+    const key = crypto.randomUUID();
+    const r = await queue.submit(raw, method);
+    if (r) return onReply(r, key);
+    signal("waiting");
+    setShown({ tone: "waiting", title: sc.waiting, detail: raw, key });
+  };
+  const applySwap = async () => {
+    if (!swap) return;
+    setBusy(true);
+    try {
+      const r = await swapScannedUnit(p.code, swap.itemId, swap.unitId);
+      onReply(r, crypto.randomUUID());
+      if (r.result === "ok") router.refresh();
+    } catch {
+      setError(c.offline);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Opened from the Scan screen: that item is scanned once, then the address is cleaned.
+  const firstScan = useRef(false);
+  useEffect(() => {
+    if (!loaded || !p.initialScan || firstScan.current) return;
+    firstScan.current = true;
+    void onCode(p.initialScan, "camera");
+    router.replace(`/admin/bookings/${p.code}/pickup`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the saved steps are back
+  }, [loaded]);
+  const scannedCount = p.items.filter(itemDone).length;
+  const allTicked = p.items.every((i) => itemDone(i) && i.inBox.every((b, n) => s.box[`${i.id}-${n}`]));
   const depositToTake = s.lower.on && s.lower.amount !== "" ? Math.max(0, p.money.deposit - (p.money.depositTotal - Number(s.lower.amount))) : p.money.deposit;
 
   const next = async () => {
     setError(null);
     if (s.step === 0 && !s.idChecked) return setError(c.idIntro);
-    if (s.step === 1 && !allTicked) return setError(c.allTicked);
+    if (s.step === 1 && queue.pending) return setError(sc.waitConfirm);
+    if (s.step === 1 && !allTicked) return setError(p.items.every(itemDone) ? c.allTicked : sc.allScanned);
     if (s.step === 3 && s.lower.on && (s.lower.amount === "" || Number(s.lower.amount) >= p.money.depositTotal || s.lower.reason.trim().length < 3)) return setError(c.reasonNeeded);
     if (s.step < STEPS.length - 1) return go(s.step + 1);
     if (!s.signed) return setError(c.mustSign);
@@ -115,6 +176,7 @@ export function PickupWizard(p: PickupProps) {
         depositMethod: s.depositMethod,
         lowerDeposit: s.lower.on ? { amount: Number(s.lower.amount), reason: s.lower.reason } : null,
         signaturePath: sig,
+        skips: p.isOwner ? Object.fromEntries(p.items.filter((i) => i.unitId && !s.scanned[i.id] && (s.skips[i.id]?.trim().length ?? 0) >= 3).map((i) => [i.id, s.skips[i.id].trim()])) : {},
       });
       if (!r.ok) return setError(r.error);
       clearState(key);
@@ -172,22 +234,49 @@ export function PickupWizard(p: PickupProps) {
       )}
 
       {s.step === 1 && (
-        <>
-          <p className="text-lg">{c.itemsIntro}</p>
+        <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+          <p className="text-lg">{sc.itemsIntro}</p>
+          <Scanner onCode={(raw, method) => void onCode(raw, method)} />
+          <WaitingNote n={queue.pending} />
+          <ScanResult shown={shown}>
+            {swap && (
+              <Button variant="secondary" className="self-start" loading={busy} onClick={() => void applySwap()}>
+                {fill(sc.useInstead, { unit: swap.shortCode })}
+              </Button>
+            )}
+          </ScanResult>
+          <p className="text-xl font-bold tabular" aria-live="polite">
+            {fill(sc.scannedOf, { n: scannedCount, total: p.items.length })}
+          </p>
           {p.items.map((i) => (
-            <section key={i.id} className={cn("flex flex-col rounded-card border bg-surface p-3", s.ticks[i.id] ? "border-success" : "border-line")}>
-              <Checkbox
-                label={
-                  <span className="flex flex-col">
-                    <span className="font-semibold">{i.name}</span>
-                    <span className="text-muted tabular">{fill(c.serial, { serial: i.serial ?? "—" })}</span>
+            <section key={i.id} className={cn("flex flex-col gap-2 rounded-card border bg-surface p-3", itemDone(i) ? "border-success" : "border-line")}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex flex-col">
+                  <span className="font-semibold">{i.name}</span>
+                  <span className="text-muted tabular">
+                    {i.shortCode ? `${i.shortCode} · ` : ""}
+                    {fill(c.serial, { serial: i.serial ?? "—" })}
                   </span>
-                }
-                checked={Boolean(s.ticks[i.id])}
-                onChange={(e) => set({ ticks: { ...s.ticks, [i.id]: e.currentTarget.checked } })}
-              />
+                </span>
+                {i.unitId &&
+                  (s.scanned[i.id] ? (
+                    <span className="flex shrink-0 items-center gap-1 font-semibold text-success">
+                      <CircleCheck aria-hidden className="size-5" />
+                      {sc.scannedOk}
+                    </span>
+                  ) : (
+                    <span className="flex shrink-0 items-center gap-1 text-muted">
+                      <ScanLine aria-hidden className="size-5" />
+                      {sc.notScanned}
+                    </span>
+                  ))}
+              </div>
+              {!i.unitId && <Checkbox label={c.steps.items} checked={Boolean(s.ticks[i.id])} onChange={(e) => set({ ticks: { ...s.ticks, [i.id]: e.currentTarget.checked } })} />}
+              {i.unitId && !s.scanned[i.id] && p.isOwner && (
+                <TextField label={sc.skip} hint={sc.skipReason} optional value={s.skips[i.id] ?? ""} onChange={(e) => set({ skips: { ...s.skips, [i.id]: e.currentTarget.value } })} />
+              )}
               {i.inBox.length > 0 && (
-                <div className="ml-8 flex flex-col">
+                <div className="flex flex-col">
                   <span className="text-sm text-muted">{c.inBox}</span>
                   {i.inBox.map((b, n) => (
                     <Checkbox key={n} label={b} checked={Boolean(s.box[`${i.id}-${n}`])} onChange={(e) => set({ box: { ...s.box, [`${i.id}-${n}`]: e.currentTarget.checked } })} />
@@ -196,7 +285,7 @@ export function PickupWizard(p: PickupProps) {
               )}
             </section>
           ))}
-        </>
+        </div>
       )}
 
       {s.step === 2 && (

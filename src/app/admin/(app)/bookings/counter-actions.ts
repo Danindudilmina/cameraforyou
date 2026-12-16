@@ -8,7 +8,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { facts, loadBooking } from "@/lib/booking/service";
-import { completePickup, completeReturn, handoverUploadLink, markMoneySent } from "@/lib/booking/handover";
+import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent } from "@/lib/booking/handover";
 import { clashFor, priceForDates } from "@/lib/booking/changes";
 import { moneyState } from "@/lib/booking/counter";
 import { sendEmail } from "@/lib/messages/send";
@@ -38,7 +38,7 @@ export async function counterUploadLink(code: string, kind: "pickup" | "return",
   await requireStaff(["owner", "staff"]);
   if (!codeOk(code) || !["pickup", "return"].includes(kind) || !["photo", "signature"].includes(target)) return null;
   const b = await loadBooking(code);
-  if (!b || !["confirmed", "picked_up"].includes(b.status)) return null;
+  if (!b || !["confirmed", "picked_up", "returned"].includes(b.status)) return null;
   return handoverUploadLink(b, kind, target);
 }
 
@@ -47,6 +47,16 @@ export async function finishPickup(code: string, input: unknown): Promise<Result
   const b = codeOk(code) ? await loadBooking(code) : null;
   if (!b) return { ok: false, error: "Booking not found." };
   const r = await completePickup(b, me, input);
+  if (r.ok) refresh(code);
+  return r;
+}
+
+/** Items back (Part B step 1): receipt to the customer; the booking stays open if anything is missing. */
+export async function finishCheckIn(code: string, input: unknown): Promise<Result> {
+  const me = await requireStaff(["owner", "staff"]);
+  const b = codeOk(code) ? await loadBooking(code) : null;
+  if (!b) return { ok: false, error: "Booking not found." };
+  const r = await completeCheckIn(b, me, input);
   if (r.ok) refresh(code);
   return r;
 }

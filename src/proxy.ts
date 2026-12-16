@@ -36,10 +36,10 @@ export async function proxy(request: NextRequest) {
   }
 
   // Admin pages are never stored by browsers or shared caches.
-  if (path.startsWith("/admin")) response.headers.set("Cache-Control", "private, no-store");
+  if (path.startsWith("/admin") || path.startsWith("/q/")) response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*", "/checkout/:path*", "/checkout", "/booking/:path*", "/cart"],
+  matcher: ["/admin/:path*", "/q/:path*", "/account/:path*", "/checkout/:path*", "/checkout", "/booking/:path*", "/cart"],
 };

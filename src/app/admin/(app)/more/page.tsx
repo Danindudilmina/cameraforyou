@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronRight, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
+import { requireStaff } from "@/lib/auth";
+import { getMessages } from "@/i18n";
+
+export const instant = false;
+export const metadata: Metadata = { title: "More" };
+
+/** Everything that is not in the bottom bar. Only screens this person may open are listed. */
+export default async function MorePage() {
+  const me = await requireStaff();
+  const t = getMessages().admin;
+  const links = [
+    me.role === "owner" && { href: "/admin/gear", label: t.more.gear, Icon: Package },
+    me.role !== "partner" && { href: "/admin/labels", label: t.more.labels, Icon: Printer },
+    me.role !== "partner" && { href: "/admin/scan?mode=prepare", label: t.more.prepare, Icon: ScanLine },
+    { href: "/admin/scan?mode=stock", label: t.more.stock, Icon: Warehouse },
+    me.role !== "partner" && { href: "/admin/settings", label: t.more.settings, Icon: Settings },
+  ].filter(Boolean) as { href: string; label: string; Icon: typeof Package }[];
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-3xl font-bold">{t.more.title}</h1>
+      <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
+        {links.map(({ href, label, Icon }) => (
+          <li key={href}>
+            <Link href={href} className="flex min-h-14 items-center gap-3 px-4 font-semibold hover:bg-off-white">
+              <Icon aria-hidden className="size-5 text-muted" />
+              <span className="flex-1">{label}</span>
+              <ChevronRight aria-hidden className="size-5 text-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

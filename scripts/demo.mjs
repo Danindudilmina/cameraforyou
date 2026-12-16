@@ -148,6 +148,9 @@ async function remove() {
   const { data: demoBookings } = await db.from("bookings").select("id, customer_id").eq("is_demo", true);
   const bookingIds = (demoBookings ?? []).map((b) => b.id);
   if (bookingIds.length) {
+    // Scans of demo bookings go while the booking still exists (the history only lets go of demo rows).
+    const { error: se } = await db.from("scan_events").delete().in("booking_id", bookingIds);
+    if (se) throw se;
     // Payments first: the ledger only lets go of entries while their demo booking still exists.
     const { error: pe } = await db.from("payments").delete().in("booking_id", bookingIds);
     if (pe) throw pe;
@@ -161,6 +164,10 @@ async function remove() {
   const { data: units } = await db.from("units").select("id").or(`is_demo.eq.true${productIds.length ? `,product_id.in.(${productIds.join(",")})` : ""}`);
   const unitIds = (units ?? []).map((u) => u.id);
   if (unitIds.length) {
+    const { error: se } = await db.from("scan_events").delete().in("unit_id", unitIds);
+    if (se) throw se;
+    const { error: le } = await db.from("unit_labels").delete().in("unit_id", unitIds);
+    if (le) throw le;
     const { error } = await db.from("unit_reservations").delete().in("unit_id", unitIds);
     if (error) throw error;
     const { error: e2 } = await db.from("units").delete().in("id", unitIds);

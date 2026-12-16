@@ -18,11 +18,15 @@
     "reminders": "node --env-file=.env.local scripts/reminders.mjs",
     "test:rental": "node --env-file=.env.local scripts/rental-test.mjs",
     "test:security": "node --env-file=.env.local scripts/security-check.mjs",
-    "backup": "node --env-file=.env.local scripts/backup.mjs"
+    "backup": "node --env-file=.env.local scripts/backup.mjs",
+    "predev": "node scripts/copy-scanner.mjs",
+    "prebuild": "node scripts/copy-scanner.mjs",
+    "test:scan": "node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
+    "barcode-detector": "^3.2.6",
     "lucide-react": "^1.92.0",
     "next": "16.5.2",
     "pdf-lib": "^1.17.1",

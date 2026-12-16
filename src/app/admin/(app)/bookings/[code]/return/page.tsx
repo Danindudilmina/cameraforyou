@@ -7,19 +7,40 @@ import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { returnQuote } from "@/lib/booking/handover";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
+import { CheckInWizard } from "@/components/admin/counter/CheckInWizard";
+import { confirmedScans } from "@/lib/scan/service";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Return" };
 
 const THIRTY_MIN = 1800;
 
-export default async function ReturnPage({ params }: PageProps<"/admin/bookings/[code]/return">) {
-  await requireStaff(["owner", "staff"]);
+export default async function ReturnPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/return">) {
+  const me = await requireStaff(["owner", "staff"]);
   const { code } = await params;
   const b = await loadBooking(code.toUpperCase());
   if (!b) notFound();
   const t = getMessages();
-  if (b.status !== "picked_up") {
+  if (b.status === "picked_up") {
+    // Step 1: items back by scanning.
+    const scans = await confirmedScans(b.id, "return");
+    const scan = (await searchParams).scan;
+    return (
+      <CheckInWizard
+        code={b.code}
+        items={b.items.filter((i) => i.itemStatus !== "missing").map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: i.inBox, backAt: i.itemStatus === "returned" ? i.returnedAt : null }))}
+        scanned={b.items
+          .filter((i) => i.itemStatus === "active")
+          .flatMap((i) => {
+            const first = scans.find((x) => x.booking_item_id === i.id && x.unit_id === i.unitId);
+            return first ? [{ id: i.id, at: first.scanned_at }] : [];
+          })}
+        isOwner={me.role === "owner"}
+        initialScan={typeof scan === "string" && scan.length <= 40 ? scan : null}
+      />
+    );
+  }
+  if (b.status !== "returned") {
     return (
       <div className="flex flex-col gap-3">
         <h1 className="text-3xl font-bold">{t.admin.counter.returnTitle}</h1>
@@ -46,6 +67,7 @@ export default async function ReturnPage({ params }: PageProps<"/admin/bookings/
         serial: i.serial,
         inBox: i.inBox,
         pickupPhotos: shots.map((x, n) => (x.unit_id === i.unitId ? (signed?.[n]?.signedUrl ?? "") : "")).filter(Boolean),
+        lost: i.itemStatus === "missing",
       }))}
       quote={{ lateFee: q.late.fee, lateDays: q.late.days, hoursLate: q.late.hoursLate, rentalOwed: q.rentalOwed, depositHeld: q.depositHeld }}
     />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, QrCode } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,6 +11,7 @@ import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { parseRange } from "@/lib/booking/range";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { UnitLabelTools } from "@/components/admin/UnitLabelTools";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Unit" };
@@ -23,7 +24,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const t = getMessages().admin;
   const u = t.unitPage;
   const db = createAdminClient();
-  const { data: unit } = await db.from("units").select("id, serial_number, label, condition, purchase_date, purchase_cost, notes, product_id, products (name), locations (name)").eq("id", id).maybeSingle();
+  const { data: unit } = await db.from("units").select("id, serial_number, label, short_code, lost_at, lost_reason, condition, purchase_date, purchase_cost, notes, product_id, products (name), locations (name)").eq("id", id).maybeSingle();
   if (!unit) notFound();
   const [{ data: items }, { data: maint }, { data: res }] = await Promise.all([
     db.from("booking_items").select("line_total, bookings (code, status, pickup_at, return_at, customers (full_name))").eq("unit_id", id).limit(200),
@@ -64,11 +65,8 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
         ) : (
           <StatusLabel tone="success">{u.free}</StatusLabel>
         )}
-        <a href={`/admin/units/${unit.id}/label`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
-          <QrCode aria-hidden className="size-5" />
-          {u.qrLabel}
-        </a>
       </div>
+      <UnitLabelTools unitId={unit.id} shortCode={unit.short_code} isOwner={me.role === "owner"} lost={unit.lost_at ? { when: formatDayTime(new Date(unit.lost_at)), reason: unit.lost_reason } : null} />
       {next && (
         <p>
           {u.next}: {t.calendar.kinds[next.kind]} {next.code ?? ""} · {formatDayTime(next.range!.from)}

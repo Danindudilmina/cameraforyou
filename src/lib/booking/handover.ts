@@ -13,7 +13,7 @@ import { getBookingSettings } from "./quote";
 import { facts, type BookingView } from "./service";
 import { lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
-import { parseRange } from "./range";
+import { confirmedScans } from "@/lib/scan/service";
 
 /*
  * Pickup and return (spec 11). The browser sends what was ticked, photographed and signed;
@@ -53,6 +53,8 @@ export const pickupInput = z.object({
   depositMethod: method,
   lowerDeposit: z.object({ amount: z.number().int().min(0), reason: z.string().trim().min(3).max(300) }).nullable(),
   signaturePath: z.string().max(300),
+  /** Owner only: a unit handed over without a scan, with the reason. */
+  skips: z.record(z.string(), z.string().trim().min(3).max(300)).default({}),
 });
 
 async function audit(actor: string, action: string, code: string, details: Record<string, unknown>) {
@@ -67,7 +69,11 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   const p = pickupInput.safeParse(raw);
   if (!p.success) return { ok: false, error: c.mustSign };
   const v = p.data;
-  if (!b.items.every((i) => v.ticks[i.id])) return { ok: false, error: c.allTicked };
+  // Every unit must have been scanned for this booking (or skipped by the owner with a reason).
+  const scans = await confirmedScans(b.id, "pickup");
+  const skips = me.role === "owner" ? v.skips : {};
+  const unscanned = b.items.filter((i) => (i.unitId ? !scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId) && !skips[i.id] : !v.ticks[i.id]));
+  if (unscanned.length) return { ok: false, error: getMessages().admin.scan.allScanned };
   if (!v.signaturePath.startsWith(`${b.id}/pickup/`) || v.signaturePath.includes("..")) return { ok: false, error: c.mustSign };
   if (v.photos.some((x) => !x.path.startsWith(`${b.id}/pickup/`) || x.path.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
 
@@ -88,7 +94,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
         booking_id: b.id,
         kind: "pickup",
         performed_by: me.userId,
-        checklist: { ticks: v.ticks, idNumber: v.idNumber ?? null },
+        checklist: { ticks: v.ticks, idNumber: v.idNumber ?? null, scanned: scans.map((x) => x.booking_item_id), skips },
         id_checked: true,
         signature_path: v.signaturePath,
         notes: v.marks || null,
@@ -117,7 +123,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
 
   const { error: me2 } = await db.rpc("move_booking", { p_booking: b.id, p_to: "picked_up", p_by: me.userId, p_reason: "Picked up" });
   if (me2) return { ok: false, error: me2.message };
-  await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length });
+  await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length, skippedScans: skips });
 
   // Agreement PDF: built, stored privately, emailed. A failure here never undoes the pickup.
   try {
@@ -170,24 +176,18 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
 // Return
 // ---------------------------------------------------------------------------
 
-export const returnInput = z.object({
-  items: z.record(z.string(), z.enum(["back", "missing"])),
-  missingAccessories: z.record(z.string(), z.array(z.string().max(100)).max(30)),
-  photos: z.array(photo).max(60),
-  damages: z.array(z.object({ itemId: z.uuid(), what: z.string().trim().min(3).max(500), charge: z.number().int().min(0).max(10_000_000) })).max(20),
-  lateFeeOverride: z.object({ amount: z.number().int().min(0), reason: z.string().trim().min(3).max(300) }).nullable(),
-  backMethod: method,
-  payMethod: method,
-  units: z.record(z.string(), z.object({ to: z.enum(["available", "maintenance"]), days: z.number().int().min(1).max(60).optional() })),
-  notes: z.string().trim().max(1000).optional(),
-});
+/** When the gear came back: the latest item's return time (each from its first scan). */
+export function returnMoment(b: BookingView): Date {
+  const times = b.items.map((i) => i.returnedAt).filter((x): x is string => Boolean(x)).map((x) => new Date(x).getTime());
+  return times.length ? new Date(Math.max(...times)) : new Date();
+}
 
-/** Late fee and charges as the return screen shows them (also used to check the browser). */
-export async function returnQuote(b: BookingView, now = new Date()) {
+/** Late fee and charges as the return screens show them (also used to check the browser). */
+export async function returnQuote(b: BookingView, at = returnMoment(b)) {
   const settings = await getBookingSettings();
   const grace = typeof b.priceSnapshot.grace_hours === "number" ? b.priceSnapshot.grace_hours : settings.graceHours;
   const daily = b.items.reduce((n, i) => n + i.dailyPrice, 0);
-  const late = lateFee(new Date(b.returnAt), now, grace, daily);
+  const late = lateFee(new Date(b.returnAt), at, grace, daily);
   const m = moneyState(b.rentalFee, ledger(b));
   return { late, rentalOwed: m.rentalOwed, depositHeld: m.depositHeld, grace };
 }
@@ -200,20 +200,107 @@ export function settlementText(s: ReturnType<typeof settleDeposit>, held: number
   return fill(e.settlementBack, { held: formatRs(held), charged: formatRs(s.charged), back: formatRs(s.depositBack), method: m });
 }
 
-export async function completeReturn(b: BookingView, me: StaffSession, raw: unknown): Promise<Done> {
-  const c = getMessages().admin.counter;
+async function returnHandover(bookingId: string) {
+  const { data } = await createAdminClient().from("handovers").select("id, checklist").eq("booking_id", bookingId).eq("kind", "return").maybeSingle();
+  return data as { id: string; checklist: Record<string, unknown> } | null;
+}
+
+// Part B, step 1: items come back (scanned), then Finish return. The customer gets a receipt at once.
+
+export const checkInInput = z.object({
+  /** Items without a unit (nothing to scan): ticked by hand. */
+  ticks: z.record(z.string(), z.boolean()).default({}),
+  missingAccessories: z.record(z.string(), z.array(z.string().max(100)).max(30)).default({}),
+  /** Staff correct the return time, with a reason. Colombo time "YYYY-MM-DDTHH:mm". */
+  returnedAt: z.object({ at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), reason: z.string().trim().min(3).max(300) }).nullable().default(null),
+  /** Owner only: items reported lost or stolen, with what happened. */
+  lost: z.record(z.string(), z.string().trim().min(3).max(300)).default({}),
+});
+
+export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unknown): Promise<Done> {
+  const m = getMessages().admin.scan;
   const db = createAdminClient();
   if (b.status === "returned" || b.status === "closed") return { ok: true };
-  if (b.status !== "picked_up") return { ok: false, error: "This booking isn't out with the customer." };
+  if (b.status !== "picked_up") return { ok: false, error: m.notOut };
+  const p = checkInInput.safeParse(raw);
+  if (!p.success) return { ok: false, error: getMessages().admin.counter.reasonNeeded };
+  const v = p.data;
+  const out = b.items.filter((i) => i.itemStatus === "active");
+  const scans = await confirmedScans(b.id, "return");
+  const scanOf = (i: (typeof out)[number]) => scans.filter((x) => x.booking_item_id === i.id && x.unit_id === i.unitId);
+  const back = out.filter((i) => (i.unitId ? scanOf(i).length > 0 : v.ticks[i.id]));
+  const lostIds = Object.keys(v.lost).filter((id) => out.some((i) => i.id === id) && !back.some((i) => i.id === id));
+  if (lostIds.length && me.role !== "owner") return { ok: false, error: "Only the owner can report gear lost or stolen." };
+  if (!back.length && !lostIds.length) return { ok: false, error: m.needOne };
+
+  // Return time: from the first confirmed scan of this visit, unless staff corrected it.
+  const now = new Date();
+  const firstScan = back.flatMap((i) => scanOf(i).map((x) => new Date(x.scanned_at).getTime()));
+  let at = firstScan.length ? new Date(Math.min(...firstScan)) : now;
+  if (v.returnedAt) {
+    const typed = new Date(`${v.returnedAt.at}:00+05:30`);
+    if (Number.isNaN(typed.getTime()) || typed > now || typed < new Date(b.pickupAt)) return { ok: false, error: getMessages().admin.calendar.badDates };
+    at = typed;
+  }
+
+  for (const i of back) {
+    const { error } = await db.from("booking_items").update({ item_status: "returned", returned_at: at.toISOString() }).eq("id", i.id).eq("item_status", "active");
+    if (error) return { ok: false, error: error.message };
+  }
+  for (const id of lostIds) {
+    const i = out.find((x) => x.id === id)!;
+    await db.from("booking_items").update({ item_status: "missing" }).eq("id", id).eq("item_status", "active");
+    await db.from("unit_reservations").update({ active: false }).eq("booking_item_id", id).eq("active", true);
+    if (i.unitId) await db.from("units").update({ lost_at: now.toISOString(), lost_reason: `${b.code}: ${v.lost[id]}`, lost_by: me.userId, active: false }).eq("id", i.unitId).is("lost_at", null);
+  }
+
+  const visit = { at: at.toISOString(), by: me.userId, items: back.map((i) => i.id), lost: Object.fromEntries(lostIds.map((id) => [id, v.lost[id]])), missingAccessories: v.missingAccessories, timeCorrected: v.returnedAt };
+  const h = await returnHandover(b.id);
+  const checkIns = [...(((h?.checklist?.checkIns as unknown[]) ?? []) as unknown[]), visit];
+  await db.from("handovers").upsert({ booking_id: b.id, kind: "return", performed_by: me.userId, checklist: { ...(h?.checklist ?? {}), checkIns } }, { onConflict: "booking_id,kind" });
+
+  const remaining = out.filter((i) => !back.includes(i) && !lostIds.includes(i.id));
+  if (!remaining.length) {
+    const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "returned", p_by: me.userId, p_reason: "Returned" });
+    if (error) return { ok: false, error: error.message };
+  }
+  await audit(me.userId, remaining.length ? "handover.part_return" : "handover.check_in", b.code, { at, items: back.length, lost: lostIds.length, still: remaining.map((i) => i.shortCode ?? i.serial), timeCorrected: v.returnedAt });
+
+  const line = (i: (typeof out)[number]) => `- ${i.name}${i.shortCode ? ` (${i.shortCode})` : ""}`;
+  const received = back.map(line).join("\n") || "-";
+  const f = facts(b);
+  await sendEmail(
+    remaining.length
+      ? { ...customerEmails.partReturn(f, { received, missing: remaining.map(line).join("\n") }), template: "part_return", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }
+      : { ...customerEmails.itemsBack(f, { received }), template: "items_back", to: b.customer.email, bookingId: b.id, customerId: b.customer.id },
+  );
+  return { ok: true };
+}
+
+// Part B, steps 2 to 6: compare photos, damage, late fee, deposit, units back to stock or maintenance.
+
+export const returnInput = z.object({
+  photos: z.array(photo).max(60),
+  damages: z.array(z.object({ itemId: z.uuid(), what: z.string().trim().min(3).max(500), charge: z.number().int().min(0).max(10_000_000) })).max(20),
+  lateFeeOverride: z.object({ amount: z.number().int().min(0), reason: z.string().trim().min(3).max(300) }).nullable(),
+  backMethod: method,
+  payMethod: method,
+  units: z.record(z.string(), z.object({ to: z.enum(["available", "maintenance"]), days: z.number().int().min(1).max(60).optional() })),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export async function completeReturn(b: BookingView, me: StaffSession, raw: unknown): Promise<Done> {
+  const db = createAdminClient();
+  if (b.status === "closed") return { ok: true };
+  if (b.status !== "returned") return { ok: false, error: getMessages().admin.scan.notOut };
   const p = returnInput.safeParse(raw);
   if (!p.success) return { ok: false, error: "Check the steps: something is missing." };
   const v = p.data;
-  if (!b.items.every((i) => v.items[i.id])) return { ok: false, error: c.allTicked };
   if (v.photos.some((x) => !x.path.startsWith(`${b.id}/return/`) || x.path.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
   if (v.damages.some((d) => !b.items.some((i) => i.id === d.itemId))) return { ok: false, error: "Damage must name an item on this booking." };
 
   const now = new Date();
-  const q = await returnQuote(b, now);
+  const q = await returnQuote(b);
   let late = q.late.fee;
   if (v.lateFeeOverride) {
     if (v.lateFeeOverride.amount > late) return { ok: false, error: "The late fee can only be lowered." };
@@ -226,6 +313,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   ];
   const s = settleDeposit(q.depositHeld, charges, v.backMethod, v.payMethod);
 
+  const prev = await returnHandover(b.id);
   const { data: h, error: he } = await db
     .from("handovers")
     .upsert(
@@ -233,9 +321,9 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
         booking_id: b.id,
         kind: "return",
         performed_by: me.userId,
-        checklist: { items: v.items, missingAccessories: v.missingAccessories, units: v.units },
+        checklist: { ...(prev?.checklist ?? {}), units: v.units },
         notes: v.notes || null,
-        money: { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, depositHeld: q.depositHeld, ...s },
+        money: { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, depositHeld: q.depositHeld, returnedAt: returnMoment(b), ...s },
         completed_at: now.toISOString(),
       },
       { onConflict: "booking_id,kind" },
@@ -246,65 +334,57 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   await db.from("handover_photos").delete().eq("handover_id", h.id);
   if (v.photos.length) await db.from("handover_photos").insert(v.photos.map((x) => ({ handover_id: h.id, unit_id: b.items.find((i) => i.id === x.itemId)?.unitId ?? null, storage_path: x.path })));
 
-  for (const d of v.damages) {
-    const unit = b.items.find((i) => i.id === d.itemId)?.unitId;
-    if (unit) {
-      await db.from("damage_reports").insert({
-        booking_id: b.id,
-        unit_id: unit,
-        handover_id: h.id,
-        description: d.what,
-        charge: d.charge,
-        photo_paths: v.photos.filter((x) => x.itemId === d.itemId).map((x) => x.path),
-        status: d.charge > 0 ? "charged" : "open",
-        created_by: me.userId,
-      });
+  // Retrying after a dropped connection must not add the same charges twice.
+  const settledBefore = Boolean(prev?.checklist?.settledAt);
+  if (!settledBefore) {
+    for (const d of v.damages) {
+      const unit = b.items.find((i) => i.id === d.itemId)?.unitId;
+      if (unit) {
+        await db.from("damage_reports").insert({
+          booking_id: b.id,
+          unit_id: unit,
+          handover_id: h.id,
+          description: d.what,
+          charge: d.charge,
+          photo_paths: v.photos.filter((x) => x.itemId === d.itemId).map((x) => x.path),
+          status: d.charge > 0 ? "charged" : "open",
+          created_by: me.userId,
+        });
+      }
     }
-  }
-
-  if (s.entries.length) {
-    const { error } = await db.from("payments").insert(
-      s.entries.map((e) => ({
-        booking_id: b.id,
-        customer_id: b.customer.id,
-        kind: e.kind,
-        method: e.method,
-        amount: e.amount,
-        // A deposit sent by bank transfer is owed until the owner marks it sent.
-        status: e.kind === "deposit_out" && e.method === "bank_transfer" ? "pending" : "confirmed",
-        reference: b.code,
-        note: e.note,
-        recorded_by: me.userId,
-      })),
-    );
-    if (error) return { ok: false, error: error.message };
-  }
-
-  for (const i of b.items) {
-    await db.from("booking_items").update({ item_status: v.items[i.id] === "missing" ? "missing" : "returned", returned_at: now.toISOString() }).eq("id", i.id);
-  }
-
-  const { error: mv } = await db.rpc("move_booking", { p_booking: b.id, p_to: "returned", p_by: me.userId, p_reason: "Returned" });
-  if (mv) return { ok: false, error: mv.message };
-
-  // Where each unit goes next.
-  for (const i of b.items) {
-    if (!i.unitId) continue;
-    if (v.items[i.id] === "missing") {
-      await db.from("units").update({ condition: "needs_repair", notes: `Missing after ${b.code}` }).eq("id", i.unitId);
-      continue;
+    if (s.entries.length) {
+      const { error } = await db.from("payments").insert(
+        s.entries.map((e) => ({
+          booking_id: b.id,
+          customer_id: b.customer.id,
+          kind: e.kind,
+          method: e.method,
+          amount: e.amount,
+          // A deposit sent by bank transfer is owed until the owner marks it sent.
+          status: e.kind === "deposit_out" && e.method === "bank_transfer" ? "pending" : "confirmed",
+          reference: b.code,
+          note: e.note,
+          recorded_by: me.userId,
+        })),
+      );
+      if (error) return { ok: false, error: error.message };
     }
+    await db.from("handovers").update({ checklist: { ...(prev?.checklist ?? {}), units: v.units, settledAt: now.toISOString() } }).eq("id", h.id);
+  }
+
+  // Each checked unit is free again (or goes to maintenance from now).
+  for (const i of b.items) {
+    if (i.itemStatus !== "returned") continue;
+    await db.rpc("finish_item_inspection", { p_item: i.id, p_by: me.userId });
     const u = v.units[i.id];
-    if (u?.to === "maintenance") {
-      const { data: r } = await db.from("unit_reservations").select("period").eq("booking_item_id", i.id).eq("active", true).maybeSingle();
-      const from = (r && parseRange(r.period as string)?.to) || now;
-      const to = new Date(from.getTime() + (u.days ?? 3) * 86_400_000);
-      const { error } = await db.rpc("add_unit_block", { p_unit: i.unitId, p_kind: "maintenance", p_from: from.toISOString(), p_to: to.toISOString(), p_reason: `After ${b.code}`, p_by: me.userId });
+    if (i.unitId && u?.to === "maintenance") {
+      const to = new Date(now.getTime() + (u.days ?? 3) * 86_400_000);
+      const { error } = await db.rpc("add_unit_block", { p_unit: i.unitId, p_kind: "maintenance", p_from: now.toISOString(), p_to: to.toISOString(), p_reason: `After ${b.code}`, p_by: me.userId });
       if (error) console.warn("Maintenance block not added:", error.message, error.details);
     }
   }
 
-  const pendingBack = s.entries.some((e) => e.kind === "deposit_out" && e.method === "bank_transfer") || b.payments.some((x) => x.status === "pending" && x.kind === "refund");
+  const pendingBack = s.entries.some((e) => e.kind === "deposit_out" && e.method === "bank_transfer") || b.payments.some((x) => x.status === "pending" && (x.kind === "refund" || x.kind === "deposit_out"));
   if (!pendingBack) await db.rpc("move_booking", { p_booking: b.id, p_to: "closed", p_by: me.userId, p_reason: "Deposit settled" });
 
   await audit(me.userId, "handover.return", b.code, { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, damages: v.damages.length, ...s });

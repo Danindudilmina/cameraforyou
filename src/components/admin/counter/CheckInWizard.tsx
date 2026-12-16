@@ -1,0 +1,228 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CircleAlert, CircleCheck, ScanLine } from "lucide-react";
+import { Checkbox, TextField } from "@/components/ui/Field";
+import { OfflineNotice } from "@/components/ui/OfflineNotice";
+import { useMessages } from "@/i18n/client";
+import { fill } from "@/i18n/fill";
+import { cn } from "@/lib/cn";
+import { formatDayTime } from "@/lib/format";
+import { clearState, savedState, saveState } from "@/lib/client/photo-store";
+import { finishCheckIn } from "@/app/admin/(app)/bookings/counter-actions";
+import { scanForBooking } from "@/app/admin/(app)/scan/actions";
+import type { ScanReply } from "@/lib/scan/service";
+import { Scanner } from "@/components/admin/scan/Scanner";
+import { ScanResult, WaitingNote, signal, unlockSound, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
+import { WizardFrame, useOnline } from "./parts";
+
+/*
+ * Return, step 1 (docs/addon-qr-whatsapp.md, Part B): scan each item back, tick accessories,
+ * then Finish return. The customer gets a receipt at once. If anything is missing the booking
+ * stays open with the missing items listed. Checking the gear (steps 2 to 6) comes after.
+ */
+
+type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[]; backAt: string | null };
+
+export type CheckInProps = {
+  code: string;
+  items: Item[];
+  /** Items scanned back during this visit (saved on the server), with the first scan time. */
+  scanned: { id: string; at: string }[];
+  isOwner: boolean;
+  initialScan: string | null;
+};
+
+type State = {
+  scanned: Record<string, string>;
+  ticks: Record<string, boolean>;
+  box: Record<string, boolean>;
+  lost: Record<string, { on: boolean; reason: string }>;
+  time: { on: boolean; at: string; reason: string };
+};
+
+const STEPS = ["checkIn", "photos", "charges", "deposit", "units"];
+
+/** Value for a datetime-local field in Colombo time. */
+function localValue(d: Date) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
+}
+
+export function CheckInWizard(p: CheckInProps) {
+  const t = useMessages().admin;
+  const c = t.counter;
+  const sc = t.scan;
+  const router = useRouter();
+  const online = useOnline();
+  const key = `cfy_checkin_${p.code}`;
+  const fromServer = Object.fromEntries(p.scanned.map((x) => [x.id, x.at]));
+  const [s, setS] = useState<State>({ scanned: fromServer, ticks: {}, box: {}, lost: {}, time: { on: false, at: "", reason: "" } });
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+
+  useEffect(() => {
+    const saved = savedState<State>(key);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring from this phone once
+    if (saved) setS({ ...saved, scanned: { ...saved.scanned, ...fromServer } });
+    setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, [key]);
+  useEffect(() => {
+    if (loaded) saveState(key, s);
+  }, [key, s, loaded]);
+  const set = (patch: Partial<State>) => setS((prev) => ({ ...prev, ...patch }));
+
+  const out = p.items.filter((i) => !i.backAt);
+  const isBack = (i: Item) => (i.unitId ? Boolean(s.scanned[i.id]) : Boolean(s.ticks[i.id]));
+  const isLost = (i: Item) => p.isOwner && !isBack(i) && s.lost[i.id]?.on && s.lost[i.id].reason.trim().length >= 3;
+  const backNow = out.filter(isBack);
+  const missing = out.filter((i) => !isBack(i) && !isLost(i));
+  const backCount = p.items.length - out.length + backNow.length;
+  const firstScan = Object.values(s.scanned)
+    .map((x) => new Date(x))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+
+  const onReply = (r: ScanReply, k: string) => {
+    signal(r.tone);
+    setShown({ tone: r.tone, title: r.title, detail: r.detail, key: k });
+    if (r.itemId && (r.result === "ok" || r.result === "already")) setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: prev.scanned[r.itemId!] ?? new Date().toISOString() } }));
+  };
+  const queue = useScanQueue(`cfy_return_scans_${p.code}`, (x) => scanForBooking(p.code, "return", x), (r, x) => onReply(r, x.clientId));
+  const onCode = async (raw: string, method: "camera" | "typed") => {
+    const k = crypto.randomUUID();
+    const r = await queue.submit(raw, method);
+    if (r) return onReply(r, k);
+    signal("waiting");
+    setShown({ tone: "waiting", title: sc.waiting, detail: raw, key: k });
+  };
+  const firstDone = useRef(false);
+  useEffect(() => {
+    if (!loaded || !p.initialScan || firstDone.current) return;
+    firstDone.current = true;
+    void onCode(p.initialScan, "camera");
+    router.replace(`/admin/bookings/${p.code}/return`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the saved state is back
+  }, [loaded]);
+
+  const finish = async () => {
+    setError(null);
+    if (queue.pending) return setError(sc.waitConfirm);
+    if (!backNow.length && !out.some(isLost)) return setError(sc.needOne);
+    if (s.time.on && (!s.time.at || s.time.reason.trim().length < 3)) return setError(c.reasonNeeded);
+    setBusy(true);
+    try {
+      const r = await finishCheckIn(p.code, {
+        ticks: Object.fromEntries(out.filter((i) => !i.unitId).map((i) => [i.id, Boolean(s.ticks[i.id])])),
+        missingAccessories: Object.fromEntries(backNow.map((i) => [i.id, i.inBox.filter((_, n) => !s.box[`${i.id}-${n}`])])),
+        returnedAt: s.time.on ? { at: s.time.at, reason: s.time.reason.trim() } : null,
+        lost: Object.fromEntries(out.filter(isLost).map((i) => [i.id, s.lost[i.id].reason.trim()])),
+      });
+      if (!r.ok) return setError(r.error);
+      clearState(key);
+      // Everything back: go on to checking the gear. Part return: back to the booking.
+      router.push(missing.length ? `/admin/bookings/${p.code}?done=part` : `/admin/bookings/${p.code}/return`);
+      router.refresh();
+    } catch {
+      setError(c.offline);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <WizardFrame
+      title={c.returnTitle}
+      code={p.code}
+      steps={STEPS}
+      current={0}
+      back={null}
+      next={() => void finish()}
+      nextLabel={missing.length ? sc.finishPart : c.finishReturn}
+      busy={busy}
+      error={error}
+    >
+      {!online && <OfflineNotice forceShow />}
+      <div className="flex flex-col gap-4" onPointerDown={unlockSound}>
+        <p className="text-lg">{sc.returnIntro}</p>
+        <Scanner onCode={(raw, method) => void onCode(raw, method)} />
+        <WaitingNote n={queue.pending} />
+        <ScanResult shown={shown} />
+        <p className="text-xl font-bold tabular" aria-live="polite">
+          {fill(sc.backOf, { n: backCount, total: p.items.length })}
+        </p>
+        {missing.length > 0 && (
+          <p className="flex items-start gap-2 font-medium text-danger">
+            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+            {fill(sc.missingList, { list: missing.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
+          </p>
+        )}
+
+        {p.items.map((i) => {
+          const done = Boolean(i.backAt) || isBack(i);
+          return (
+            <section key={i.id} className={cn("flex flex-col gap-2 rounded-card border bg-surface p-3", done ? "border-success" : isLost(i) ? "border-danger" : "border-line")}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex flex-col">
+                  <span className="font-semibold">{i.name}</span>
+                  <span className="text-muted tabular">
+                    {i.shortCode ? `${i.shortCode} · ` : ""}
+                    {fill(c.serial, { serial: i.serial ?? "—" })}
+                  </span>
+                </span>
+                {i.backAt ? (
+                  <span className="shrink-0 font-semibold text-success">{fill(sc.backAt, { when: formatDayTime(new Date(i.backAt)) })}</span>
+                ) : i.unitId ? (
+                  s.scanned[i.id] ? (
+                    <span className="flex shrink-0 items-center gap-1 font-semibold text-success">
+                      <CircleCheck aria-hidden className="size-5" />
+                      {sc.scannedOk}
+                    </span>
+                  ) : (
+                    <span className="flex shrink-0 items-center gap-1 text-muted">
+                      <ScanLine aria-hidden className="size-5" />
+                      {sc.notScanned}
+                    </span>
+                  )
+                ) : null}
+              </div>
+              {!i.backAt && !i.unitId && <Checkbox label={c.steps.items} checked={Boolean(s.ticks[i.id])} onChange={(e) => set({ ticks: { ...s.ticks, [i.id]: e.currentTarget.checked } })} />}
+              {!i.backAt && isBack(i) && i.inBox.length > 0 && (
+                <div className="flex flex-col">
+                  <span className="text-sm text-muted">{c.inBox}</span>
+                  {i.inBox.map((b, n) => (
+                    <Checkbox key={n} label={b} checked={Boolean(s.box[`${i.id}-${n}`])} onChange={(e) => set({ box: { ...s.box, [`${i.id}-${n}`]: e.currentTarget.checked } })} />
+                  ))}
+                </div>
+              )}
+              {!i.backAt && !isBack(i) && p.isOwner && (
+                <div className="flex flex-col gap-2">
+                  <Checkbox label={sc.lostBox} checked={Boolean(s.lost[i.id]?.on)} onChange={(e) => set({ lost: { ...s.lost, [i.id]: { on: e.currentTarget.checked, reason: s.lost[i.id]?.reason ?? "" } } })} />
+                  {s.lost[i.id]?.on && <TextField label={sc.lostWhat} value={s.lost[i.id].reason} onChange={(e) => set({ lost: { ...s.lost, [i.id]: { on: true, reason: e.currentTarget.value } } })} />}
+                </div>
+              )}
+            </section>
+          );
+        })}
+
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+          <p>
+            <span className="font-semibold">{sc.returnTime}:</span> {firstScan ? formatDayTime(firstScan) : "—"}
+          </p>
+          <p className="text-sm text-muted">{sc.returnTimeHint}</p>
+          <Checkbox label={sc.changeTime} checked={s.time.on} onChange={(e) => set({ time: { ...s.time, on: e.currentTarget.checked, at: s.time.at || localValue(firstScan ?? new Date()) } })} />
+          {s.time.on && (
+            <div className="flex flex-col gap-3">
+              <TextField label={sc.returnTime} type="datetime-local" value={s.time.at} onChange={(e) => set({ time: { ...s.time, at: e.currentTarget.value } })} />
+              <TextField label={sc.timeReason} value={s.time.reason} onChange={(e) => set({ time: { ...s.time, reason: e.currentTarget.value } })} />
+            </div>
+          )}
+        </section>
+      </div>
+    </WizardFrame>
+  );
+}

@@ -9,6 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ExtendRequest } from "@/components/site/ExtendRequest";
 import { PaymentWatch } from "@/components/site/PaymentWatch";
 import { cn } from "@/lib/cn";
+import QRCode from "qrcode";
+import { siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -106,6 +108,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const charges = b.payments.filter((p) => p.status === "confirmed" && (p.kind === "late_fee" || p.kind === "damage_charge"));
   const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
+  const counterQr = s === "confirmed" || s === "picked_up" ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }) : "";
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
@@ -157,6 +160,15 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         ) : (
           <p className="rounded-card border border-line bg-surface p-4">{bt.bankMissing}</p>
         ))}
+
+      {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
+        // Shown at the counter: it only identifies the booking to signed-in staff.
+        <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
+          <h2 className="font-semibold">{bt.counterQr}</h2>
+          <div className="w-40 bg-white p-2" dangerouslySetInnerHTML={{ __html: counterQr }} />
+          <p className="text-sm text-muted">{bt.counterQrHint}</p>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.items}</h2>

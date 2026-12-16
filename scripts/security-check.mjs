@@ -24,7 +24,7 @@ check(noRls.length === 0, `row-level security on all ${tables.length} tables${no
 
 // 2. What a visitor can read and write
 const anon = createClient(url, anonKey, { auth: { persistSession: false } });
-const PRIVATE = ["customers", "identity_documents", "bookings", "booking_items", "unit_reservations", "payments", "handovers", "handover_photos", "damage_reports", "maintenance", "message_log", "audit_log", "error_log", "extension_requests", "booking_events", "profiles", "coupons", "availability_alerts"];
+const PRIVATE = ["customers", "identity_documents", "bookings", "booking_items", "unit_reservations", "payments", "handovers", "handover_photos", "damage_reports", "maintenance", "message_log", "audit_log", "error_log", "extension_requests", "booking_events", "profiles", "coupons", "availability_alerts", "unit_labels", "scan_events"];
 const readable = [];
 for (const t of PRIVATE.filter((t) => tables.includes(t))) {
   const { data } = await anon.from(t).select("*").limit(1);

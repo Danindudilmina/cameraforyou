@@ -35,7 +35,7 @@ export type BookingView = {
   isDemo: boolean;
   location: { name: string; slug: string };
   customer: { id: string; fullName: string; phone: string; email: string; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
-  items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; inBox: string[]; itemStatus: string }[];
+  items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; shortCode: string | null; inBox: string[]; itemStatus: string; returnedAt: string | null; inspectedAt: string | null }[];
   privateNotes: string | null;
   priceSnapshot: { discounts?: { min_days: number; percent: number }[]; grace_hours?: number } & Record<string, unknown>;
   events: { toStatus: BookingStatus; createdAt: string; reason: string | null }[];
@@ -46,7 +46,7 @@ const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_d
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug),
   customers (id, full_name, phone, email, verification, flag, auth_user_id),
-  booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, created_at, products (name, in_box), units (serial_number, label)),
+  booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, returned_at, inspected_at, created_at, products (name, in_box), units (serial_number, label, short_code)),
   booking_events (to_status, created_at, reason),
   payments (id, kind, method, amount, status, slip_path, created_at, note)`;
 
@@ -92,8 +92,11 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
         unitId: i.unit_id,
         serial: one(i.units)?.serial_number ?? null,
         unitLabel: one(i.units)?.label ?? null,
+        shortCode: one(i.units)?.short_code ?? null,
         inBox: one(i.products)?.in_box ?? [],
         itemStatus: i.item_status,
+        returnedAt: i.returned_at,
+        inspectedAt: i.inspected_at,
       })),
     privateNotes: b.private_notes,
     priceSnapshot: (b.price_snapshot ?? {}) as BookingView["priceSnapshot"],

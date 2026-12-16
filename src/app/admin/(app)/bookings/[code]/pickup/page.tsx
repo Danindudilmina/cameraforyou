@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { pickupDue } from "@/lib/booking/handover";
+import { confirmedScans } from "@/lib/scan/service";
 import { PickupWizard } from "@/components/admin/counter/PickupWizard";
 
 export const instant = false;
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Pickup" };
 
 const FIVE_MIN = 300;
 
-export default async function PickupPage({ params }: PageProps<"/admin/bookings/[code]/pickup">) {
+export default async function PickupPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/pickup">) {
   const me = await requireStaff(["owner", "staff"]);
   const { code } = await params;
   const b = await loadBooking(code.toUpperCase());
@@ -57,12 +58,16 @@ export default async function PickupPage({ params }: PageProps<"/admin/bookings/
   const { data: terms } = await db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single();
   const tv = Array.isArray(terms?.policy_versions) ? terms.policy_versions[0] : terms?.policy_versions;
   const due = pickupDue(b);
+  const scans = await confirmedScans(b.id, "pickup");
+  const scan = (await searchParams).scan;
 
   return (
     <PickupWizard
       code={b.code}
       customerName={b.customer.fullName}
-      items={b.items.map((i) => ({ id: i.id, name: i.name, serial: i.serial, inBox: i.inBox }))}
+      items={b.items.map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: i.inBox }))}
+      scannedIds={b.items.filter((i) => scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId)).map((i) => i.id)}
+      initialScan={typeof scan === "string" && scan.length <= 40 ? scan : null}
       id={doc ? { type: t.admin.bookings.idType[doc.doc_type as "nic" | "passport"], photos } : null}
       money={{ balance: due.balance, deposit: due.deposit, depositTotal: b.depositTotal }}
       isOwner={me.role === "owner"}

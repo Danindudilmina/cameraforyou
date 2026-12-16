@@ -17,7 +17,9 @@ export function emailCatalogue() {
     { id: "picked_up", label: "Picked up (agreement attached)", to: "customer", ...e.pickedUp },
     { id: "return_soon", label: "Return reminder (3 hours before)", to: "customer", ...e.returnSoon },
     { id: "overdue", label: "Overdue", to: "customer", ...e.overdue },
-    { id: "returned", label: "Returned", to: "customer", ...e.returned },
+    { id: "items_back", label: "Gear back, being checked", to: "customer", ...e.itemsBack },
+    { id: "part_return", label: "Part of the gear back", to: "customer", ...e.partReturn },
+    { id: "returned", label: "Deposit settled", to: "customer", ...e.returned },
     { id: "deposit_sent", label: "Deposit sent back", to: "customer", ...e.depositSent },
     { id: "refund_sent", label: "Refund sent", to: "customer", ...e.refundSent },
     { id: "extension_approved", label: "More time approved", to: "customer", ...e.extensionApproved },
@@ -27,6 +29,7 @@ export function emailCatalogue() {
     { id: "owner_slip_uploaded", label: "Slip uploaded (to you)", to: "owner", ...o.slipUploaded },
     { id: "owner_cancelled", label: "Customer cancelled (to you)", to: "owner", ...o.cancelled },
     { id: "owner_overdue", label: "Overdue (to you)", to: "owner", ...o.overdue },
+    { id: "owner_lost_scanned", label: "Lost item scanned (to you)", to: "owner", ...o.lostScanned },
     { id: "owner_extension_request", label: "More time asked (to you)", to: "owner", ...o.extensionRequest },
   ];
   return list.map((t) => ({ ...t, placeholders: [...new Set([...`${t.subject} ${t.body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))] }));

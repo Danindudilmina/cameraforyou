@@ -14,7 +14,7 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 export const instant = false;
 export const metadata: Metadata = { title: "Today" };
 
-type Item = { products: { name: string } | { name: string }[] | null; units: { serial_number: string } | { serial_number: string }[] | null };
+type Item = { id: string; unit_id: string | null; products: { name: string } | { name: string }[] | null; units: { serial_number: string } | { serial_number: string }[] | null };
 type Row = {
   id: string;
   code: string;
@@ -26,7 +26,7 @@ type Row = {
   booking_items: Item[] | null;
 };
 
-type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger" | "info"; href: string; button: string; demo: boolean; items?: string[] };
+type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger" | "info"; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number } };
 
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
@@ -49,7 +49,7 @@ export default async function TodayPage() {
   const settings = await getBookingSettings();
   const graceMs = settings.graceHours * 3_600_000;
 
-  const sel = "id, code, status, pickup_at, return_at, is_demo, customers (full_name), booking_items (products (name), units (serial_number))";
+  const sel = "id, code, status, pickup_at, return_at, is_demo, customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
   const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
     db.from("payments").select("id, amount, kind, bookings (code, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
@@ -93,16 +93,27 @@ export default async function TodayPage() {
     needs.push({ key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, tone: "info" });
   }
 
+  // Packed: items scanned in Prepare (the unit still on the booking).
+  const soon = rows.filter((r) => r.status === "confirmed" && new Date(r.pickup_at) < startDayAfter);
+  const { data: prepScans } = soon.length
+    ? await db.from("scan_events").select("booking_item_id, unit_id").eq("purpose", "prepare").eq("result", "ok").in("booking_id", soon.map((r) => r.id))
+    : { data: [] };
+  const packed = (r: Row) => {
+    const items = (r.booking_items ?? []).filter((i) => i.unit_id);
+    const n = items.filter((i) => (prepScans ?? []).some((x) => x.booking_item_id === i.id && x.unit_id === i.unit_id)).length;
+    return n ? { n, total: items.length } : undefined;
+  };
+
   const inDay = (iso: string, from: Date, to: Date) => new Date(iso) >= from && new Date(iso) < to;
   const pickups: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startToday, startTomorrow))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup, packed: packed(r) }));
   const returns: Line[] = rows
     .filter((r) => r.status === "picked_up" && inDay(r.return_at, startToday, startTomorrow) && new Date(r.return_at).getTime() + graceMs >= now.getTime())
     .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: `${formatTime(new Date(r.return_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
   const prepare: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startTomorrow, startDayAfter))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: `/admin/bookings/${r.code}`, button: a.open }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
 
   const sections: { title: string; lines: Line[]; empty: string }[] = [
     { title: a.needsYou, lines: needs, empty: a.nothing },
@@ -138,6 +149,11 @@ export default async function TodayPage() {
                       <span className="text-muted tabular">{l.detail}</span>
                     )}
                     {l.warn && <span className="font-medium text-danger">{l.warn}</span>}
+                    {l.packed && (
+                      <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
+                        {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
+                      </StatusLabel>
+                    )}
                     {l.items && (
                       <ul className="mt-1 text-sm tabular">
                         {l.items.map((i, n) => (

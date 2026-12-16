@@ -15,7 +15,7 @@ import { clearState, photoStore, savedState, saveState } from "@/lib/client/phot
 import { finishReturn } from "@/app/admin/(app)/bookings/counter-actions";
 import { PhotoTaker, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 
-type Item = { id: string; name: string; serial: string | null; inBox: string[]; pickupPhotos: string[] };
+type Item = { id: string; name: string; serial: string | null; inBox: string[]; pickupPhotos: string[]; lost: boolean };
 type Method = "cash" | "bank_transfer";
 
 export type ReturnProps = {
@@ -27,8 +27,6 @@ export type ReturnProps = {
 type Damage = { key: string; itemId: string; what: string; charge: string };
 type State = {
   step: number;
-  items: Record<string, "back" | "missing">;
-  box: Record<string, boolean>;
   shots: Shot[];
   damages: Damage[];
   lower: { on: boolean; amount: string; reason: string };
@@ -38,7 +36,8 @@ type State = {
   notes: string;
 };
 
-const STEPS = ["items", "photos", "charges", "deposit", "units"];
+/** Part B steps 2 to 6. Step 1 (items back) is the check-in screen before this. */
+const STEPS = ["checkIn", "photos", "charges", "deposit", "units"];
 
 export function ReturnWizard(p: ReturnProps) {
   const t = useMessages().admin;
@@ -47,9 +46,7 @@ export function ReturnWizard(p: ReturnProps) {
   const online = useOnline();
   const key = `cfy_return_${p.code}`;
   const [s, setS] = useState<State>({
-    step: 0,
-    items: {},
-    box: {},
+    step: 1,
     shots: [],
     damages: [],
     lower: { on: false, amount: "", reason: "" },
@@ -65,7 +62,7 @@ export function ReturnWizard(p: ReturnProps) {
   useEffect(() => {
     const saved = savedState<State>(key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring from this phone once
-    if (saved) setS(saved);
+    if (saved && saved.step >= 1) setS(saved);
     setLoaded(true);
   }, [key]);
   useEffect(() => {
@@ -87,11 +84,9 @@ export function ReturnWizard(p: ReturnProps) {
     ...s.damages.map((d) => ({ kind: "damage_charge" as const, amount: Number(d.charge || 0), note: d.what })),
   ];
   const settle = settleDeposit(p.quote.depositHeld, charges, s.backMethod, s.payMethod);
-  const missingBox = (i: Item) => i.inBox.filter((_, n) => !s.box[`${i.id}-${n}`]);
 
   const next = async () => {
     setError(null);
-    if (s.step === 0 && !p.items.every((i) => s.items[i.id])) return setError(c.allTicked);
     if (s.step === 2) {
       if (s.damages.some((d) => d.what.trim().length < 3)) return setError(c.reasonNeeded);
       if (s.lower.on && (s.lower.amount === "" || s.lower.reason.trim().length < 3)) return setError(c.reasonNeeded);
@@ -104,8 +99,6 @@ export function ReturnWizard(p: ReturnProps) {
       setShots(() => shots);
       if (shots.some((x) => !x.path)) return setError(c.uploadFailed);
       const r = await finishReturn(p.code, {
-        items: s.items,
-        missingAccessories: Object.fromEntries(p.items.map((i) => [i.id, missingBox(i)])),
         photos: shots.map((x) => ({ path: x.path!, itemId: x.itemId })),
         damages: s.damages.map((d) => ({ itemId: d.itemId, what: d.what.trim(), charge: Number(d.charge || 0) })),
         lateFeeOverride: s.lower.on ? { amount: Number(s.lower.amount), reason: s.lower.reason } : null,
@@ -141,54 +134,23 @@ export function ReturnWizard(p: ReturnProps) {
 
   return (
     <WizardFrame
-      title={c.returnTitle}
+      title={t.scan.inspectTitle}
       code={p.code}
       steps={STEPS}
       current={s.step}
-      back={s.step > 0 ? () => go(s.step - 1) : null}
+      back={s.step > 1 ? () => go(s.step - 1) : null}
       next={next}
-      nextLabel={s.step === STEPS.length - 1 ? c.finishReturn : c.next}
+      nextLabel={s.step === STEPS.length - 1 ? t.scan.finishInspect : c.next}
       busy={busy}
       error={error}
     >
       {!online && <OfflineNotice forceShow />}
 
-      {s.step === 0 && (
-        <>
-          <p className="text-lg">{c.returnItemsIntro}</p>
-          {p.items.map((i) => (
-            <section key={i.id} className={cn("flex flex-col gap-2 rounded-card border bg-surface p-3", s.items[i.id] === "back" ? "border-success" : s.items[i.id] === "missing" ? "border-danger" : "border-line")}>
-              <span className="flex flex-col">
-                <span className="font-semibold">{i.name}</span>
-                <span className="text-muted tabular">{fill(c.serial, { serial: i.serial ?? "—" })}</span>
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <RadioCard name={`item-${i.id}`} label={c.steps.items} checked={s.items[i.id] === "back"} onChange={() => set({ items: { ...s.items, [i.id]: "back" } })} />
-                <RadioCard name={`item-${i.id}`} label={c.missing} checked={s.items[i.id] === "missing"} onChange={() => set({ items: { ...s.items, [i.id]: "missing" } })} />
-              </div>
-              {i.inBox.length > 0 && s.items[i.id] === "back" && (
-                <div className="flex flex-col">
-                  <span className="text-sm text-muted">{c.inBox}</span>
-                  {i.inBox.map((b, n) => (
-                    <Checkbox key={n} label={b} checked={Boolean(s.box[`${i.id}-${n}`])} onChange={(e) => set({ box: { ...s.box, [`${i.id}-${n}`]: e.currentTarget.checked } })} />
-                  ))}
-                  {missingBox(i).length > 0 && (
-                    <p className="text-sm font-medium text-danger">
-                      {c.missing}: {missingBox(i).join(", ")}
-                    </p>
-                  )}
-                </div>
-              )}
-            </section>
-          ))}
-        </>
-      )}
-
       {s.step === 1 && (
         <>
           <p className="text-lg">{c.compareIntro}</p>
           {p.items
-            .filter((i) => s.items[i.id] !== "missing")
+            .filter((i) => !i.lost)
             .map((i) => (
               <section key={i.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
                 <span className="font-semibold">
@@ -247,6 +209,7 @@ export function ReturnWizard(p: ReturnProps) {
                   {p.items.map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.name} · {i.serial ?? ""}
+                      {i.lost ? ` · ${c.missing}` : ""}
                     </option>
                   ))}
                 </SelectField>
@@ -297,7 +260,7 @@ export function ReturnWizard(p: ReturnProps) {
         <>
           <p className="text-lg">{c.unitsIntro}</p>
           {p.items
-            .filter((i) => s.items[i.id] !== "missing")
+            .filter((i) => !i.lost)
             .map((i) => {
               const u = s.units[i.id] ?? { to: "available" as const, days: "3" };
               return (

@@ -38,6 +38,8 @@ export const customerEmails = {
   rejected: (b: BookingFacts, v: { reason: string }) => build(e().rejected, b, v),
   cancelled: (b: BookingFacts, v: { refund: number; refundText: string }) => build(e().cancelled, b, { refund: v.refundText }),
   pickedUp: (b: BookingFacts, v: { deposit: string }) => build(e().pickedUp, b, v),
+  itemsBack: (b: BookingFacts, v: { received: string }) => build(e().itemsBack, b, v),
+  partReturn: (b: BookingFacts, v: { received: string; missing: string }) => build(e().partReturn, b, v),
   returned: (b: BookingFacts, v: { settlement: string }) => build(e().returned, b, v),
   depositSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().depositSent, b, v),
   refundSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().refundSent, b, v),
@@ -59,6 +61,12 @@ export const ownerEmails = {
   cardPaid: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.cardPaid, b, v),
   cardProblem: (b: BookingFacts, v: { customer: string; amount: string; problem: string }) => build(e().owner.cardProblem, b, v),
 };
+
+/** To the owner when a unit reported lost or stolen is scanned (not about one booking). */
+export function lostScannedEmail(v: { unit: string; item: string; lostOn: string; staff: string; when: string; reason: string; link: string }) {
+  const t = e().owner.lostScanned;
+  return { subject: fill(t.subject, v), text: fill(t.body, v), vars: v };
+}
 
 export function refundText(amount: string | null): string {
   return amount ? fill(e().refundLine, { amount }) : e().noRefundLine;

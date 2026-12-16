@@ -1,0 +1,242 @@
+/*
+ * QR add-on step 1 against the real database, on DEMO gear only; everything made is removed.
+ * Pickup by scanning (wrong model, same model swap offer, scanned twice, typed code, resend after a
+ * dropped connection), part return then full return, units unavailable until checked, lost unit
+ * warning, scan history that cannot be edited. Emails are captured, not sent.
+ * Run: npm run test:scan
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHash, randomUUID } from "node:crypto";
+
+vi.mock("server-only", () => ({}));
+const sent: { template: string; to: string; text: string }[] = [];
+vi.mock("@/lib/messages/send", () => ({
+  sendEmail: async (m: { template: string; to: string; text: string }) => {
+    sent.push(m);
+    return { ok: true };
+  },
+  ownerEmail: () => "owner@example.invalid",
+  emailConfigured: () => false,
+}));
+vi.mock("@/lib/booking/quote", () => ({ getBookingSettings: async () => ({ prepGapHours: 2, graceHours: 1 }) }));
+
+const { createAdminClient } = await import("@/lib/supabase/admin");
+const { loadBooking } = await import("@/lib/booking/service");
+const scan = await import("./service");
+const handover = await import("@/lib/booking/handover");
+
+const db = createAdminClient();
+const DAY = 86_400_000;
+type Unit = { id: string; short_code: string; product_id: string; unit_labels: { code: string; active: boolean }[] };
+
+let me: { userId: string; email: string; role: "owner"; fullName: string; locationId: null };
+let bookingId = "";
+let code = "";
+let customerId = "";
+let A: Unit, A2: Unit, B: Unit, Other: Unit;
+
+const input = (raw: string, method: "camera" | "typed" = "camera", clientId: string = randomUUID()) => ({ raw, method, clientId, scannedAt: new Date().toISOString() });
+const url = (u: Unit) => `https://cameraforyou-test.vercel.app/q/${u.unit_labels.find((l) => l.active)!.code}`;
+const fresh = async () => (await loadBooking(code))!;
+
+beforeAll(async () => {
+  const { data: owner } = await db.from("profiles").select("id, full_name").eq("role", "owner").limit(1).single();
+  me = { userId: owner!.id, email: "test@example.invalid", role: "owner", fullName: "Scan test", locationId: null };
+  const { data: units } = await db
+    .from("units")
+    .select("id, short_code, product_id, active, archived_at, condition, lost_at, unit_labels (code, active)")
+    .eq("is_demo", true)
+    .eq("active", true)
+    .is("archived_at", null)
+    .is("lost_at", null)
+    .order("short_code");
+  const usable = (units ?? []).filter((u) => !["retired", "needs_repair"].includes(u.condition)) as unknown as Unit[];
+  const byProduct = new Map<string, Unit[]>();
+  for (const u of usable) byProduct.set(u.product_id, [...(byProduct.get(u.product_id) ?? []), u]);
+  const two = [...byProduct.values()].find((l) => l.length >= 2);
+  if (!two) throw new Error("Needs demo gear with two units of one model (npm run demo:add).");
+  [A, A2] = two;
+  const others = usable.filter((u) => u.product_id !== A.product_id);
+  B = others[0];
+  Other = others.find((u) => u.product_id !== B.product_id) ?? others[1];
+  if (!B || !Other) throw new Error("Needs three demo models.");
+
+  const { data: products } = await db.from("products").select("id, daily_price, deposit").in("id", [A.product_id, B.product_id]);
+  const price = (id: string) => products!.find((p) => p.id === id)!;
+  const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
+  const { data: c } = await db.from("customers").upsert({ full_name: "Scan Test (DEMO)", phone: "+94770000002", email: "scan-test@example.invalid", is_demo: true }, { onConflict: "email" }).select("id").single();
+  customerId = c!.id;
+
+  // 90 days ahead so no real booking is in the way; 2 days.
+  const day = new Date(Date.now() + 90 * DAY).toISOString().slice(0, 10);
+  const pickup = new Date(`${day}T10:00:00+05:30`);
+  const ret = new Date(pickup.getTime() + 2 * DAY);
+  bookingId = randomUUID();
+  const items = [A, B].map((u) => ({ product_id: u.product_id, daily_price: price(u.product_id).daily_price, deposit: price(u.product_id).deposit, line_total: price(u.product_id).daily_price * 2 }));
+  const fee = items.reduce((n, i) => n + i.line_total, 0);
+  const deposit = items.reduce((n, i) => n + i.deposit, 0);
+  const { error } = await db.rpc("create_held_booking", {
+    p_booking_id: bookingId,
+    p_token_hash: createHash("sha256").update(randomUUID()).digest("hex"),
+    p_customer: customerId,
+    p_location: loc!.id,
+    p_pickup: pickup.toISOString(),
+    p_return: ret.toISOString(),
+    p_items: items,
+    p_money: { charged_days: 2, rental_fee: fee, advance_amount: fee, deposit_total: deposit },
+    p_hold_until: new Date(Date.now() + 20 * 60_000).toISOString(),
+    p_is_demo: true,
+  });
+  if (error) throw new Error(`hold: ${error.message} ${error.details ?? ""}`);
+  await db.rpc("move_booking", { p_booking: bookingId, p_to: "awaiting_payment" });
+  await db.from("payments").insert({ booking_id: bookingId, customer_id: customerId, kind: "advance", method: "cash", amount: fee, status: "confirmed" });
+  const { error: ce } = await db.rpc("move_booking", { p_booking: bookingId, p_to: "confirmed" });
+  if (ce) throw new Error(`confirm: ${ce.message}`);
+  const { data: b } = await db.from("bookings").select("code").eq("id", bookingId).single();
+  code = b!.code;
+  // Put unit A (not A2) and B on the booking, whatever the database picked.
+  const v = await fresh();
+  const itemA = v.items.find((i) => i.productId === A.product_id)!;
+  if (itemA.unitId !== A.id) [A, A2] = [A2, A];
+});
+
+afterAll(async () => {
+  if (A2?.id) await db.from("units").update({ lost_at: null, lost_reason: null, lost_by: null, active: true }).eq("id", A2.id);
+  if (bookingId) {
+    await db.from("scan_events").delete().eq("booking_id", bookingId);
+    const { data: hs } = await db.from("handovers").select("id").eq("booking_id", bookingId);
+    for (const h of hs ?? []) await db.from("handover_photos").delete().eq("handover_id", h.id);
+    await db.from("damage_reports").delete().eq("booking_id", bookingId);
+    await db.from("handovers").delete().eq("booking_id", bookingId);
+    await db.from("maintenance").delete().like("reason", `After ${code}%`);
+    await db.from("unit_reservations").delete().like("reason", `After ${code}%`);
+    await db.from("payments").delete().eq("booking_id", bookingId);
+    await db.from("message_log").delete().eq("booking_id", bookingId);
+    await db.from("bookings").delete().eq("id", bookingId);
+    await db.from("audit_log").delete().eq("entity_id", code);
+  }
+  // Look-up scans of demo units made by this test.
+  await db.from("scan_events").delete().in("unit_id", [A?.id, A2?.id, B?.id, Other?.id].filter(Boolean)).eq("purpose", "lookup").gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
+  if (customerId) await db.from("customers").delete().eq("id", customerId);
+});
+
+describe("pickup by scanning", () => {
+  it("will not finish until every unit is scanned", async () => {
+    const r = await handover.completePickup(await fresh(), me as never, { idChecked: true, ticks: {}, photos: [], balanceMethod: "cash", depositMethod: "cash", lowerDeposit: null, signaturePath: `${bookingId}/pickup/x.png` });
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("Scan every item") });
+  });
+
+  it("names a wrong model", async () => {
+    const r = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(Other)));
+    expect(r.result).toBe("wrong_model");
+    expect(r.tone).toBe("bad");
+  });
+
+  it("offers a free unit of the same model instead", async () => {
+    const r = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(A2)));
+    expect(r.result).toBe("swap_possible");
+    expect(r.swap?.unitId).toBe(A2.id);
+  });
+
+  it("ticks the right unit, once", async () => {
+    const clientId = randomUUID();
+    const first = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(A), "camera", clientId));
+    expect(first.result).toBe("ok");
+    expect(first.itemId).toBeTruthy();
+    // Sent again after a dropped connection: saved once, same answer.
+    const again = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(A), "camera", clientId));
+    expect(again.result).toBe("ok");
+    const { count } = await db.from("scan_events").select("id", { count: "exact", head: true }).eq("client_id", clientId);
+    expect(count).toBe(1);
+    // Scanned twice: counted once.
+    const twice = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(A)));
+    expect(twice.result).toBe("already");
+  });
+
+  it("accepts the short code typed by hand, and ignores junk", async () => {
+    const typed = await scan.bookingScan(me as never, await fresh(), "pickup", input(B.short_code.toLowerCase().replace("-", ""), "typed"));
+    expect(typed.result).toBe("ok");
+    const junk = await scan.bookingScan(me as never, await fresh(), "pickup", input("hello"));
+    expect(junk.result).toBe("unknown");
+  });
+
+  it("finishes the pickup once all are scanned", async () => {
+    const r = await handover.completePickup(await fresh(), me as never, { idChecked: true, ticks: {}, photos: [], balanceMethod: "cash", depositMethod: "cash", lowerDeposit: null, signaturePath: `${bookingId}/pickup/x.png` });
+    expect(r).toEqual({ ok: true });
+    expect((await fresh()).status).toBe("picked_up");
+  });
+});
+
+describe("return by scanning", () => {
+  it("refuses a unit from outside the booking", async () => {
+    const r = await scan.bookingScan(me as never, await fresh(), "return", input(url(A2)));
+    expect(r.result).toBe("not_on_booking");
+  });
+
+  it("keeps the booking open after a part return and names what is missing", async () => {
+    expect((await scan.bookingScan(me as never, await fresh(), "return", input(url(A)))).result).toBe("ok");
+    const r = await handover.completeCheckIn(await fresh(), me as never, {});
+    expect(r).toEqual({ ok: true });
+    const b = await fresh();
+    expect(b.status).toBe("picked_up");
+    expect(b.items.find((i) => i.unitId === A.id)?.itemStatus).toBe("returned");
+    expect(b.items.find((i) => i.unitId === B.id)?.itemStatus).toBe("active");
+    const mail = sent.find((m) => m.template === "part_return");
+    expect(mail?.text).toContain(B.short_code);
+  });
+
+  it("returns when the rest is back, and the units stay unavailable until checked", async () => {
+    expect((await scan.bookingScan(me as never, await fresh(), "return", input(url(A)))).result).toBe("already");
+    expect((await scan.bookingScan(me as never, await fresh(), "return", input(url(B)))).result).toBe("ok");
+    expect(await handover.completeCheckIn(await fresh(), me as never, {})).toEqual({ ok: true });
+    const b = await fresh();
+    expect(b.status).toBe("returned");
+    expect(sent.some((m) => m.template === "items_back")).toBe(true);
+    const { data: res } = await db.from("unit_reservations").select("active").eq("booking_id", bookingId).eq("active", true);
+    expect(res?.length).toBe(2);
+  });
+
+  it("checking the gear settles the deposit and frees the units", async () => {
+    const b = await fresh();
+    const r = await handover.completeReturn(b, me as never, { photos: [], damages: [], lateFeeOverride: null, backMethod: "cash", payMethod: "cash", units: {} });
+    expect(r).toEqual({ ok: true });
+    const after = await fresh();
+    expect(after.status).toBe("closed");
+    expect(after.items.every((i) => i.inspectedAt)).toBe(true);
+    const { data: res } = await db.from("unit_reservations").select("period").eq("booking_id", bookingId).eq("active", true);
+    const { parseRange } = await import("@/lib/booking/range");
+    // Freed from now (this test booking starts in the future, so from its start).
+    for (const x of res ?? []) {
+      const r = parseRange(x.period as string)!;
+      expect(r.to.getTime()).toBeLessThanOrEqual(Math.max(Date.now(), r.from.getTime() + 60_000) + 60_000);
+    }
+    // Retrying does not charge or pay twice.
+    const payments = after.payments.length;
+    await handover.completeReturn(after, me as never, { photos: [], damages: [], lateFeeOverride: null, backMethod: "cash", payMethod: "cash", units: {} });
+    expect((await fresh()).payments.length).toBe(payments);
+  });
+});
+
+describe("other scans", () => {
+  it("warns about a unit reported lost or stolen and tells the owner", async () => {
+    await db.from("units").update({ lost_at: new Date().toISOString(), lost_reason: "scan test", active: false }).eq("id", A2.id);
+    const r = await scan.lookupScan(me as never, input(url(A2)));
+    expect(r.result).toBe("lost");
+    expect(sent.some((m) => m.template === "owner_lost_scanned")).toBe(true);
+  });
+
+  it("never lets scan history be edited", async () => {
+    const { data: row } = await db.from("scan_events").select("id").eq("booking_id", bookingId).limit(1).single();
+    const { error } = await db.from("scan_events").update({ result: "changed" }).eq("id", row!.id);
+    // Refused outright (no permission), and a trigger refuses it too.
+    expect(error).not.toBeNull();
+  });
+
+  it("an old label stops working after Replace label", async () => {
+    const old = url(B);
+    const { error } = await db.rpc("replace_unit_label", { p_unit: B.id, p_by: me.userId, p_reason: "scan test" });
+    expect(error).toBeNull();
+    const r = await scan.lookupScan(me as never, input(old));
+    expect(r.result).toBe("replaced");
+  });
+});

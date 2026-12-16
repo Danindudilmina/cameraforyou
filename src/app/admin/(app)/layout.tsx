@@ -31,13 +31,13 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
       </header>
       <div className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-x-4 px-2 sm:px-4">
-          <AdminNav isOwner={session.role === "owner"} />
+          <AdminNav role={session.role} />
           <p className="px-2 pb-2 text-sm text-muted sm:pb-0">
             {fill(t.signedInAs, { name: session.fullName ?? session.email, role: t.roles[session.role] })}
           </p>
         </div>
       </div>
-      <main id="main" className="mx-auto w-full max-w-content px-4 py-6 pb-[max(32px,env(safe-area-inset-bottom))] sm:px-6">
+      <main id="main" className="mx-auto w-full max-w-content px-4 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 md:pb-[max(32px,env(safe-area-inset-bottom))]">
         {children}
       </main>
     </>
