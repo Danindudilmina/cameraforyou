@@ -46,6 +46,16 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 - Full-page redirects (no pop-ups) for login and payment, so in-app browsers (Instagram, Facebook, TikTok) work. No Google/Facebook login.
 - Speed budget: public-page JS under 170KB compressed, home under 800KB, LCP 2.5s on slow 4G, CLS under 0.1.
 
+## QR scanning and WhatsApp add-on (`docs/addon-qr-whatsapp.md`)
+Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label in spec 11, the pickup and return steps in spec 11, spec 10 (Messages), and cancels "no official WhatsApp API" in spec 12. Build it in its three steps, stopping after each for the owner to test on a phone.
+- QR holds only `https://cameraforyou.lk/q/<random code>`: never serial numbers, prices or customer details. Black on white, no logo inside. Final labels print only once cameraforyou.lk is live; before that, `TEST` labels only. Replacing a label switches off the old code; history stays.
+- Signed-out scans see only "This item belongs to Camera For You" with contact details.
+- A scan only ticks an item. Booking status changes and messages go out only on **Finish pickup** / **Finish return**. Every scan is checked on the server and saved; scan history cannot be edited. Unit swaps must pass the database double-booking check.
+- QR records handovers; it is not GPS. Never suggest tracking on the site.
+- Database changes for the add-on only add, and must be reversible. Customers who booked before WhatsApp consent existed get email only.
+- WhatsApp: official platform only (wa.me links, Meta Cloud API). Never unofficial WhatsApp Web or phone automation. Business-started messages use Meta-approved **utility** templates. WhatsApp only with the customer's ticked consent (unticked by default); "STOP" turns it off, email continues. One message per event; re-check status just before sending; reminders only 8:00 am to 9:00 pm Colombo. Never send ID images, full ID numbers, bank slips or login codes. A failed WhatsApp falls back to email plus a one-tap link and never blocks pickup, return or payment.
+- Number +94 76 700 3456 stays on the WhatsApp Business app: coexistence only, never full migration, never ask the owner to delete their account. Get the owner's written yes on number and monthly cost before connecting Meta.
+
 ## Tech
 - Next.js (App Router, this version has breaking changes: read `node_modules/next/dist/docs/` first), TypeScript, Tailwind CSS v4, Supabase (Postgres, auth, private storage), Resend, Zod, Vitest, Playwright.
 - Row-level security on every table; check permissions on the server. Private files open through short-lived links, and every view is logged.
