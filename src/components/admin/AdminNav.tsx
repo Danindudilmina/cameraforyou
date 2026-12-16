@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 
 type Item = { href: string; label: string; Icon: typeof Sun; centre?: boolean };
 
-const OWN_BAR = [/^\/admin\/bookings\/[^/]+\/(pickup|return)$/, /^\/admin\/gear\/(new|[0-9a-f-]{36})$/, /^\/admin\/kits\/(new|[0-9a-f-]{36})$/];
+const OWN_BAR = [/^\/admin\/bookings\/[^/]+\/(pickup|return)$/, /^\/admin\/gear\/(new|[0-9a-f-]{36})$/, /^\/admin\/kits\/(new|[0-9a-f-]{36})$/, /^\/admin\/coupons\/(new|[0-9a-f-]{36})$/];
 
 export function hidesAdminNav(path: string) {
   return OWN_BAR.some((r) => r.test(path));
@@ -37,7 +37,7 @@ export function AdminNav({ role }: { role: "owner" | "staff" | "partner" }) {
           { href: "/admin/bookings", label: t.bookingsNav, Icon: ClipboardList },
           { href: "/admin/more", label: t.more.nav, Icon: Menu },
         ];
-  const moreRoutes = ["/admin/more", "/admin/gear", "/admin/kits", "/admin/reports", "/admin/settings", "/admin/labels", "/admin/units"];
+  const moreRoutes = ["/admin/more", "/admin/gear", "/admin/kits", "/admin/coupons", "/admin/reports", "/admin/settings", "/admin/labels", "/admin/units"];
   const isActive = (href: string) => (href === "/admin/more" ? moreRoutes.some((r) => pathname.startsWith(r)) : pathname.startsWith(href));
 
   return (

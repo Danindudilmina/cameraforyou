@@ -11,6 +11,9 @@ import { CART_COOKIE, isKitLine, parseCart, type CartLine } from "./cart";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { getFeatures } from "@/lib/features";
 import { unitsNeeded } from "@/lib/kits";
+import { checkCoupon, cleanCode, type Coupon, type CouponCheck } from "@/lib/coupons";
+
+export const COUPON_COOKIE = "cfy_coupon";
 import { advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
 
 /** Booking rules, read fresh from Settings every time money is involved. */
@@ -75,9 +78,15 @@ export type KitQuoteLine = {
   ok: boolean;
 };
 
+export type QuoteCoupon = { id: string; code: string; amount: number };
+
 export type Quote = {
   lines: QuoteLine[];
   kits: KitQuoteLine[];
+  /** Coupon taken off the rental fee (rentalFee is already after it). Never the deposit. */
+  coupon: QuoteCoupon | null;
+  /** A code was entered but can't be used: why. */
+  couponProblem: { code: string; reason: Extract<CouponCheck, { ok: false }>["reason"] | "unknown" } | null;
   days: number;
   rentalFee: number;
   fullPrice: number;
@@ -87,6 +96,25 @@ export type Quote = {
   balance: number;
   allFree: boolean;
 };
+
+/** The coupon code the customer typed (cookie), tidied. */
+export const getCouponCode = cache(async (): Promise<string | null> => {
+  await connection();
+  const raw = (await cookies()).get(COUPON_COOKIE)?.value;
+  return raw ? cleanCode(raw) || null : null;
+});
+
+/** A coupon by code, with how many live bookings use it now (server key: coupons are private). */
+export async function findCoupon(code: string): Promise<{ coupon: Coupon; usedBy: number } | null> {
+  const db = createAdminClient();
+  const { data } = await db.from("coupons").select("id, code, kind, value, valid_from, valid_to, max_uses, min_spend, active").eq("code", code).maybeSingle();
+  if (!data) return null;
+  const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", data.id).not("status", "in", "(expired,rejected,cancelled)");
+  return {
+    coupon: { id: data.id, code: data.code, kind: data.kind as Coupon["kind"], value: data.value, validFrom: data.valid_from, validTo: data.valid_to, maxUses: data.max_uses, minSpend: data.min_spend, active: data.active },
+    usedBy: count ?? 0,
+  };
+}
 
 /** Cart lines from the cookie (unchecked). */
 export const getCartLines = cache(async (): Promise<CartLine[]> => {
@@ -157,7 +185,17 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: row.deposit * l.qty, shortOf: short?.product.name ?? null, ok: !short };
   });
 
-  const rentalFee = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
+  const beforeCoupon = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
+  let coupon: QuoteCoupon | null = null;
+  let couponProblem: Quote["couponProblem"] = null;
+  const code = features.coupons ? await getCouponCode() : null;
+  if (code && beforeCoupon > 0) {
+    const found = await findCoupon(code);
+    const check = found ? checkCoupon(found.coupon, beforeCoupon, found.usedBy, new Date()) : null;
+    if (found && check?.ok) coupon = { id: found.coupon.id, code: found.coupon.code, amount: check.amount };
+    else couponProblem = { code, reason: check && !check.ok ? check.reason : "unknown" };
+  }
+  const rentalFee = beforeCoupon - (coupon?.amount ?? 0);
   const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
   const depositTotal = lines.reduce((n, l) => n + l.deposit, 0) + kitLines.reduce((n, l) => n + l.deposit, 0);
   const advance = advanceAmount(rentalFee, s.advance);
@@ -165,10 +203,12 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   return {
     lines,
     kits: kitLines,
+    coupon,
+    couponProblem,
     days,
     rentalFee,
     fullPrice,
-    discount: fullPrice - rentalFee,
+    discount: fullPrice - beforeCoupon,
     depositTotal,
     advance,
     balance: rentalFee - advance,

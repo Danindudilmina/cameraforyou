@@ -23,3 +23,9 @@ Small questions found while working on my own. For each one I chose the safest o
 8. **Kit discount for long rentals.** A kit uses the shop-wide long-rental discount (3+ days 10%, 7+ days 25%), not the discounts of the items inside. Tell me if kits should have their own.
 9. **Review screen shows the items** inside a kit one by one (not the kit name). Each item is what the customer collects, so I left it that way.
 10. **Test booking CFY-UNTM** (DEMO kit) was left on hold and runs out by itself after 20 minutes.
+
+## Task 5: Coupons
+
+11. **Coupon and long-rental discount together.** A coupon comes off the price *after* the long-rental discount, and the minimum spend is checked on that price. Tell me if coupons should not combine with the long-rental discount.
+12. **Coupon codes are letters and numbers only** (no dashes). Customers can type spaces or dashes and it still works.
+13. **Test coupon DEMOTEST10** is in your list, switched off. You can leave it or ignore it.

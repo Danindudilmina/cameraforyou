@@ -252,6 +252,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           advance={b.advance}
           advancePercent={settings.advance.percent}
           depositTotal={b.depositTotal}
+          coupon={b.coupon}
           paid={paid}
         />
       </section>

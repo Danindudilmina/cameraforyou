@@ -15,6 +15,7 @@ export function MoneySummary({
   advancePercent,
   depositTotal,
   paid = 0,
+  coupon,
   className,
 }: {
   days: number;
@@ -25,6 +26,8 @@ export function MoneySummary({
   depositTotal: number;
   /** Advance already received: the "pay now" line then shows what is left. */
   paid?: number;
+  /** Coupon taken off the rental (rentalFee is already after it). Never off the deposit. */
+  coupon?: { code: string; amount: number } | null;
   className?: string;
 }) {
   const t = getMessages();
@@ -33,7 +36,13 @@ export function MoneySummary({
     <div className={className}>
       <PriceLines
         lines={[
-          { label: fill(t.cart.rental, { days: plural(t.common.days, days) }), amount: rentalFee },
+          ...(coupon && coupon.amount > 0
+            ? [
+                { label: fill(t.cart.rental, { days: plural(t.common.days, days) }), amount: rentalFee + coupon.amount },
+                { label: fill(t.cart.coupon, { code: coupon.code }), amount: -coupon.amount, kind: "sub" as const },
+                { label: t.cart.rentalAfterCoupon, amount: rentalFee },
+              ]
+            : [{ label: fill(t.cart.rental, { days: plural(t.common.days, days) }), amount: rentalFee }]),
           "divider",
           paid > 0
             ? { label: t.booking.paid, amount: paid }

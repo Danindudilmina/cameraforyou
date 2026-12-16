@@ -18,6 +18,7 @@ import { getFeatures } from "@/lib/features";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
+import { CouponBox } from "@/components/site/CouponBox";
 
 export const metadata: Metadata = { title: getMessages().cart.title, robots: { index: false } };
 
@@ -201,7 +202,14 @@ async function Cart() {
             advance={quote.advance}
             advancePercent={settings.advance.percent}
             depositTotal={quote.depositTotal}
+            coupon={quote.coupon}
           />
+          {features.coupons && (
+            <CouponBox
+              applied={quote.coupon ? fill(t.cart.couponApplied, { code: quote.coupon.code, amount: formatRs(quote.coupon.amount) }) : null}
+              problem={quote.couponProblem ? fill(t.cart.couponProblems[quote.couponProblem.reason], { code: quote.couponProblem.code }) : null}
+            />
+          )}
           {!quote.allFree && (
             <p className="flex items-start gap-2 text-sm font-medium text-danger">
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

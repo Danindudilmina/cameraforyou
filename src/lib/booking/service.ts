@@ -28,6 +28,8 @@ export type BookingView = {
   chargedDays: number;
   rentalFee: number;
   discount: number;
+  /** Coupon taken off the rental fee (rentalFee is after it). */
+  coupon: { code: string; amount: number } | null;
   advance: number;
   depositTotal: number;
   holdExpiresAt: string | null;
@@ -44,7 +46,7 @@ export type BookingView = {
   payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null }[];
 };
 
-const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, advance_amount,
+const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, coupon_discount, advance_amount,
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug, map_url),
   customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id),
@@ -73,6 +75,10 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     chargedDays: b.charged_days,
     rentalFee: b.rental_fee,
     discount: b.discount_amount,
+    coupon:
+      b.coupon_discount > 0
+        ? { code: String(((b.price_snapshot ?? {}) as { coupon?: { code?: string } }).coupon?.code ?? ""), amount: b.coupon_discount }
+        : null,
     advance: b.advance_amount,
     depositTotal: b.deposit_total,
     holdExpiresAt: b.hold_expires_at,
@@ -156,7 +162,7 @@ const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
 
 export type StartResult =
   | { ok: true; code: string; id: string; needsId: boolean }
-  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "generic"; name?: string };
+  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "couponGone" | "generic"; name?: string };
 
 /** Customers whose ID still has to be checked (or who the owner wants to approve each time). */
 export function needsReview(c: Pick<Customer, "verification" | "flag">): boolean {
@@ -241,6 +247,7 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
       discount_percent: l.price.discountPercent,
       items: l.kit.items.map((i) => ({ product_id: i.product.id, name: i.product.name, qty: i.qty })),
     })),
+    coupon: quote.coupon ? { code: quote.coupon.code, amount: quote.coupon.amount } : null,
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,
@@ -273,6 +280,14 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
     p_note: extra.note,
     p_is_demo: isDemo,
   });
+  if (!error && quote.coupon) {
+    // One coupon per booking; the database checks the usage limit one booking at a time.
+    const claim = await db.rpc("claim_coupon", { p_booking: id, p_coupon: quote.coupon.id, p_discount: quote.coupon.amount });
+    if (claim.error) {
+      await db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Coupon could no longer be used" });
+      return { ok: false, reason: "couponGone", name: quote.coupon.code };
+    }
+  }
   if (!error && kitItems.length) {
     // Mark which booking items belong to which kit. Items of the same product with the same price
     // and deposit are interchangeable, so match on all three.

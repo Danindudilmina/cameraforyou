@@ -76,3 +76,40 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - The admin kit form while signed in (I can't sign in). Kit photos (DEMO gear has none).
 
 **Next:** Task 5, Coupons.
+
+## Task 5: Coupons — done (switch OFF)
+
+**Done**
+- **Admin → More → Coupons** (owner, once switched on). Each coupon has:
+  - a code
+  - % off or Rs off
+  - a last day it works (Sri Lanka time)
+  - how many bookings can use it
+  - a minimum rental
+  - on/off, and a private note
+- The list shows "Working / Expired / Used up / Switched off" and how many times each coupon was used. Coupons are switched off, never deleted. The code can't change after saving.
+- **Customers** type a code in the booking summary. Spaces, dashes and small letters don't matter. The summary shows:
+  - Rental
+  - Coupon −Rs X
+  - Rental after coupon
+  - then pay-now, balance and deposit as before.
+- The advance (30%) is worked out after the coupon. **The deposit is never discounted.**
+- **One coupon per booking.** Only the code is kept in the browser; the server works out the discount every time.
+- **Usage limit is enforced by the database** one booking at a time, so two people can't both take the last use. A cancelled or expired booking gives its use back.
+- The booking saves the coupon and its amount. The customer's booking page, the review step and the admin booking page show the coupon line.
+
+**Tested**
+- 6 new automatic tests: percent rounds down, never more than the rental, minimum spend, usage limit, start and expiry dates (Colombo days), code tidying.
+- In the browser at 360px (switched on, then off again), with test code DEMOTEST10 (10%, 1 use, min Rs 5,000):
+  - Rs 16,000 → −Rs 1,600 → Rs 14,400; pay now Rs 4,400; deposit Rs 25,000 unchanged.
+  - Test booking CFY-72UM saved coupon Rs 1,600.
+  - The cart then correctly said "has been used up".
+- A wrongly typed code shows "We don't know the code". This led to the fix that ignores dashes and spaces.
+
+**Not tested**
+- The admin coupon screens while signed in.
+
+**Left behind on purpose**
+- Test coupon DEMOTEST10, now switched off. Coupons have no DEMO marker, so `demo:remove` does not remove it; it is harmless while off.
+
+**Next:** Task 6, "Tell me when it's free" alerts.

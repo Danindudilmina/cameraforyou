@@ -262,6 +262,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               advance={b.advance}
               advancePercent={settings.advance.percent}
               depositTotal={b.depositTotal}
+              coupon={b.coupon}
               paid={paidAdvance(b)}
             />
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3 tabular">

@@ -79,6 +79,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
               advance={b.advance}
               advancePercent={settings.advance.percent}
               depositTotal={b.depositTotal}
+              coupon={b.coupon}
             />
             {review && <p className="mt-3 font-medium">{r.nothingYet}</p>}
           </section>
