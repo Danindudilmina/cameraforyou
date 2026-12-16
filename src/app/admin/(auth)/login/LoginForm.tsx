@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,9 @@ export function LoginForm() {
       <Button type="submit" size="lg" loading={pending} loadingLabel={t.login.submit}>
         {t.login.submit}
       </Button>
+      <Link href="/admin/forgot" className="flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
+        {t.login.forgot}
+      </Link>
     </form>
   );
 }

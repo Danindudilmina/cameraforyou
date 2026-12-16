@@ -20,6 +20,9 @@ type Mode =
  * First time: add the authenticator app (enrol). Every sign-in after that: type the 6-digit code.
  * On success the session is raised to two-step level (aal2) and the admin opens.
  */
+/** After a password reset link the next stop is the new-password screen. */
+const afterCode = () => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("next") === "password" ? "/admin/password" : "/admin");
+
 export function VerifyForm() {
   const t = useMessages().admin.verify;
   const router = useRouter();
@@ -39,7 +42,7 @@ export function VerifyForm() {
         return;
       }
       if (claims.claims.aal === "aal2") {
-        router.replace("/admin");
+        router.replace(afterCode());
         return;
       }
       const { data, error } = await supabase.auth.mfa.listFactors();
@@ -92,7 +95,7 @@ export function VerifyForm() {
       setCode("");
       return;
     }
-    router.replace("/admin");
+    router.replace(afterCode());
     router.refresh();
   }
 

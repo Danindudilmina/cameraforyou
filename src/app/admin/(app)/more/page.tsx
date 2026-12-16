@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
+import { ChevronRight, KeyRound, Package, Printer, ScanLine, Settings, Warehouse } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 
@@ -8,7 +8,8 @@ export const instant = false;
 export const metadata: Metadata = { title: "More" };
 
 /** Everything that is not in the bottom bar. Only screens this person may open are listed. */
-export default async function MorePage() {
+export default async function MorePage({ searchParams }: PageProps<"/admin/more">) {
+  const done = (await searchParams).done === "password";
   const me = await requireStaff();
   const t = getMessages().admin;
   const links = [
@@ -17,10 +18,16 @@ export default async function MorePage() {
     me.role !== "partner" && { href: "/admin/scan?mode=prepare", label: t.more.prepare, Icon: ScanLine },
     { href: "/admin/scan?mode=stock", label: t.more.stock, Icon: Warehouse },
     me.role !== "partner" && { href: "/admin/settings", label: t.more.settings, Icon: Settings },
+    { href: "/admin/password", label: t.more.password, Icon: KeyRound },
   ].filter(Boolean) as { href: string; label: string; Icon: typeof Package }[];
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{t.more.title}</h1>
+      {done && (
+        <p role="status" className="rounded-card border border-success/30 bg-surface p-3 font-semibold text-success">
+          {t.reset.done}
+        </p>
+      )}
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
         {links.map(({ href, label, Icon }) => (
           <li key={href}>
