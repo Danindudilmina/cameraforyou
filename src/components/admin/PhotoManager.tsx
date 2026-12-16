@@ -52,6 +52,28 @@ async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
   throw last;
 }
 
+/** Resize one photo, upload its three sizes and record it on the gear. Throws if it fails. */
+export async function uploadProductPhoto(productId: string, file: File, alt: string): Promise<void> {
+  const prepared = await resize(file).catch(() => {
+    throw new Error("notImage");
+  });
+  const supabase = createClient();
+  const base = `products/${productId}/${crypto.randomUUID()}`;
+  const paths = [`${base}.webp`, `${base}-960.webp`, `${base}-480.webp`];
+  for (let k = 0; k < paths.length; k++) {
+    await withRetry(async () => {
+      const { error: e } = await supabase.storage.from("product-images").upload(paths[k], prepared.blobs[k], {
+        contentType: "image/webp",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+      if (e) throw e;
+    });
+  }
+  const r = await addProductImage({ productId, path: paths[0], width: prepared.width, height: prepared.height, alt });
+  if (!r.ok) throw new Error(r.error);
+}
+
 export function PhotoManager({ productId, productName, images }: { productId: string; productName: string; images: AdminImage[] }) {
   const t = useMessages().admin.gear.photos;
   const router = useRouter();
@@ -64,35 +86,14 @@ export function PhotoManager({ productId, productName, images }: { productId: st
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setError(null);
-    const supabase = createClient();
     const list = [...files].slice(0, 12);
     for (let i = 0; i < list.length; i++) {
       setProgress({ n: i + 1, total: list.length });
-      let prepared: Awaited<ReturnType<typeof resize>>;
       try {
-        prepared = await resize(list[i]);
-      } catch {
-        setError(t.notImage);
-        continue;
-      }
-      const name = crypto.randomUUID();
-      const base = `products/${productId}/${name}`;
-      const paths = [`${base}.webp`, `${base}-960.webp`, `${base}-480.webp`];
-      try {
-        for (let k = 0; k < paths.length; k++) {
-          await withRetry(async () => {
-            const { error: e } = await supabase.storage.from("product-images").upload(paths[k], prepared.blobs[k], {
-              contentType: "image/webp",
-              cacheControl: "31536000",
-              upsert: false,
-            });
-            if (e) throw e;
-          });
-        }
-        const r = await addProductImage({ productId, path: paths[0], width: prepared.width, height: prepared.height, alt: productName });
-        if (!r.ok) throw new Error(r.error);
+        await uploadProductPhoto(productId, list[i], productName);
       } catch (e) {
-        setError(fill(t.failed, { reason: e instanceof Error ? e.message : "unknown" }));
+        const reason = e instanceof Error ? e.message : "unknown";
+        setError(reason === "notImage" ? t.notImage : fill(t.failed, { reason }));
       }
     }
     setProgress(null);

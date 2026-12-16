@@ -25,6 +25,7 @@ export default async function NewGearPage() {
           categories={o.categories}
           brands={o.brands}
           otherProducts={o.otherProducts}
+          locations={o.locations}
           value={{
             name: "", categoryId: o.categories[0]?.id ?? "", brandName: "", summary: "", description: "", mount: "", sensor: "",
             dailyPrice: "", deposit: "", replacementValue: "", discountTiers: null, inBox: "", specs: "", shootTypes: [], searchTerms: "",

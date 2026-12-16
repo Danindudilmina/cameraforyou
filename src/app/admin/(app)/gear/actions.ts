@@ -301,6 +301,15 @@ export async function saveUnit(input: UnitInput): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** Before creating new gear: which of these serial numbers are already used by another unit. */
+export async function takenSerials(serials: string[]): Promise<string[]> {
+  await requireStaff(["owner"]);
+  const list = serials.map((x) => x.trim()).filter(Boolean).slice(0, 50);
+  if (!list.length) return [];
+  const { data } = await (await db()).from("units").select("serial_number").in("serial_number", list);
+  return (data ?? []).map((u) => u.serial_number);
+}
+
 export async function archiveUnit(unitId: string): Promise<ActionResult> {
   await requireStaff(["owner"]);
   const id = idSchema.parse(unitId);

@@ -1,14 +1,16 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import { saveProduct } from "@/app/admin/(app)/gear/actions";
+import { saveProduct, saveUnit, takenSerials } from "@/app/admin/(app)/gear/actions";
+import { uploadProductPhoto } from "@/components/admin/PhotoManager";
+import { fill } from "@/i18n/fill";
 
 const SHOOT = ["wedding", "portrait", "travel", "video", "wildlife", "events"] as const;
 
@@ -40,8 +42,13 @@ type Props = {
   categories: { id: string; name: string }[];
   brands: string[];
   otherProducts: { id: string; name: string }[];
+  /** Places a unit can be kept. Given only when adding new gear: photos and units go in the same form. */
+  locations?: { id: string; name: string }[];
   isDemo?: boolean;
 };
+
+type NewPhoto = { key: string; file: File; url: string };
+type NewUnit = { key: string; serial: string; locationId: string };
 
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -56,7 +63,7 @@ function parseSpecs(s: string): [string, string][] {
 
 const digits = (s: string) => s.replace(/[^\d]/g, "");
 
-export function ProductForm({ value, categories, brands, otherProducts, isDemo }: Props) {
+export function ProductForm({ value, categories, brands, otherProducts, locations, isDemo }: Props) {
   const messages = useMessages();
   const t = messages.admin.gear;
   const f = t.fields;
@@ -69,6 +76,26 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
   const id = (k: string) => `${ids}-${k}`;
   const set = <K extends keyof ProductFormValue>(k: K, val: ProductFormValue[K]) => setV((x) => ({ ...x, [k]: val }));
 
+  // New gear only: photos and units are kept here and saved right after the gear itself.
+  const isNew = !v.id && Boolean(locations);
+  const [photos, setPhotos] = useState<NewPhoto[]>([]);
+  const [units, setUnits] = useState<NewUnit[]>([{ key: "u0", serial: "", locationId: locations?.[0]?.id ?? "" }]);
+  const [unitError, setUnitError] = useState<string | null>(null);
+  const [step, setStep] = useState<string | null>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+  const addPhotos = (files: FileList | null) => {
+    if (!files) return;
+    const added = [...files].slice(0, 12 - photos.length).map((file) => ({ key: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
+    setPhotos((x) => [...x, ...added]);
+    if (camera.current) camera.current.value = "";
+    if (gallery.current) gallery.current.value = "";
+  };
+  const setUnit = (key: string, k: "serial" | "locationId", val: string) => setUnits((x) => x.map((u) => (u.key === key ? { ...u, [k]: val } : u)));
+
   const checkRequired = (k: "name" | "dailyPrice") => {
     const val = v[k].trim();
     const bad = k === "name" ? val.length < 2 : !(Number(digits(val)) > 0);
@@ -77,7 +104,24 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
 
   const submit = () => {
     setMessage(null);
+    setUnitError(null);
     start(async () => {
+      const g = t.newGear;
+      const filled = isNew ? units.filter((u) => u.serial.trim()) : [];
+      if (isNew) {
+        const serials = filled.map((u) => u.serial.trim().toUpperCase());
+        const twice = serials.find((x, i) => serials.indexOf(x) !== i);
+        if (twice) {
+          setUnitError(fill(g.serialTwice, { serial: twice }));
+          return;
+        }
+        const taken = await takenSerials(filled.map((u) => u.serial.trim()));
+        if (taken.length) {
+          setUnitError(fill(g.serialTaken, { serials: taken.join(", ") }));
+          return;
+        }
+      }
+      if (isNew) setStep(g.savingGear);
       const r = await saveProduct({
         id: v.id,
         name: v.name,
@@ -101,6 +145,7 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
         published: v.published,
       });
       if (!r.ok) {
+        setStep(null);
         if (r.field) {
           setErrors((e) => ({ ...e, [r.field!]: r.error }));
           document.getElementById(id(r.field))?.focus();
@@ -109,7 +154,23 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
         return;
       }
       if (!v.id && r.data) {
-        router.push(`/admin/gear/${r.data.id}#photos`);
+        const productId = r.data.id;
+        let failed = 0;
+        for (let i = 0; i < photos.length; i++) {
+          setStep(fill(g.savingPhoto, { n: i + 1, total: photos.length }));
+          try {
+            await uploadProductPhoto(productId, photos[i].file, v.name);
+          } catch {
+            failed++;
+          }
+        }
+        for (let i = 0; i < filled.length; i++) {
+          setStep(fill(g.savingUnit, { n: i + 1, total: filled.length }));
+          const u = filled[i];
+          const ur = await saveUnit({ productId, serialNumber: u.serial.trim(), label: "", locationId: u.locationId, condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
+          if (!ur.ok) failed++;
+        }
+        router.push(`/admin/gear/${productId}?created=${failed ? "part" : "1"}`);
         return;
       }
       setMessage({ ok: true, text: t.saved });
@@ -302,6 +363,102 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
         </>,
       )}
 
+      {isNew &&
+        section(
+          t.sections.photos,
+          <>
+            <p className="text-sm text-muted">{t.photos.intro}</p>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <Button variant="secondary" onClick={() => camera.current?.click()} disabled={pending || photos.length >= 12}>
+                <Camera aria-hidden className="size-5" />
+                {t.newGear.camera}
+              </Button>
+              <Button variant="secondary" onClick={() => gallery.current?.click()} disabled={pending || photos.length >= 12}>
+                <ImagePlus aria-hidden className="size-5" />
+                {t.newGear.gallery}
+              </Button>
+              <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => addPhotos(e.target.files)} />
+              <input ref={gallery} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => addPhotos(e.target.files)} />
+            </div>
+            {photos.length > 0 && (
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {photos.map((p, i) => (
+                  <li key={p.key} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.url} alt="" className="aspect-[4/3] w-full rounded bg-off-white object-contain" />
+                    {i === 0 && <span className="text-xs text-muted">{t.newGear.firstPhoto}</span>}
+                    <button
+                      type="button"
+                      aria-label={t.photos.remove}
+                      disabled={pending}
+                      onClick={() => {
+                        URL.revokeObjectURL(p.url);
+                        setPhotos((x) => x.filter((y) => y.key !== p.key));
+                      }}
+                      className="absolute top-0 right-0 flex size-11 items-center justify-center"
+                    >
+                      <span className="flex size-7 items-center justify-center rounded-full border border-line bg-surface">
+                        <X aria-hidden className="size-4" />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>,
+        )}
+
+      {isNew &&
+        section(
+          t.sections.units,
+          <>
+            <p className="text-sm text-muted">{t.newGear.unitsIntro}</p>
+            <ul className="flex flex-col gap-3">
+              {units.map((u, i) => (
+                <li key={u.key} className="flex flex-col gap-2 rounded-card border border-line p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{fill(t.newGear.unitN, { n: i + 1 })}</span>
+                    {units.length > 1 && (
+                      <Button variant="ghost" disabled={pending} onClick={() => setUnits((x) => x.filter((y) => y.key !== u.key))}>
+                        <Trash2 aria-hidden className="size-5" />
+                        {t.newGear.removeUnit}
+                      </Button>
+                    )}
+                  </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-medium">{t.unitsSection.serial}</span>
+                    <input className={inputClass} value={u.serial} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setUnit(u.key, "serial", e.target.value)} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-medium">{t.unitsSection.location}</span>
+                    <select className={inputClass} value={u.locationId} onChange={(e) => setUnit(u.key, "locationId", e.target.value)}>
+                      {locations!.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Button
+              variant="secondary"
+              className="self-start"
+              disabled={pending || units.length >= 30}
+              onClick={() => setUnits((x) => [...x, { key: crypto.randomUUID(), serial: "", locationId: x[x.length - 1]?.locationId ?? locations![0]?.id ?? "" }])}
+            >
+              <Plus aria-hidden className="size-5" />
+              {t.newGear.addUnit}
+            </Button>
+            {unitError && (
+              <p role="alert" className="font-medium text-danger">
+                {unitError}
+              </p>
+            )}
+          </>,
+        )}
+
       {section(
         t.sections.visibility,
         <>
@@ -310,6 +467,11 @@ export function ProductForm({ value, categories, brands, otherProducts, isDemo }
         </>,
       )}
 
+      {step && pending && (
+        <p role="status" className="font-medium">
+          {step}
+        </p>
+      )}
       {message && (
         <p role="status" className={cn("font-medium", message.ok ? "text-success" : "text-danger")}>
           {message.text}

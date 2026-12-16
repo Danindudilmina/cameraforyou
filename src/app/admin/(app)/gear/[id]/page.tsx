@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { productImageUrl } from "@/lib/supabase/public";
@@ -18,9 +18,10 @@ import { gearFormOptions } from "../options";
 export const instant = false;
 export const metadata: Metadata = { title: "Edit gear" };
 
-export default async function EditGearPage({ params }: PageProps<"/admin/gear/[id]">) {
+export default async function EditGearPage({ params, searchParams }: PageProps<"/admin/gear/[id]">) {
   await requireStaff(["owner"]);
   const { id } = await params;
+  const { created } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const t = getMessages().admin.gear;
   const supabase = await createClient();
@@ -54,6 +55,19 @@ export default async function EditGearPage({ params }: PageProps<"/admin/gear/[i
           )}
         </div>
       </div>
+
+      {created === "1" && (
+        <p role="status" className="flex items-center gap-2 font-medium text-success">
+          <CircleCheck aria-hidden className="size-5 shrink-0" />
+          {t.newGear.created}
+        </p>
+      )}
+      {created === "part" && (
+        <p role="alert" className="flex items-start gap-2 font-medium text-danger">
+          <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+          {t.newGear.createdPart}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProductForm
