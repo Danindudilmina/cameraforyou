@@ -11,7 +11,7 @@ import { shortClockLabel } from "@/lib/catalogue/hours";
 import { getAvailability, getBusyDays, getCatalogue, getChosenDates, getPublicSettings, priceFor, type ProductDetail } from "@/lib/catalogue/data";
 import { ActionBar } from "@/components/layout/BottomNav";
 import { PriceLines } from "@/components/booking/PriceLines";
-import { ButtonLink } from "@/components/ui/Button";
+import { AddToBooking } from "@/components/site/AddToBooking";
 import { ProductTopBar } from "@/components/site/ProductTopBar";
 import { ProductGallery } from "@/components/site/ProductGallery";
 import { ProductDatesButton, ProductDatesLine } from "@/components/site/ProductDateActions";
@@ -259,9 +259,7 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
           ) : null}
           <p className="text-sm text-muted">{t.product.depositNote}</p>
           <div className="hidden md:block">
-            <ButtonLink href={whatsappLink(message)} size="lg">
-              {t.product.bookWhatsApp}
-            </ButtonLink>
+            <AddToBooking productId={p.id} />
           </div>
         </>
       )}
@@ -282,9 +280,7 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
               <span className="block font-semibold">{formatRs(price.total)}</span>
               <span className="text-sm text-muted">{daysLabel}</span>
             </p>
-            <ButtonLink href={whatsappLink(message)} size="lg" className="w-auto flex-[1.4]">
-              {t.product.bookWhatsApp}
-            </ButtonLink>
+            <AddToBooking productId={p.id} className="w-auto flex-[1.4]" />
           </>
         ) : (
           <ProductDatesButton productName={p.name} busyDays={busyDays} label={t.product.changeDates} variant="primary" size="lg" />

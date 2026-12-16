@@ -12,22 +12,26 @@ import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import { useDates } from "./DatesProvider";
 import { DatesSummary } from "./DatesSummary";
+import { useCart } from "./cart-store";
+import { cartCount } from "@/lib/booking/cart";
 
-/** Product pages show their own action bar, so the bottom nav steps aside (one bar at a time). */
-const PRODUCT_PAGE = /^\/gear\/[^/]+\/[^/]+$/;
+/** Product, cart and checkout pages show their own action bar, so the bottom nav steps aside (one bar at a time). */
+const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/cart$|^\/checkout/;
 
 export function SiteChrome({ hoursLabel, children }: { hoursLabel: string; children: React.ReactNode }) {
   const t = useMessages();
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
-  const onProductPage = PRODUCT_PAGE.test(pathname);
+  const onProductPage = OWN_ACTION_BAR.test(pathname);
+  const count = cartCount(useCart());
 
   return (
     <>
       <SiteHeader
         links={[
           { href: "/gear", label: t.nav.gear },
-          { href: "/saved", label: t.site.saved },
+          { href: "/cart", label: count ? `${t.nav.booking} (${count})` : t.nav.booking },
+          { href: "/account", label: t.nav.account },
         ]}
         onSearch={() => setSearchOpen(true)}
         hoursLabel={hoursLabel}
@@ -37,7 +41,7 @@ export function SiteChrome({ hoursLabel, children }: { hoursLabel: string; child
       <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", onProductPage ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>
         {children}
       </div>
-      {!onProductPage && <BottomNav />}
+      {!onProductPage && <BottomNav withBooking bookingCount={count} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );

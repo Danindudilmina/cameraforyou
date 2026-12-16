@@ -1,0 +1,362 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getStaffSession } from "@/lib/auth";
+import { getChosenDates } from "@/lib/catalogue/data";
+import { pickupAt, returnAt } from "@/lib/catalogue/dates";
+import { formatDayTime, formatRs } from "@/lib/format";
+import { getSignedInCustomer, type Customer } from "@/lib/customer";
+import { sendEmail, ownerEmail } from "@/lib/messages/send";
+import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
+import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, windowDeadline } from "./rules";
+import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
+import { bookingToken, bookingUrl, hashToken, siteUrl, tokenMatches } from "./token";
+
+export type BookingStatus =
+  | "held" | "awaiting_review" | "awaiting_payment" | "payment_review" | "confirmed"
+  | "picked_up" | "returned" | "closed" | "expired" | "rejected" | "cancelled" | "no_show";
+
+export type BookingView = {
+  id: string;
+  code: string;
+  status: BookingStatus;
+  statusReason: string | null;
+  pickupAt: string;
+  returnAt: string;
+  chargedDays: number;
+  rentalFee: number;
+  discount: number;
+  advance: number;
+  depositTotal: number;
+  holdExpiresAt: string | null;
+  paymentDueAt: string | null;
+  createdAt: string;
+  accessTokenHash: string;
+  isDemo: boolean;
+  location: { name: string; slug: string };
+  customer: { id: string; fullName: string; phone: string; email: string; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
+  items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null }[];
+  events: { toStatus: BookingStatus; createdAt: string; reason: string | null }[];
+  payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null }[];
+};
+
+const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, advance_amount,
+  deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo,
+  locations (name, slug),
+  customers (id, full_name, phone, email, verification, flag, auth_user_id),
+  booking_items (id, product_id, daily_price, deposit, line_total, unit_id, products (name)),
+  booking_events (to_status, created_at, reason),
+  payments (id, kind, method, amount, status, slip_path, created_at, note)`;
+
+function one<T>(v: T | T[] | null | undefined): T | null {
+  return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+}
+
+/** Loads a booking with everything needed to show it. Server only: callers check who may see it. */
+export async function loadBooking(code: string): Promise<BookingView | null> {
+  if (!/^CFY-[A-Z2-9]{4,6}$/.test(code)) return null;
+  const { data: b } = await createAdminClient().from("bookings").select(SELECT).eq("code", code).maybeSingle();
+  if (!b) return null;
+  const loc = one(b.locations)!;
+  const c = one(b.customers)!;
+  return {
+    id: b.id,
+    code: b.code,
+    status: b.status,
+    statusReason: b.status_reason,
+    pickupAt: b.pickup_at,
+    returnAt: b.return_at,
+    chargedDays: b.charged_days,
+    rentalFee: b.rental_fee,
+    discount: b.discount_amount,
+    advance: b.advance_amount,
+    depositTotal: b.deposit_total,
+    holdExpiresAt: b.hold_expires_at,
+    paymentDueAt: b.payment_due_at,
+    createdAt: b.created_at,
+    accessTokenHash: b.access_token_hash,
+    isDemo: b.is_demo,
+    location: { name: loc.name, slug: loc.slug },
+    customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
+    items: (b.booking_items ?? []).map((i) => ({
+      id: i.id,
+      productId: i.product_id,
+      name: one(i.products)?.name ?? "",
+      dailyPrice: i.daily_price,
+      deposit: i.deposit,
+      lineTotal: i.line_total,
+      unitId: i.unit_id,
+    })),
+    events: [...(b.booking_events ?? [])]
+      .sort((x, y) => x.created_at.localeCompare(y.created_at))
+      .map((e) => ({ toStatus: e.to_status, createdAt: e.created_at, reason: e.reason })),
+    payments: [...(b.payments ?? [])]
+      .sort((x, y) => x.created_at.localeCompare(y.created_at))
+      .map((p) => ({ id: p.id, kind: p.kind, method: p.method, amount: p.amount, status: p.status, slipPath: p.slip_path, createdAt: p.created_at, note: p.note })),
+  };
+}
+
+/** Who may open a booking: the private link, the signed-in customer who owns it, or staff. */
+export async function canViewBooking(b: BookingView, token: string | null | undefined): Promise<"link" | "customer" | "staff" | null> {
+  if (tokenMatches(token, b.accessTokenHash)) return "link";
+  const me = await getSignedInCustomer();
+  if (me && me.id === b.customer.id) return "customer";
+  const staff = await getStaffSession();
+  if (staff.ok && staff.session.role !== "partner") return "staff";
+  return null;
+}
+
+/** Advance money confirmed so far (refunds are separate entries). */
+export function paidAdvance(b: BookingView): number {
+  return b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0);
+}
+
+export function pendingSlip(b: BookingView) {
+  return b.payments.find((p) => p.kind === "advance" && p.status === "pending") ?? null;
+}
+
+/** Item names, grouping identical ones: "Sony A7 III × 2". */
+export function itemLines(b: Pick<BookingView, "items">): string[] {
+  const counts = new Map<string, number>();
+  for (const i of b.items) counts.set(i.name, (counts.get(i.name) ?? 0) + 1);
+  return [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name));
+}
+
+export function facts(b: BookingView): BookingFacts {
+  return {
+    code: b.code,
+    name: b.customer.fullName.split(" ")[0] || b.customer.fullName,
+    items: itemLines(b).join("\n"),
+    pickup: formatDayTime(new Date(b.pickupAt)),
+    return: formatDayTime(new Date(b.returnAt)),
+    place: b.location.name,
+    link: bookingUrl(b.code, b.id),
+  };
+}
+
+const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
+
+// ---------------------------------------------------------------------------
+// Starting a booking (cart -> held)
+// ---------------------------------------------------------------------------
+
+export type StartResult =
+  | { ok: true; code: string; needsId: boolean }
+  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "generic"; name?: string };
+
+/** Customers whose ID still has to be checked (or who the owner wants to approve each time). */
+export function needsReview(c: Pick<Customer, "verification" | "flag">): boolean {
+  return c.verification !== "verified" || c.flag === "needs_approval";
+}
+
+export function needsIdUpload(c: Pick<Customer, "verification">): boolean {
+  return c.verification === "unverified" || c.verification === "rejected";
+}
+
+export async function startBooking(customer: Customer, extra: { purpose: string | null; note: string | null }): Promise<StartResult> {
+  if (customer.flag === "do_not_rent") return { ok: false, reason: "blocked" };
+  const [dates, cart, settings] = await Promise.all([getChosenDates(), getCartLines(), getBookingSettings()]);
+  if (!dates) return { ok: false, reason: "noDates" };
+  if (!cart.length) return { ok: false, reason: "empty" };
+
+  const pickup = pickupAt(dates);
+  const ret = returnAt(dates);
+  const now = new Date();
+  const notice = needsReview(customer) ? settings.minNoticeNew : settings.minNoticeVerified;
+  if (hoursBefore(now, pickup) < notice) return { ok: false, reason: "tooSoon" };
+
+  const quote = await quoteCart(cart, dates, settings);
+  if (!quote.lines.length) return { ok: false, reason: "empty" };
+  const notFree = quote.lines.find((l) => !l.ok);
+  if (notFree) return { ok: false, reason: "unavailable", name: notFree.product.name };
+
+  const db = createAdminClient();
+  // One unfinished checkout per customer: release any older one first.
+  const { data: oldHeld } = await db.from("bookings").select("id").eq("customer_id", customer.id).eq("status", "held");
+  for (const o of oldHeld ?? []) await db.rpc("move_booking", { p_booking: o.id, p_to: "expired", p_reason: "Started a new booking" });
+
+  const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
+  const { data: terms } = await db
+    .from("policy_versions")
+    .select("id")
+    .eq("kind", "rental_terms")
+    .not("published_at", "is", null)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const items = quote.lines.flatMap((l) =>
+    Array.from({ length: l.qty }, () => ({ product_id: l.product.id, daily_price: l.product.dailyPrice, deposit: l.product.deposit, line_total: l.price.total })),
+  );
+  const snapshot = {
+    days: quote.days,
+    lines: quote.lines.map((l) => ({
+      product_id: l.product.id,
+      name: l.product.name,
+      qty: l.qty,
+      daily_price: l.product.dailyPrice,
+      deposit: l.product.deposit,
+      full_price: l.price.fullPrice,
+      total: l.price.total,
+      discount_percent: l.price.discountPercent,
+      capped_at_days: l.price.cappedAtDays ?? null,
+    })),
+    advance_rule: settings.advance,
+    discounts: settings.discounts,
+    grace_hours: settings.graceHours,
+    cancellation: settings.cancellation,
+  };
+  const id = randomUUID();
+  const holdUntil = new Date(now.getTime() + settings.checkoutHoldMinutes * 60_000);
+  const isDemo = quote.lines.some((l) => l.product.isDemo);
+
+  const { data: code, error } = await db.rpc("create_held_booking", {
+    p_booking_id: id,
+    p_token_hash: hashToken(bookingToken(id)),
+    p_customer: customer.id,
+    p_location: loc!.id,
+    p_pickup: pickup.toISOString(),
+    p_return: ret.toISOString(),
+    p_items: items,
+    p_money: {
+      charged_days: quote.days,
+      rental_fee: quote.rentalFee,
+      discount_amount: quote.discount,
+      discount_reason: quote.discount ? "Long-rental discount" : null,
+      advance_amount: quote.advance,
+      deposit_total: quote.depositTotal,
+      terms_version_id: terms?.id ?? "",
+      snapshot,
+    },
+    p_hold_until: holdUntil.toISOString(),
+    p_purpose: extra.purpose,
+    p_note: extra.note,
+    p_is_demo: isDemo,
+  });
+  if (error) {
+    if (error.message === "unavailable") {
+      const name = quote.lines.find((l) => l.product.id === error.details)?.product.name;
+      return { ok: false, reason: "unavailable", name };
+    }
+    console.error("create_held_booking failed:", error.message);
+    return { ok: false, reason: "generic" };
+  }
+  return { ok: true, code: code as string, needsId: needsReview(customer) && needsIdUpload(customer) };
+}
+
+// ---------------------------------------------------------------------------
+// Sending the booking (held -> awaiting_review or awaiting_payment)
+// ---------------------------------------------------------------------------
+
+export async function submitBooking(b: BookingView, settings: BookingSettings): Promise<{ ok: true } | { ok: false; reason: "expired" | "unavailable" | "generic" }> {
+  const now = new Date();
+  if (b.status !== "held") return { ok: false, reason: "expired" };
+  if (b.holdExpiresAt && new Date(b.holdExpiresAt) <= now) return { ok: false, reason: "expired" };
+  const review = needsReview(b.customer);
+  const pickup = new Date(b.pickupAt);
+  const deadline = windowDeadline(now, pickup, review ? settings.reviewHold : settings.paymentWindow);
+  const to = review ? "awaiting_review" : "awaiting_payment";
+  const { error } = await createAdminClient().rpc("move_booking", {
+    p_booking: b.id,
+    p_to: to,
+    p_by: b.customer.authUserId,
+    p_reason: null,
+    p_deadline: deadline.toISOString(),
+  });
+  if (error) return { ok: false, reason: error.message === "unavailable" ? "unavailable" : "generic" };
+
+  const f = facts(b);
+  const when = formatDayTime(deadline);
+  const owner = { customer: b.customer.fullName, phone: displayPhone(b.customer.phone), deadline: when };
+  await Promise.all(
+    review
+      ? [
+          sendEmail({ ...customerEmails.requestReceived(f, { deadline: when }), template: "request_received", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
+          sendEmail({ ...ownerEmails.newRequest({ ...f, link: adminLink(b.code) }, { ...owner, rental: formatRs(b.rentalFee) }), template: "owner_new_request", to: ownerEmail(), bookingId: b.id }),
+        ]
+      : [
+          sendEmail({ ...customerEmails.awaitingPayment(f, { deadline: when, advance: formatRs(b.advance) }), template: "awaiting_payment", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
+          sendEmail({ ...ownerEmails.newBooking({ ...f, link: adminLink(b.code) }, { ...owner, advance: formatRs(b.advance) }), template: "owner_new_booking", to: ownerEmail(), bookingId: b.id }),
+        ],
+  );
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Bank slip (awaiting_payment -> payment_review)
+// ---------------------------------------------------------------------------
+
+export function slipFolder(b: Pick<BookingView, "id">) {
+  return `${b.id}/`;
+}
+
+export async function recordSlip(b: BookingView, path: string): Promise<{ ok: boolean }> {
+  if (b.status !== "awaiting_payment" || !path.startsWith(slipFolder(b)) || path.includes("..")) return { ok: false };
+  const db = createAdminClient();
+  const { error } = await db.from("payments").insert({
+    booking_id: b.id,
+    customer_id: b.customer.id,
+    kind: "advance",
+    method: "bank_transfer",
+    amount: b.advance,
+    status: "pending",
+    reference: b.code,
+    slip_path: path,
+  });
+  if (error) return { ok: false };
+  const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
+  if (moved.error) return { ok: false };
+  const f = facts(b);
+  await sendEmail({
+    ...ownerEmails.slipUploaded({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, amount: formatRs(b.advance) }),
+    template: "owner_slip_uploaded",
+    to: ownerEmail(),
+    bookingId: b.id,
+  });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Cancelling by the customer
+// ---------------------------------------------------------------------------
+
+export const CUSTOMER_CANCELLABLE: BookingStatus[] = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"];
+
+export function refundIfCancelled(b: BookingView, settings: BookingSettings, now = new Date()) {
+  const paid = paidAdvance(b);
+  const percent = customerRefundPercent(settings.cancellation, hoursBefore(now, new Date(b.pickupAt)));
+  return { paid, percent, amount: refundAmount(paid, percent), slipPending: Boolean(pendingSlip(b)) };
+}
+
+export async function cancelByCustomer(b: BookingView, settings: BookingSettings): Promise<{ ok: boolean; refund: number }> {
+  if (!CUSTOMER_CANCELLABLE.includes(b.status)) return { ok: false, refund: 0 };
+  const r = refundIfCancelled(b, settings);
+  const db = createAdminClient();
+  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "cancelled", p_by: b.customer.authUserId, p_reason: "Cancelled by customer" });
+  if (error) return { ok: false, refund: 0 };
+  if (r.amount > 0) {
+    // Money owed back: a pending refund the owner confirms once it is sent.
+    await db.from("payments").insert({
+      booking_id: b.id,
+      customer_id: b.customer.id,
+      kind: "refund",
+      method: "bank_transfer",
+      amount: r.amount,
+      status: "pending",
+      reference: b.code,
+      note: `Customer cancelled: ${r.percent}% of ${formatRs(r.paid)} advance`,
+    });
+  }
+  const f = facts(b);
+  const refundStr = r.amount > 0 ? formatRs(r.amount) : null;
+  await Promise.all([
+    sendEmail({ ...customerEmails.cancelled(f, { refund: r.amount, refundText: refundText(refundStr) }), template: "cancelled", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
+    sendEmail({
+      ...ownerEmails.cancelled({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, refund: r.slipPending ? `${refundStr ?? "Rs 0"} (a slip was still being checked)` : (refundStr ?? "Rs 0") }),
+      template: "owner_cancelled",
+      to: ownerEmail(),
+      bookingId: b.id,
+    }),
+  ]);
+  return { ok: true, refund: r.amount };
+}

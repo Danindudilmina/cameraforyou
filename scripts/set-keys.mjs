@@ -91,6 +91,15 @@ if (!already("SUPABASE_DB_URL")) {
   console.log("  Got it.\n");
 }
 
+// Email (Resend). Optional: press Return to skip for now.
+let resend = null;
+if (!already("RESEND_API_KEY")) {
+  resend = await askUntil("Email: Resend API key (starts with re_), or press Return to skip: ", (v) =>
+    !v || (v.startsWith("re_") && v.length > 10) ? null : "it should start with re_.",
+  );
+  if (resend) console.log("  Got it.\n");
+}
+
 const set = (key, value) => {
   const line = `${key}=${value}`;
   const re = new RegExp(`^${key}=.*$`, "m");
@@ -99,6 +108,12 @@ const set = (key, value) => {
 if (publishable) set("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", publishable);
 if (secret) set("SUPABASE_SECRET_KEY", secret);
 if (finalUrl) set("SUPABASE_DB_URL", finalUrl);
+if (resend) {
+  set("RESEND_API_KEY", resend);
+  // Until the cameraforyou.lk domain is bought and verified in Resend, use Resend's test sender.
+  // It only delivers to the email address the Resend account was made with.
+  if (!current("EMAIL_FROM")) set("EMAIL_FROM", "Camera For You <onboarding@resend.dev>");
+}
 writeFileSync(FILE, text);
 
 console.log("Saved. All done. You can close this tab and tell Claude \"done\".\n");

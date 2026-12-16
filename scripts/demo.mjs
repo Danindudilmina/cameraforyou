@@ -144,6 +144,18 @@ async function add() {
 }
 
 async function remove() {
+  // Bookings made on demo gear (and test customers who only ever booked demo gear) go first.
+  const { data: demoBookings } = await db.from("bookings").select("id, customer_id").eq("is_demo", true);
+  const bookingIds = (demoBookings ?? []).map((b) => b.id);
+  if (bookingIds.length) {
+    // Payments first: the ledger only lets go of entries while their demo booking still exists.
+    const { error: pe } = await db.from("payments").delete().in("booking_id", bookingIds);
+    if (pe) throw pe;
+    const { error } = await db.from("bookings").delete().in("id", bookingIds);
+    if (error) throw error;
+  }
+  const { data: demoCustomers } = await db.from("customers").select("id").eq("is_demo", true);
+  if (demoCustomers?.length) await db.from("customers").delete().in("id", demoCustomers.map((c) => c.id));
   const { data: prods } = await db.from("products").select("id").eq("is_demo", true);
   const productIds = (prods ?? []).map((p) => p.id);
   const { data: units } = await db.from("units").select("id").or(`is_demo.eq.true${productIds.length ? `,product_id.in.(${productIds.join(",")})` : ""}`);
@@ -167,14 +179,15 @@ async function remove() {
   const { data: allBrands } = await db.from("brands").select("id, slug");
   const unused = (allBrands ?? []).filter((b) => !usedIds.has(b.id) && brands.some(([s]) => s === b.slug)).map((b) => b.id);
   if (unused.length) await db.from("brands").delete().in("id", unused);
-  console.log(`Demo data removed: ${productIds.length} products, ${unitIds.length} units.`);
+  console.log(`Demo data removed: ${productIds.length} products, ${unitIds.length} units, ${bookingIds.length} bookings.`);
 }
 
 async function check() {
   const { count: p } = await db.from("products").select("id", { count: "exact", head: true }).eq("is_demo", true);
   const { count: u } = await db.from("units").select("id", { count: "exact", head: true }).eq("is_demo", true);
-  if (p || u) {
-    console.log(`Demo data is present: ${p} products, ${u} units. Public launch is blocked until you run: npm run demo:remove`);
+  const { count: b } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("is_demo", true);
+  if (p || u || b) {
+    console.log(`Demo data is present: ${p} products, ${u} units, ${b} bookings. Public launch is blocked until you run: npm run demo:remove`);
     process.exit(2);
   }
   console.log("No demo data. OK.");

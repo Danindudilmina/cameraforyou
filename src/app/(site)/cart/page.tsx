@@ -1,0 +1,218 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CircleAlert, CircleX } from "lucide-react";
+import { getMessages } from "@/i18n";
+import { fill, plural } from "@/i18n/fill";
+import { formatRs } from "@/lib/format";
+import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/data";
+import { getBookingSettings, getCartLines, quoteCart, type QuoteLine } from "@/lib/booking/quote";
+import { ActionBar } from "@/components/layout/BottomNav";
+import { ButtonLink } from "@/components/ui/Button";
+import { MoneySummary } from "@/components/booking/MoneySummary";
+import { DateBar } from "@/components/site/DateBar";
+import { GearGridSkeleton, nextFreeLabel, productHref } from "@/components/site/GearGrid";
+import { CartQty, SwapButton } from "@/components/site/CartControls";
+import { ProductDatesButton } from "@/components/site/ProductDateActions";
+
+export const metadata: Metadata = { title: getMessages().cart.title, robots: { index: false } };
+
+export default function CartPage() {
+  return (
+    <Suspense fallback={<GearGridSkeleton count={2} />}>
+      <Cart />
+    </Suspense>
+  );
+}
+
+async function Cart() {
+  const t = getMessages();
+  const [lines, dates, catalogue] = await Promise.all([getCartLines(), getChosenDates(), getCatalogue()]);
+  const byId = new Map(catalogue.products.map((p) => [p.id, p]));
+  const known = lines.filter((l) => byId.has(l.id));
+
+  if (!known.length) {
+    return (
+      <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-10 sm:px-6">
+        <h1 className="text-3xl font-bold">{t.cart.title}</h1>
+        <p>{t.cart.empty}</p>
+        <ButtonLink href="/gear" variant="secondary" className="self-start sm:w-auto">
+          {t.cart.browse}
+        </ButtonLink>
+      </div>
+    );
+  }
+
+  if (!dates) {
+    return (
+      <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-28 sm:px-6 md:pb-10">
+        <h1 className="text-3xl font-bold">{t.cart.title}</h1>
+        <p className="text-muted">{t.cart.chooseDates}</p>
+        <ul className="flex flex-col gap-3">
+          {known.map((l) => {
+            const p = byId.get(l.id)!;
+            return (
+              <li key={l.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
+                <LineHead product={p} />
+                <CartQty id={p.id} name={p.name} qty={l.qty} />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden md:block">
+          <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
+        </div>
+        <ActionBar>
+          <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
+        </ActionBar>
+      </div>
+    );
+  }
+
+  const settings = await getBookingSettings();
+  const quote = await quoteCart(known, dates, settings);
+  const inCart = new Set(known.map((l) => l.id));
+  const free = await getAvailability(dates);
+
+  // A free replacement in the same category, closest in price.
+  const swapFor = (line: QuoteLine) =>
+    catalogue.products
+      .filter((p) => p.categorySlug === line.product.categorySlug && !inCart.has(p.id) && (free.get(p.id)?.freeUnits ?? 0) >= line.qty)
+      .sort((a, b) => Math.abs(a.dailyPrice - line.product.dailyPrice) - Math.abs(b.dailyPrice - line.product.dailyPrice))[0];
+
+  // Memory card / spare battery: suggested only when the booking has a camera and none of its matching extras.
+  const extras = quote.lines
+    .filter((l) => l.product.categorySlug === "cameras")
+    .flatMap((l) => l.product.worksWith)
+    .map((id) => byId.get(id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p && p.categorySlug === "batteries-and-accessories"));
+  const hasExtra = extras.some((p) => inCart.has(p.id));
+  const suggestions = hasExtra ? [] : [...new Map(extras.filter((p) => (free.get(p.id)?.freeUnits ?? 0) > 0).map((p) => [p.id, p])).values()].slice(0, 2);
+  const daysLabel = plural(t.common.days, quote.days);
+
+  return (
+    <>
+      <DateBar />
+      <div className="mx-auto grid w-full max-w-content gap-6 px-4 pt-4 pb-28 sm:px-6 md:grid-cols-[minmax(0,1fr)_360px] md:pt-8 md:pb-12">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-3xl font-bold">{t.cart.title}</h1>
+            <p className="text-sm text-muted">{t.cart.oneDates}</p>
+          </div>
+          <ul className="flex flex-col gap-3">
+            {quote.lines.map((line) => {
+              const swap = line.ok ? null : swapFor(line);
+              const swapPrice = swap ? swap.dailyPrice : 0;
+              return (
+                <li key={line.product.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
+                  <LineHead product={line.product} />
+                  {line.ok ? (
+                    <p className="tabular">
+                      <span className="font-semibold">{formatRs(line.lineTotal)}</span>{" "}
+                      <span className="text-muted">
+                        {daysLabel}
+                        {line.qty > 1 && `, ${fill(t.cart.perUnit, { price: formatRs(line.price.total) })}`}
+                      </span>
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      <p className="flex items-center gap-2 font-semibold text-danger">
+                        <CircleX aria-hidden className="size-5 shrink-0" />
+                        {line.freeUnits > 0 ? fill(t.cart.notEnough, { n: line.freeUnits }) : t.cart.notFree}
+                      </p>
+                      {line.freeUnits === 0 && <p className="text-sm text-muted">{nextFreeLabel({ freeUnits: 0, nextFree: line.nextFree })}</p>}
+                    </div>
+                  )}
+                  <CartQty id={line.product.id} name={line.product.name} qty={line.qty} />
+                  {swap && (
+                    <SwapButton
+                      from={line.product.id}
+                      to={swap.id}
+                      label={fill(t.cart.swap, { name: swap.name })}
+                      note={fill(t.cart.swapNote, { price: formatRs(swapPrice * quote.days), days: daysLabel })}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {suggestions.length > 0 && (
+            <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3" aria-labelledby="cart-suggest">
+              <h2 id="cart-suggest" className="font-semibold">
+                {t.cart.suggestTitle}
+              </h2>
+              <ul className="flex flex-col">
+                {suggestions.map((p) => (
+                  <li key={p.id}>
+                    <Link href={productHref(p)} className="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline">
+                      <span>{p.name}</span>
+                      <span className="shrink-0 text-sm text-muted tabular">{fill(t.product.priceDay, { price: formatRs(p.dailyPrice) })}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="flex flex-col gap-4 self-start rounded-card border border-line bg-surface p-4 md:sticky md:top-20">
+          <h2 className="text-xl font-bold">{t.cart.summary}</h2>
+          <MoneySummary
+            days={quote.days}
+            rentalFee={quote.rentalFee}
+            discount={quote.discount}
+            advance={quote.advance}
+            advancePercent={settings.advance.percent}
+            depositTotal={quote.depositTotal}
+          />
+          {!quote.allFree && (
+            <p className="flex items-start gap-2 text-sm font-medium text-danger">
+              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {t.cart.fixFirst}
+            </p>
+          )}
+          <div className="hidden md:block">
+            {quote.allFree && (
+              <ButtonLink href="/checkout" size="lg">
+                {t.cart.continue}
+              </ButtonLink>
+            )}
+          </div>
+        </aside>
+      </div>
+      {quote.allFree && (
+        <ActionBar>
+          <p className="min-w-0 flex-1 tabular">
+            <span className="block font-semibold">{formatRs(quote.rentalFee)}</span>
+            <span className="text-sm text-muted">{daysLabel}</span>
+          </p>
+          <ButtonLink href="/checkout" size="lg" className="w-auto flex-[1.4]">
+            {t.cart.continue}
+          </ButtonLink>
+        </ActionBar>
+      )}
+    </>
+  );
+}
+
+function LineHead({ product: p }: { product: { name: string; summary: string | null; images: { src: string; srcSet: string; alt: string }[]; categorySlug: string; slug: string } }) {
+  const img = p.images[0];
+  return (
+    <Link href={productHref(p)} className="flex items-center gap-3">
+      <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
+        {img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full object-contain" />
+        ) : (
+          <span aria-hidden className="p-1">
+            {p.name}
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="font-semibold">{p.name}</span>
+        {p.summary && <span className="text-sm text-muted">{p.summary}</span>}
+      </span>
+    </Link>
+  );
+}

@@ -13,7 +13,8 @@
     "keys": "node scripts/set-keys.mjs",
     "demo:add": "node --env-file=.env.local scripts/demo.mjs add",
     "demo:remove": "node --env-file=.env.local scripts/demo.mjs remove",
-    "demo:check": "node --env-file=.env.local scripts/demo.mjs check"
+    "demo:check": "node --env-file=.env.local scripts/demo.mjs check",
+    "test:race": "node --env-file=.env.local scripts/race-test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
