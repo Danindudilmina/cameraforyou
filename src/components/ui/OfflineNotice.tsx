@@ -23,7 +23,7 @@ export function OfflineNotice({ onRetry, forceShow }: { onRetry?: () => void; fo
   );
   if (online && !forceShow) return null;
   return (
-    <div role="status" className="flex items-center gap-3 rounded-card border border-ink bg-ink px-3 py-2 text-surface">
+    <div role="status" className="flex items-center gap-3 rounded-card border border-white/15 bg-black px-3 py-2 text-white">
       <WifiOff aria-hidden className="size-5 shrink-0" />
       <p className="flex-1 text-sm">{t.common.offline}</p>
       <button

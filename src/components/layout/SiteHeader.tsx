@@ -67,7 +67,7 @@ export function SiteHeader({
     <>
       <a
         href="#main"
-        className="sr-only z-50 bg-white p-3 text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 bg-white p-3 text-black focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         {t.nav.skipToContent}
       </a>
@@ -230,7 +230,7 @@ function MenuPanel({
                     className={cn(
                       "min-h-11 rounded-card border px-4 font-medium",
                       lang === l
-                        ? "border-white bg-white text-ink"
+                        ? "border-white bg-white text-black"
                         : "border-white/40 text-white",
                     )}
                   >

@@ -1044,6 +1044,7 @@ export const en = {
     datesEdit: "Edit",
     datesClear: "Clear dates",
     datesSummary: "{from} to {to}, {days}",
+    datesRange: "{from} to {to}",
     datesProblem: {
       past: "That time has already passed. Choose a later time.",
       "too-far": "That's further ahead than we take bookings. Choose closer dates.",

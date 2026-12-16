@@ -48,11 +48,10 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-ink: #f2eef0;
-  --color-surface: #1c191b;
+  --color-surface: #1f1c1e;
   --color-off-white: #110f10;
-  --color-line: #3b3538;
+  --color-line: #4a4347;
   --color-muted: #b4abb0;
-  --color-magenta-dark: #d4579a;
   --color-magenta-tint: #3a1c2c;
   --color-success: #5cc489;
   --color-danger: #f47b70;
@@ -67,12 +66,11 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --color-ink: #f2eef0;
-    --color-surface: #1c191b;
+    --color-surface: #1f1c1e;
     --color-off-white: #110f10;
-    --color-line: #3b3538;
+    --color-line: #4a4347;
     --color-muted: #b4abb0;
-    --color-magenta-dark: #d4579a;
-    --color-magenta-tint: #3a1c2c;
+      --color-magenta-tint: #3a1c2c;
     --color-success: #5cc489;
     --color-danger: #f47b70;
     --color-info: #74aef0;
@@ -85,11 +83,11 @@
 }
 
 /* Small magenta text on dark backgrounds uses the lighter magenta (brand rule), so it stays readable. */
-:root[data-theme="dark"] :is(.text-magenta, .hover\:text-magenta:hover) {
+:root[data-theme="dark"] :is(.text-magenta, .text-magenta-dark, .hover\:text-magenta:hover, .hover\:text-magenta-dark:hover) {
   color: var(--color-magenta-light);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(.text-magenta, .hover\:text-magenta:hover) {
+  :root:not([data-theme="light"]) :is(.text-magenta, .text-magenta-dark, .hover\:text-magenta:hover, .hover\:text-magenta-dark:hover) {
     color: var(--color-magenta-light);
   }
 }

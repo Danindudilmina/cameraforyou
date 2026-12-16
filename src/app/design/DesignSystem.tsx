@@ -135,7 +135,7 @@ export function DesignSystem() {
 
       <main id="main" className={cn("mx-auto flex max-w-content flex-col gap-10 px-4 pt-6 pb-32 sm:px-6 md:pb-16")}>
         <div className="flex flex-col gap-3">
-          <span className="w-fit rounded bg-ink px-2 py-0.5 text-xs font-bold tracking-wide text-white">INTERNAL · {t.common.demo} CONTENT</span>
+          <span className="w-fit rounded bg-ink px-2 py-0.5 text-xs font-bold tracking-wide text-surface">INTERNAL · {t.common.demo} CONTENT</span>
           <h1 className="text-4xl font-bold leading-tight">Design system</h1>
           <p className="max-w-prose text-muted">
             Every building block of cameraforyou.lk, designed for a 360px phone first. Products and prices on this page are demo examples.

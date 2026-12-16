@@ -98,23 +98,28 @@ export function ProductForm({ value, categories, brands, otherProducts, location
     setUnitError(null);
     start(async () => {
       const g = t.newGear;
+      // Unit problems show by the units and again by the Save button, where the eye is.
+      const unitProblem = (text: string) => {
+        setUnitError(text);
+        setMessage({ ok: false, text });
+      };
       const live = units.filter((u) => !u.remove);
       const missing = live.find((u) => u.id && !u.serial.trim());
       if (missing) {
-        setUnitError(g.serialMissing);
+        unitProblem(g.serialMissing);
         return;
       }
       const filled = live.filter((u) => u.serial.trim());
       const serials = filled.map((u) => u.serial.trim().toUpperCase());
       const twice = serials.find((x, i) => serials.indexOf(x) !== i);
       if (twice) {
-        setUnitError(fill(g.serialTwice, { serial: twice }));
+        unitProblem(fill(g.serialTwice, { serial: twice }));
         return;
       }
       const checkSerials = filled.filter((u) => !u.id || !sameUnit(u)).map((u) => u.serial.trim());
       const taken = await takenSerials(checkSerials, units.filter((u) => u.id).map((u) => u.id!));
       if (taken.length) {
-        setUnitError(fill(g.serialTaken, { serials: taken.join(", ") }));
+        unitProblem(fill(g.serialTaken, { serials: taken.join(", ") }));
         return;
       }
       setStep(g.savingGear);
