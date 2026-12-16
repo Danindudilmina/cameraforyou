@@ -43,6 +43,8 @@ export type ScanReply = {
   next?: UnitNext;
   bookingCode?: string;
   lost?: { since: string; reason: string | null };
+  /** For a free unit: its page on the site, to start a booking for a customer at the counter. */
+  bookHref?: string;
 };
 
 export type UnitNext =
@@ -51,6 +53,7 @@ export type UnitNext =
   | { kind: "inspect"; code: string }
   | { kind: "maintenance"; reservationId: string; reason: string; until: string }
   | { kind: "available"; nextBooking: string | null }
+  | { kind: "moving"; to: string; since: string }
   | { kind: "lost" };
 
 type Unit = {
@@ -64,12 +67,15 @@ type Unit = {
   condition: string;
   lost_at: string | null;
   lost_reason: string | null;
+  moving_to: string | null;
+  moving_since: string | null;
+  moving_block: string | null;
   products: { name: string } | { name: string }[] | null;
 };
 
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 const unitName = (u: Unit) => one(u.products)?.name ?? "";
-const UNIT_SELECT = "id, short_code, serial_number, product_id, location_id, active, archived_at, condition, lost_at, lost_reason, products (name)";
+const UNIT_SELECT = "id, short_code, serial_number, product_id, location_id, active, archived_at, condition, lost_at, lost_reason, moving_to, moving_since, moving_block, products (name)";
 
 /** The phone's clock, kept within a day of the server's (a wrong phone clock cannot rewrite history). */
 function scanTime(input: ScanInput, now = new Date()): Date {
@@ -98,7 +104,7 @@ async function find(db: Db, raw: string): Promise<Found> {
 type Save = {
   input: ScanInput;
   me: StaffSession;
-  purpose: "lookup" | "pickup" | "return" | "prepare" | "stock";
+  purpose: "lookup" | "pickup" | "return" | "prepare" | "stock" | "move";
   found: Found;
   result: string;
   bookingId?: string | null;
@@ -147,6 +153,7 @@ const unitRef = (u: Unit) => ({ id: u.id, shortCode: u.short_code, name: unitNam
 /** Where a unit is now, for the general Scan screen and to stop wrong scans at the counter. */
 export async function unitNow(db: Db, u: Unit, now = new Date()): Promise<UnitNext> {
   if (u.lost_at) return { kind: "lost" };
+  if (u.moving_to) return { kind: "moving", to: await placeName(db, u.moving_to), since: formatDayTime(new Date(u.moving_since ?? now)) };
   const { data: items } = await db
     .from("booking_items")
     .select("id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name))")
@@ -214,7 +221,13 @@ export async function lookupScan(me: StaffSession, input: ScanInput): Promise<Sc
     if (!saved.duplicate) await lostAlert(db, u, me);
     return { tone: "bad", result: "lost", title: fill(m.lostTitle, { unit: u.short_code }), detail: m.lostDetail, unit: unitRef(u), next, lost: { since: formatDayTime(new Date(u.lost_at!)), reason: u.lost_reason } };
   }
-  return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next };
+  let bookHref: string | undefined;
+  if (next.kind === "available") {
+    const { data: p } = await db.from("products").select("slug, published, archived_at, categories (slug)").eq("id", u.product_id).maybeSingle();
+    const cat = one(p?.categories as { slug: string } | { slug: string }[] | null);
+    if (p?.published && !p.archived_at && cat) bookHref = `/gear/${cat.slug}/${p.slug}`;
+  }
+  return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next, bookHref };
 }
 
 /** Which pickup scans are already saved for this booking (to restore ticks and to check Finish). */
@@ -396,6 +409,83 @@ export async function stockResult(me: StaffSession, session: string) {
   }
   const byCode = (a: StockRow, b: StockRow) => a.shortCode.localeCompare(b.shortCode);
   return { found: found.sort(byCode), missing: missing.sort(byCode), unexpected: unexpected.sort(byCode) };
+}
+
+async function placeName(db: Db, id: string): Promise<string> {
+  const { data } = await db.from("locations").select("name").eq("id", id).maybeSingle();
+  return data?.name ?? "";
+}
+
+/**
+ * Move between our places (docs/addon-qr-whatsapp.md, "Other scan jobs"). First scan: the unit
+ * leaves for `toId` and is blocked from bookings while on the way. Next scan (anywhere): it has
+ * arrived, its place changes and it can be booked there. Gear with a customer, needed for a
+ * booking, or in maintenance cannot be moved.
+ */
+export async function moveScan(me: StaffSession, toId: string, input: ScanInput): Promise<ScanReply> {
+  const db = createAdminClient();
+  const m = t();
+  const found = await find(db, input.raw);
+  const stop = common(found, me);
+  if (stop || found.kind !== "unit") {
+    const r = stop ?? { tone: "bad" as const, result: "booking_qr", title: m.unitOnly };
+    await save(db, { input, me, purpose: "move", found, result: r.result });
+    return r;
+  }
+  const u = found.unit;
+  const ref = unitRef(u);
+  const refuse = async (result: string, title: string, detail?: string) => {
+    await save(db, { input, me, purpose: "move", found, result, detail: { to: toId } });
+    return { tone: "bad" as const, result, title, detail, unit: ref };
+  };
+
+  // Arriving: this unit was scanned out earlier.
+  if (u.moving_to) {
+    const to = await placeName(db, u.moving_to);
+    const saved = await save(db, { input, me, purpose: "move", found, result: "arrived", detail: { from: u.location_id, to: u.moving_to } });
+    if (saved.duplicate) return { tone: "warn", result: "arrived", title: fill(m.moveArrived, { unit: u.short_code, place: to }), unit: ref };
+    if (u.moving_block) await db.rpc("end_unit_block", { p_reservation: u.moving_block, p_cost: null, p_notes: null });
+    const { error } = await db.from("units").update({ location_id: u.moving_to, moving_to: null, moving_since: null, moving_block: null }).eq("id", u.id).eq("moving_to", u.moving_to);
+    if (error) throw new Error(error.message);
+    await db.from("audit_log").insert({ actor_id: me.userId, action: "unit.move_arrived", entity: "units", entity_id: u.id, details: { from: u.location_id, to: u.moving_to } });
+    return { tone: "good", result: "arrived", title: fill(m.moveArrived, { unit: u.short_code, place: to }), detail: m.moveArrivedHint, unit: ref };
+  }
+
+  // Leaving.
+  const { data: dest } = await db.from("locations").select("id, name, active").eq("id", toId).maybeSingle();
+  if (!dest?.active) return refuse("bad_place", m.movePickPlace);
+  if (u.location_id === dest.id) return refuse("same_place", fill(m.moveSamePlace, { unit: u.short_code, place: dest.name }));
+  if (u.lost_at) return refuse("lost", fill(m.lostTitle, { unit: u.short_code }));
+  const now = await unitNow(db, u);
+  if (now.kind === "return") return refuse("with_customer", fill(m.moveWithCustomer, { unit: u.short_code, code: now.code }));
+  if (now.kind === "inspect") return refuse("inspect", fill(m.moveInspect, { unit: u.short_code, code: now.code }));
+  if (now.kind === "maintenance") return refuse("maintenance", fill(m.moveMaintenance, { unit: u.short_code }));
+  // Bookings are collected at a place, so a unit with any booking still to come stays where it is.
+  const { data: ahead } = await db.from("unit_reservations").select("period, kind, bookings (code)").eq("unit_id", u.id).eq("active", true).in("kind", ["rental", "hold"]);
+  const next = (ahead ?? [])
+    .map((r) => ({ range: parseRange(r.period as string), code: one(r.bookings as unknown as { code: string } | null)?.code ?? "" }))
+    .filter((r) => r.range && r.range.to > new Date())
+    .sort((a, b) => a.range!.from.getTime() - b.range!.from.getTime())[0];
+  if (next) return refuse("booked", fill(m.moveBooked, { unit: u.short_code, code: next.code, when: formatDayTime(next.range!.from) }), m.moveBookedHint);
+
+  const from = new Date();
+  const { data: block, error } = await db.rpc("add_unit_block", {
+    p_unit: u.id,
+    p_kind: "block",
+    p_from: from.toISOString(),
+    p_to: new Date(from.getTime() + 30 * 86_400_000).toISOString(),
+    p_reason: fill(m.moveReason, { place: dest.name }),
+    p_by: me.userId,
+  });
+  if (error) return refuse("unavailable", fill(m.moveBooked, { unit: u.short_code, code: error.details ?? "", when: "" }), m.moveBookedHint);
+  const { error: upd } = await db.from("units").update({ moving_to: dest.id, moving_since: from.toISOString(), moving_block: block as string }).eq("id", u.id).is("moving_to", null);
+  if (upd) {
+    await db.rpc("end_unit_block", { p_reservation: block as string, p_cost: null, p_notes: null });
+    throw new Error(upd.message);
+  }
+  await save(db, { input, me, purpose: "move", found, result: "sent", detail: { from: u.location_id, to: dest.id } });
+  await db.from("audit_log").insert({ actor_id: me.userId, action: "unit.move_sent", entity: "units", entity_id: u.id, details: { from: u.location_id, to: dest.id } });
+  return { tone: "good", result: "sent", title: fill(m.moveSent, { unit: u.short_code, place: dest.name }), detail: m.moveSentHint, unit: ref };
 }
 
 export { find as findScanTarget };

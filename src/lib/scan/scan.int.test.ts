@@ -240,3 +240,55 @@ describe("other scans", () => {
     expect(r.result).toBe("replaced");
   });
 });
+
+describe("move between places", () => {
+  let home = "";
+  let away = { id: "", name: "" };
+  afterAll(async () => {
+    if (!Other?.id) return;
+    await db.from("units").update({ location_id: home, moving_to: null, moving_since: null, moving_block: null }).eq("id", Other.id);
+    await db.from("scan_events").delete().eq("unit_id", Other.id).eq("purpose", "move");
+    await db.from("scan_events").delete().eq("unit_id", A.id).eq("purpose", "move");
+    await db.from("unit_reservations").delete().eq("unit_id", Other.id).eq("kind", "block").like("reason", "Moving to %");
+    await db.from("audit_log").delete().eq("entity_id", Other.id).like("action", "unit.move_%");
+  });
+
+  it("refuses a unit with a booking still to come", async () => {
+    const { data: u } = await db.from("units").select("location_id").eq("id", A.id).single();
+    const { data: locs } = await db.from("locations").select("id").eq("active", true).neq("id", u!.location_id).limit(1);
+    const r = await scan.moveScan(me as never, locs![0].id, input(url(A)));
+    expect(r.result).toBe("booked");
+    expect(r.title).toContain(code);
+  });
+
+  it("sends a free unit, blocks it while moving, then moves it on arrival", async () => {
+    const { data: u } = await db.from("units").select("location_id").eq("id", Other.id).single();
+    home = u!.location_id;
+    const { data: locs } = await db.from("locations").select("id, name").eq("active", true).neq("id", home).limit(1);
+    away = locs![0];
+
+    const same = await scan.moveScan(me as never, home, input(url(Other)));
+    expect(same.result).toBe("same_place");
+
+    const sent1 = await scan.moveScan(me as never, away.id, input(url(Other)));
+    expect(sent1.result).toBe("sent");
+    const { data: moving } = await db.from("units").select("location_id, moving_to, moving_block").eq("id", Other.id).single();
+    expect(moving!.moving_to).toBe(away.id);
+    expect(moving!.location_id).toBe(home);
+    const { data: block } = await db.from("unit_reservations").select("active, kind").eq("id", moving!.moving_block!).single();
+    expect(block).toEqual({ active: true, kind: "block" });
+
+    const look = await scan.lookupScan(me as never, input(url(Other)));
+    expect(look.next?.kind).toBe("moving");
+
+    const arrived = await scan.moveScan(me as never, home, input(url(Other)));
+    expect(arrived.result).toBe("arrived");
+    expect(arrived.title).toContain(away.name);
+    const { data: there } = await db.from("units").select("location_id, moving_to").eq("id", Other.id).single();
+    expect(there).toEqual({ location_id: away.id, moving_to: null });
+    const { data: ended } = await db.from("unit_reservations").select("active, period").eq("id", moving!.moving_block!).maybeSingle();
+    // Ended now (or switched off if it had not started): no longer in the way of bookings.
+    const { parseRange } = await import("@/lib/booking/range");
+    expect(!ended?.active || parseRange(ended.period as string)!.to.getTime() <= Date.now() + 1000).toBe(true);
+  });
+});

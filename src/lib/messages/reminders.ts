@@ -8,6 +8,7 @@ import { moneyState } from "@/lib/booking/counter";
 import { facts, loadBooking } from "@/lib/booking/service";
 import { ownerEmail, sendEmail } from "./send";
 import { customerEmails, ownerEmails } from "./templates";
+import { inReminderHours } from "./quiet";
 
 /*
  * Scheduled reminders (spec 10), run every hour by the host's scheduler (vercel.json) or by
@@ -27,6 +28,8 @@ export async function runReminders(now = new Date()) {
   const settings = await getBookingSettings();
   const sent: Record<string, number> = { pickup_tomorrow: 0, return_soon: 0, overdue: 0, owner_overdue: 0, owner_next_affected: 0 };
   const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
+  // Customer reminders only 8:00 am to 9:00 pm Colombo; owner alerts any time.
+  const daytime = inReminderHours(now);
 
   // Pickup tomorrow: about 24 hours before (not for bookings made at the last minute).
   const { data: pickups } = await db
@@ -35,7 +38,7 @@ export async function runReminders(now = new Date()) {
     .eq("status", "confirmed")
     .gt("pickup_at", now.toISOString())
     .lte("pickup_at", new Date(now.getTime() + 24 * HOUR).toISOString());
-  for (const r of pickups ?? []) {
+  for (const r of daytime ? (pickups ?? []) : []) {
     if (new Date(r.pickup_at).getTime() - new Date(r.created_at).getTime() < 24 * HOUR) continue;
     if (await alreadySent(r.id, "pickup_tomorrow")) continue;
     const b = await loadBooking(r.code);
@@ -52,7 +55,7 @@ export async function runReminders(now = new Date()) {
     .eq("status", "picked_up")
     .gt("return_at", now.toISOString())
     .lte("return_at", new Date(now.getTime() + 3 * HOUR).toISOString());
-  for (const r of soon ?? []) {
+  for (const r of daytime ? (soon ?? []) : []) {
     if (await alreadySent(r.id, "return_soon")) continue;
     const b = await loadBooking(r.code);
     if (!b) continue;
@@ -69,7 +72,7 @@ export async function runReminders(now = new Date()) {
   for (const r of late ?? []) {
     const b = await loadBooking(r.code);
     if (!b) continue;
-    if (!(await alreadySent(r.id, "overdue"))) {
+    if (daytime && !(await alreadySent(r.id, "overdue"))) {
       await sendEmail({ ...customerEmails.overdue(facts(b)), template: "overdue", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
       sent.overdue++;
     }

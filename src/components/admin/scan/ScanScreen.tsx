@@ -5,18 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Checkbox, TextField } from "@/components/ui/Field";
+import { Checkbox, TextField, inputClass } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
-import { markReady, scanLookup, scanPrepare, scanStock, sendToMaintenance, stockSummary } from "@/app/admin/(app)/scan/actions";
+import { markReady, scanLookup, scanMove, scanPrepare, scanStock, sendToMaintenance, stockSummary } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
 
-type Mode = "lookup" | "prepare" | "stock";
+type Mode = "lookup" | "prepare" | "stock" | "move";
 
-export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMode: Mode; initialCode: string | null; canPrepare: boolean }) {
+export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }: { initialMode: Mode; initialCode: string | null; canPrepare: boolean; places?: { id: string; name: string }[] }) {
   const m = useMessages().admin.scan;
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -28,6 +28,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
   const [session, setSession] = useState<string>(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""));
   const [stock, setStock] = useState<Awaited<ReturnType<typeof stockSummary>>>(null);
   const [busy, setBusy] = useState(false);
+  const [moveTo, setMoveTo] = useState("");
   const soundRef = useRef(sound);
   useEffect(() => {
     soundRef.current = sound;
@@ -37,6 +38,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
     const input = { clientId: p.clientId, raw: p.raw, method: p.method, scannedAt: p.scannedAt };
     if (mode === "prepare") return scanPrepare(input);
     if (mode === "stock") return scanStock(session, input);
+    if (mode === "move") return scanMove(moveTo, input);
     return scanLookup(input);
   };
 
@@ -94,9 +96,9 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{m.title}</h1>
 
-      <div role="tablist" aria-label={m.title} className="grid grid-cols-3 gap-1 rounded-card border border-line bg-off-white p-1">
-        {(["lookup", "prepare", "stock"] as const)
-          .filter((x) => x !== "prepare" || canPrepare)
+      <div role="tablist" aria-label={m.title} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-off-white p-1 sm:grid-cols-4">
+        {(["lookup", "prepare", "stock", "move"] as const)
+          .filter((x) => (x !== "prepare" && x !== "move") || canPrepare)
           .map((x) => (
             <button
               key={x}
@@ -110,6 +112,19 @@ export function ScanScreen({ initialMode, initialCode, canPrepare }: { initialMo
           ))}
       </div>
       <p className="text-muted">{m.modeHelp[mode]}</p>
+      {mode === "move" && (
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">{m.moveTo}</span>
+          <select className={inputClass} value={moveTo} onChange={(e) => setMoveTo(e.currentTarget.value)}>
+            <option value="">{m.movePickPlace}</option>
+            {places.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(lost) || Boolean(shown)} />
       <WaitingNote n={queue.pending} />
@@ -258,10 +273,16 @@ function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => 
           </ButtonLink>
         </>
       )}
+      {n.kind === "moving" && <p>{fill(m.nextMoving, n)}</p>}
       {n.kind === "available" && (
         <>
           <p className="font-semibold text-success">{m.available}</p>
           <p>{n.nextBooking ? fill(m.nextBooking, { what: n.nextBooking }) : m.noNext}</p>
+          {r.bookHref && (
+            <ButtonLink href={r.bookHref} variant="secondary">
+              {m.startBooking}
+            </ButtonLink>
+          )}
           {form === "maint" ? (
             <div className="flex flex-col gap-3">
               <TextField label={m.maintReason} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />

@@ -1,0 +1,10 @@
+# Questions for the owner
+
+Small questions found while working on my own. For each one I chose the safest option and carried on. Tell me if you want any of them changed.
+
+## Task 1: checking the finished work
+
+1. **Admin screens were tested by automatic tests, not by tapping.** I can't sign in to the admin (I never type passwords), so pickup, scanning, return and deposit refund were checked by the database tests (`npm run test:rental`, `npm run test:scan`), not in a browser. Please do one test rental on your phone with a TEST label.
+2. **Test booking CFY-GV5B** (customer "Test Customer (DEMO)", 077 000 0009) was made through the website to test booking at phone size. It is marked DEMO, so `npm run demo:remove` removes it with the other demo data. It holds the demo Canon EOS R6 for 28–30 Dec until its hold runs out. You also got one "new request" email for it. You can ignore it.
+3. **Hold time wording.** The WhatsApp text says "we will reply by Fri 18 Dec 2:32am" because the hold lasts 24 hours from the booking. A reply time in the middle of the night may look odd. I left it as it is (it is a business rule, see business rules list).
+4. **Move between places.** A unit with any booking still to come at its current place cannot be moved. I chose this because customers collect gear at the place they booked. Tell me if you want moving to be allowed and the booking moved with it.

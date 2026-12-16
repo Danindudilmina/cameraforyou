@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { loadBooking } from "@/lib/booking/service";
-import { bookingScan, lookupScan, prepareScan, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
+import { bookingScan, lookupScan, moveScan, prepareScan, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
 
 /*
  * Scanning actions. Each one checks who is signed in, then the scan is checked and saved on the
@@ -38,6 +38,15 @@ export async function scanStock(session: string, input: unknown): Promise<ScanRe
   const p = scanInput.safeParse(input);
   if (!p.success || !z.uuid().safeParse(session).success) return bad(getMessages().admin.scan.unknown);
   return stockScan(me, session, p.data);
+}
+
+export async function scanMove(toId: string, input: unknown): Promise<ScanReply> {
+  const me = await requireStaff(["owner", "staff"]);
+  const p = scanInput.safeParse(input);
+  if (!p.success || !z.uuid().safeParse(toId).success) return bad(getMessages().admin.scan.movePickPlace);
+  const r = await moveScan(me, toId, p.data);
+  if (r.result === "sent" || r.result === "arrived") revalidatePath("/admin/calendar");
+  return r;
 }
 
 export async function stockSummary(session: string) {
