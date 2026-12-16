@@ -9,7 +9,7 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 - The owner is not a developer. Explain in plain English and give exact click-by-click steps when they must do something.
 - Build one phase at a time (spec section 14). Stop after each phase, say what to test, and wait for a go-ahead.
 - Business rules in spec section 7 are **not confirmed** until the owner says so. Do not choose between conflicting rules from older business documents; ask.
-- Older documents from Camera-Rental-Project.zip: `brand-and-contact-details.md` is out of date (amber colours are wrong). Documents 01, 02 and 05 are reference only. Never copy business documents into the site or code. Launch has three pickup places, each with its own gear: Moratuwa, Bambalapitiya (own branch) and Galle (owner decision, 16 Dec 2026).
+- Older documents from Camera-Rental-Project.zip: `brand-and-contact-details.md` is out of date (amber colours are wrong). Documents 01, 02 and 05 are reference only. Never copy business documents into the site or code. Launch has three pickup places, each with its own gear: Moratuwa, Bambalapitiya (own branch) and Galle, same hours, one common staff login (owner decisions, 16–17 Dec 2026).
 
 ## Product rules that never change
 - **Mobile first.** Design and test every screen at 360px first. If a choice helps desktop but hurts the phone, choose the phone. No sideways scrolling ever.
