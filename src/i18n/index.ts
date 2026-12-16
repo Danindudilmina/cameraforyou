@@ -14,7 +14,7 @@ function merge<T>(base: T, over: DeepPartial<T> | undefined): T {
   for (const key of Object.keys(over) as (keyof T & string)[]) {
     const b = (base as Record<string, unknown>)[key];
     const o = (over as Record<string, unknown>)[key];
-    out[key] = typeof b === "object" && b !== null ? merge(b, o as DeepPartial<typeof b>) : (o ?? b);
+    out[key] = typeof b === "object" && b !== null && !Array.isArray(b) ? merge(b, o as DeepPartial<typeof b>) : (o ?? b);
   }
   return out as T;
 }

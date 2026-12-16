@@ -1,0 +1,309 @@
+"use client";
+
+import { useId, useState, useTransition } from "react";
+import { CircleAlert, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Checkbox, inputClass } from "@/components/ui/Field";
+import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useMessages } from "@/i18n/client";
+import { cn } from "@/lib/cn";
+import { groupOrder, settingLayout, type Editor, type FieldDef, type SettingKey } from "@/lib/settings/definitions";
+import { saveSetting } from "./actions";
+
+export type SettingRow = { key: SettingKey; value: unknown; confirmed: boolean; updated_at: string };
+
+type Json = Record<string, unknown>;
+
+export function SettingsEditor({ rows, canEdit }: { rows: SettingRow[]; canEdit: boolean }) {
+  const t = useMessages().admin.settings;
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return (
+    <div className="flex flex-col gap-10">
+      {groupOrder.map((group) => {
+        const items = settingLayout.filter((s) => s.group === group && byKey.has(s.key));
+        if (!items.length) return null;
+        return (
+          <section key={group} aria-labelledby={`g-${group}`} className="flex flex-col gap-4">
+            <h2 id={`g-${group}`} className="text-xl font-bold">
+              {t.groups[group]}
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {items.map((s) => (
+                <SettingCard key={s.key} row={byKey.get(s.key)!} editor={s.editor} canEdit={canEdit} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function SettingCard({ row, editor, canEdit }: { row: SettingRow; editor: Editor; canEdit: boolean }) {
+  const t = useMessages().admin.settings;
+  const item = t.items[row.key];
+  const [value, setValue] = useState<unknown>(row.value);
+  const [confirmed, setConfirmed] = useState(row.confirmed);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+  const headingId = useId();
+  const dirty = JSON.stringify(value) !== JSON.stringify(row.value) || confirmed !== row.confirmed;
+
+  return (
+    <form
+      aria-labelledby={headingId}
+      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setResult(null);
+        start(async () => {
+          const r = await saveSetting(row.key, value, confirmed);
+          setResult(r.ok ? { ok: true, message: t.saved } : { ok: false, message: r.error });
+        });
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 id={headingId} className="font-sans text-base font-semibold [font-stretch:100%]">
+            {item.label}
+          </h3>
+          <StatusLabel tone={row.confirmed ? "success" : "neutral"}>{row.confirmed ? t.confirmed : t.notConfirmed}</StatusLabel>
+        </div>
+        <p className="text-sm text-muted">{item.help}</p>
+      </div>
+
+      <fieldset disabled={!canEdit || pending} className="flex flex-col gap-3">
+        <legend className="sr-only">{item.label}</legend>
+        <ValueEditor editor={editor} value={value} onChange={setValue} />
+      </fieldset>
+
+      {canEdit && (
+        <>
+          <Checkbox label={t.confirmBox} checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={pending} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.save} disabled={!dirty}>
+              {t.save}
+            </Button>
+            {result && (
+              <p role={result.ok ? "status" : "alert"} className={cn("flex items-start gap-1.5 text-sm font-medium", result.ok ? "text-success" : "text-danger")}>
+                {!result.ok && <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
+                {result.message}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
+function toInt(raw: string): number | string {
+  return /^\d+$/.test(raw) ? Number(raw) : raw;
+}
+
+function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useMessages().admin.settings;
+  const id = useId();
+
+  switch (editor.kind) {
+    case "number":
+      return <NumberInput id={id} label="" unit={t.units[editor.unit]} value={value} onChange={onChange} hideLabel />;
+
+    case "boolean":
+      return <Checkbox label={value ? "On" : "Off"} checked={Boolean(value)} onChange={(e) => onChange(e.currentTarget.checked)} />;
+
+    case "fixed":
+      return null;
+
+    case "object": {
+      const obj = (value ?? {}) as Json;
+      return (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+            {editor.fields.map((f) => (
+              <FieldInput key={f.path} field={f} value={obj[f.path]} onChange={(v) => onChange({ ...obj, [f.path]: v })} />
+            ))}
+          </div>
+          {editor.weekdays && (
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">{t.fields.days}</legend>
+              <div className="flex flex-wrap gap-2">
+                {t.weekdays.map((d, i) => {
+                  const day = i + 1;
+                  const days = (obj[editor.weekdays!] as number[]) ?? [];
+                  const on = days.includes(day);
+                  return (
+                    <label
+                      key={d}
+                      className="flex min-h-11 min-w-12 cursor-pointer items-center justify-center rounded-card border border-line px-2 font-medium has-checked:border-magenta has-checked:bg-magenta-tint has-focus-visible:outline-2 has-focus-visible:outline-magenta"
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={on}
+                        onChange={() =>
+                          onChange({ ...obj, [editor.weekdays!]: on ? days.filter((x) => x !== day) : [...days, day].sort() })
+                        }
+                      />
+                      {d}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      );
+    }
+
+    case "rows": {
+      const rows = (Array.isArray(value) ? value : []) as Json[];
+      return (
+        <div className="flex flex-col gap-3">
+          {rows.map((r, i) => (
+            <div key={i} className="flex flex-col gap-2 rounded-card border border-line p-3">
+              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+                {editor.fields.map((f) => (
+                  <FieldInput key={f.path} field={f} value={r[f.path]} onChange={(v) => onChange(rows.map((x, j) => (j === i ? { ...x, [f.path]: v } : x)))} />
+                ))}
+              </div>
+              <Button variant="danger" className="self-start" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+                <Trash2 aria-hidden className="size-4" /> {t.remove}
+              </Button>
+            </div>
+          ))}
+          <Button variant="secondary" className="self-start" onClick={() => onChange([...rows, editor.newRow])}>
+            <Plus aria-hidden className="size-4" /> {t.add}
+          </Button>
+        </div>
+      );
+    }
+
+    case "dates": {
+      const dates = (Array.isArray(value) ? value : []) as string[];
+      return <DatesEditor dates={dates} onChange={onChange} />;
+    }
+
+    case "choices": {
+      const chosen = (Array.isArray(value) ? value : []) as string[];
+      return (
+        <div className="flex flex-col">
+          {editor.options.map((o) => (
+            <Checkbox
+              key={o}
+              label={t.methods[o as keyof typeof t.methods] ?? o}
+              checked={chosen.includes(o)}
+              onChange={() => onChange(chosen.includes(o) ? chosen.filter((x) => x !== o) : [...chosen, o])}
+            />
+          ))}
+        </div>
+      );
+    }
+  }
+}
+
+function FieldInput({ field, value, onChange }: { field: FieldDef; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useMessages().admin.settings;
+  const id = useId();
+  const label = t.fields[field.label as keyof typeof t.fields];
+  if (field.kind === "number") return <NumberInput id={id} label={label} unit={field.unit ? t.units[field.unit] : undefined} value={value} onChange={onChange} />;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        type={field.kind === "time" ? "time" : "text"}
+        inputMode={field.kind === "text" ? field.inputMode : undefined}
+        className={inputClass}
+        value={String(value ?? "")}
+        onChange={(e) => onChange(e.currentTarget.value)}
+      />
+    </div>
+  );
+}
+
+function NumberInput({
+  id,
+  label,
+  unit,
+  value,
+  onChange,
+  hideLabel,
+}: {
+  id: string;
+  label: string;
+  unit?: string;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  hideLabel?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {!hideLabel && (
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+      )}
+      <div className="flex items-center gap-2">
+        {unit === "Rs" && <span className="text-muted">{unit}</span>}
+        <input
+          id={id}
+          aria-label={hideLabel ? unit : undefined}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          className={cn(inputClass, "w-28 tabular")}
+          value={String(value ?? "")}
+          onChange={(e) => onChange(toInt(e.currentTarget.value.trim()))}
+        />
+        {unit && unit !== "Rs" && <span className="text-muted">{unit}</span>}
+      </div>
+    </div>
+  );
+}
+
+function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unknown) => void }) {
+  const t = useMessages().admin.settings;
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  return (
+    <div className="flex flex-col gap-3">
+      {dates.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {dates.map((d) => (
+            <li key={d} className="flex items-center gap-1 rounded-card border border-line pl-3 tabular">
+              {d}
+              <button
+                type="button"
+                className="flex size-11 items-center justify-center text-danger"
+                aria-label={`${t.remove} ${d}`}
+                onClick={() => onChange(dates.filter((x) => x !== d))}
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-end gap-2">
+        <div className="flex flex-1 flex-col gap-1.5">
+          <label htmlFor={id} className="text-sm font-medium">
+            {t.fields.date}
+          </label>
+          <input id={id} type="date" className={inputClass} value={draft} onChange={(e) => setDraft(e.currentTarget.value)} />
+        </div>
+        <Button
+          variant="secondary"
+          disabled={!draft || dates.includes(draft)}
+          onClick={() => {
+            onChange([...dates, draft].sort());
+            setDraft("");
+          }}
+        >
+          <Plus aria-hidden className="size-4" /> {t.add}
+        </Button>
+      </div>
+    </div>
+  );
+}
