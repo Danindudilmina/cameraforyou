@@ -1,0 +1,76 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMessages } from "@/i18n/client";
+import { fill } from "@/i18n/fill";
+import { cn } from "@/lib/cn";
+import { AccountIcon, BookingIcon, GearIcon, HomeIcon } from "./icons";
+
+type Item = { href: string; label: string; Icon: typeof HomeIcon; badge?: number; badgeLabel?: string };
+
+/**
+ * Phone bottom bar: Home, Gear, Booking (with item count), Account.
+ * The current page is magenta with a filled icon. Hidden on desktop, and replaced by the
+ * main action bar on product, cart, checkout and handover screens.
+ */
+export function BottomNav({ bookingCount = 0, currentOverride }: { bookingCount?: number; currentOverride?: string }) {
+  const t = useMessages();
+  const pathname = usePathname();
+  const current = currentOverride ?? pathname;
+  const items: Item[] = [
+    { href: "/", label: t.nav.home, Icon: HomeIcon },
+    { href: "/gear", label: t.nav.gear, Icon: GearIcon },
+    {
+      href: "/cart",
+      label: t.nav.booking,
+      Icon: BookingIcon,
+      badge: bookingCount,
+      badgeLabel: fill(t.nav.bookingCount, { n: bookingCount }),
+    },
+    { href: "/account", label: t.nav.account, Icon: AccountIcon },
+  ];
+  const isCurrent = (href: string) => (href === "/" ? current === "/" : current.startsWith(href));
+
+  return (
+    <nav
+      aria-label={t.nav.mainNav}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <ul className="mx-auto grid h-14 max-w-content grid-cols-4">
+        {items.map(({ href, label, Icon, badge, badgeLabel }) => {
+          const active = isCurrent(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn("flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium", active ? "text-magenta" : "text-muted")}
+              >
+                <span className="relative">
+                  <Icon filled={active} className="size-6" />
+                  {badge ? (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-white tabular">
+                      <span aria-hidden>{badge}</span>
+                      <span className="sr-only">{badgeLabel}</span>
+                    </span>
+                  ) : null}
+                </span>
+                <span>{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Main action bar fixed to the bottom on phones. Replaces the bottom nav; only one bar at a time. */
+export function ActionBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
+      <div className="mx-auto flex max-w-content items-center gap-3">{children}</div>
+    </div>
+  );
+}

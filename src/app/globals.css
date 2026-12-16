@@ -77,6 +77,44 @@ textarea {
   font-size: max(16px, 1rem);
 }
 
+/* Booking confirmed: ring closes like a lens focusing, then the tick appears. */
+.cfy-confirm .cfy-confirm-ring {
+  stroke-dasharray: 214;
+  stroke-dashoffset: 214;
+  transform: rotate(-90deg);
+  transform-origin: 48px 48px;
+  animation: cfy-ring-close 520ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+}
+.cfy-confirm .cfy-confirm-tick {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: cfy-tick 260ms ease-out 480ms forwards;
+}
+@keyframes cfy-ring-close {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes cfy-tick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Bottom sheet slides up. */
+dialog.cfy-sheet[open] {
+  animation: cfy-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog.cfy-sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+@keyframes cfy-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -86,4 +124,12 @@ textarea {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Swipe rows: still scrollable, no grey bar. A visible button is always offered as well. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

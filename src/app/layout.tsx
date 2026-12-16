@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { archivo, inter, notoSinhala } from "./fonts";
+import { getMessages } from "@/i18n";
+import { I18nProvider } from "@/i18n/client";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +24,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} ${inter.variable} ${notoSinhala.variable}`}>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <I18nProvider messages={getMessages("en")}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }
