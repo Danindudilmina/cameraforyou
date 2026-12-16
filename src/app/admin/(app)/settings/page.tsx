@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { FileText, Mail, TriangleAlert } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settingKeys } from "@/lib/settings/definitions";
@@ -8,6 +8,8 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { SettingsEditor, type SettingRow } from "./SettingsEditor";
+import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
+import { launchChecks } from "@/lib/launch";
 
 // Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
 export const instant = false;
@@ -44,7 +46,20 @@ export default async function SettingsPage() {
             {getMessages().admin.messagesEditor.link}
           </Link>
         )}
+        {session.role === "owner" && (
+          <Link href="/admin/settings/policies" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+            <FileText aria-hidden className="size-5" />
+            {getMessages().admin.policiesEditor.link}
+          </Link>
+        )}
+        {session.role === "owner" && (
+          <Link href="/admin/settings/errors" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+            <TriangleAlert aria-hidden className="size-5" />
+            {getMessages().admin.errorsPage.link}
+          </Link>
+        )}
       </div>
+      {session.role === "owner" && <LaunchChecklist checks={await launchChecks()} />}
       <SettingsEditor rows={rows} canEdit={session.role === "owner"} />
     </div>
   );

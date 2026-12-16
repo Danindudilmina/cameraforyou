@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Landmark } from "lucide-react";
 import { getMessages } from "@/i18n";
+import { getPolicy } from "@/lib/policies";
 import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { itemLines, needsIdUpload, needsReview } from "@/lib/booking/service";
@@ -42,14 +42,8 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const r = t.checkout.review;
   const { b: code } = await searchParams;
   const [{ me, b, expired }, settings] = await Promise.all([getCheckoutBooking(code), getBookingSettings()]);
-  const { data: terms } = await createAdminClient()
-    .from("policy_versions")
-    .select("body_md, is_draft")
-    .eq("kind", "rental_terms")
-    .not("published_at", "is", null)
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const policy = await getPolicy("rental_terms");
+  const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
   const review = needsReview(me);
   const showIdStep = review && (needsIdUpload(me) || me.verification === "pending");
 

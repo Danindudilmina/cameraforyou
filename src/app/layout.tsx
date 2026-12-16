@@ -1,18 +1,27 @@
 import type { Metadata, Viewport } from "next";
 import { archivo, inter, notoSinhala } from "./fonts";
 import { getMessages } from "@/i18n";
+import { isLive } from "@/lib/launch";
+import { siteUrl } from "@/lib/booking/token";
 import { I18nProvider } from "@/i18n/client";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: "Camera For You: camera rental in Moratuwa",
-    template: "%s | Camera For You",
-  },
-  description: "Cameras, lenses and lighting to rent in Moratuwa. Capture it your way.",
-  // Preview builds stay out of search engines until launch (Phase 5).
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const live = await isLive();
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: {
+      default: "Camera For You: camera rental in Moratuwa",
+      template: "%s | Camera For You",
+    },
+    description: "Cameras, lenses and lighting to rent in Moratuwa. Choose your dates, see the price and book online.",
+    applicationName: "Camera For You",
+    appleWebApp: { capable: true, title: "Camera For You", statusBarStyle: "black" },
+    openGraph: { type: "website", siteName: "Camera For You", locale: "en_LK" },
+    // Search engines are kept out until launch (SITE_LIVE=true and no demo data).
+    robots: live ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

@@ -56,6 +56,8 @@ export const ownerEmails = {
   overdue: (b: BookingFacts, v: { customer: string; phone: string }) => build(e().owner.overdue, b, v),
   nextAffected: (b: BookingFacts, v: { customer: string; next: string }) => build(e().owner.nextAffected, b, v),
   extensionRequest: (b: BookingFacts, v: { customer: string; until: string; days: number; fee: string }) => build(e().owner.extensionRequest, b, v),
+  cardPaid: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.cardPaid, b, v),
+  cardProblem: (b: BookingFacts, v: { customer: string; amount: string; problem: string }) => build(e().owner.cardProblem, b, v),
 };
 
 export function refundText(amount: string | null): string {

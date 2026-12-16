@@ -7,6 +7,9 @@ import { business, whatsappLink } from "@/config/business";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ExtendRequest } from "@/components/site/ExtendRequest";
+import { PaymentWatch } from "@/components/site/PaymentWatch";
+import { cn } from "@/lib/cn";
+import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import {
@@ -66,6 +69,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
   const settings = await getBookingSettings();
   const s = b.status;
+  const cardReady = settings.payhereEnabled && payhereConfig() !== null;
   const paid = paidAdvance(b);
   const deadline = s === "awaiting_payment" ? b.paymentDueAt : b.holdExpiresAt;
   const done = sp.done === "1";
@@ -122,6 +126,20 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>
 
+      {s === "awaiting_payment" && sp.card === "1" && <PaymentWatch text={bt.card.checking} />}
+      {s === "awaiting_payment" && cardReady && (
+        <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+          <h2 className="font-semibold">{bt.card.title}</h2>
+          <p className="text-muted">{bt.card.intro}</p>
+          <a
+            href={`/booking/${b.code}/pay${kParam}`}
+            className={cn("flex min-h-13 items-center justify-center rounded-card px-4 font-semibold", bankReady ? "border-2 border-ink bg-surface text-ink hover:bg-off-white" : "bg-magenta text-white hover:bg-magenta-dark")}
+          >
+            {fill(bt.card.button, { amount: formatRs(b.advance - paid) })}
+          </a>
+        </section>
+      )}
+      {s === "awaiting_payment" && cardReady && bankReady && <h2 className="font-semibold">{bt.card.or}</h2>}
       {s === "awaiting_payment" &&
         (bankReady ? (
           <BankPay

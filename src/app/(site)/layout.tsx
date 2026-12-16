@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
@@ -56,6 +57,17 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               </a>
             </div>
           </div>
+          <nav aria-label={t.policies.footer} className="mx-auto flex max-w-content flex-wrap gap-x-6 border-t border-white/15 px-4 py-4 text-sm sm:px-6">
+            <Link href="/terms" className="flex min-h-11 items-center text-white/80 underline-offset-4 hover:underline">
+              {t.policies.titles.rental_terms}
+            </Link>
+            <Link href="/cancellation-policy" className="flex min-h-11 items-center text-white/80 underline-offset-4 hover:underline">
+              {t.policies.titles.cancellation}
+            </Link>
+            <Link href="/privacy" className="flex min-h-11 items-center text-white/80 underline-offset-4 hover:underline">
+              {t.policies.titles.privacy}
+            </Link>
+          </nav>
         </footer>
       </SiteChrome>
     </DatesProvider>

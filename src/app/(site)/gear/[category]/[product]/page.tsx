@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/site/JsonLd";
+import { siteUrl } from "@/lib/booking/token";
 import { notFound } from "next/navigation";
 import { CircleCheck, CircleX, MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
@@ -80,8 +82,28 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
   const matches = worksWith(p, all);
   const specs = Object.entries(p.specs);
 
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: p.name,
+    ...(p.summary ? { description: p.summary } : {}),
+    ...(p.brandName ? { brand: { "@type": "Brand", name: p.brandName } } : {}),
+    ...(p.images[0] ? { image: p.images.map((i) => i.src) } : {}),
+    category: p.categoryName,
+    offers: {
+      "@type": "Offer",
+      url: `${siteUrl()}/gear/${p.categorySlug}/${p.slug}`,
+      priceCurrency: "LKR",
+      price: p.dailyPrice,
+      priceSpecification: { "@type": "UnitPriceSpecification", price: p.dailyPrice, priceCurrency: "LKR", unitCode: "DAY", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "DAY" } },
+      businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
+      seller: { "@type": "LocalBusiness", name: "Camera For You" },
+    },
+  };
+
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-2 pb-10 sm:px-6 md:pt-6">
+      {!p.isDemo && <JsonLd data={productLd} />}
       <ProductTopBar productId={p.id} name={p.name} backHref={`/gear/${p.categorySlug}`} backLabel={p.categoryName} />
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">

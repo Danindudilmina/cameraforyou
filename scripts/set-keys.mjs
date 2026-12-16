@@ -100,6 +100,19 @@ if (!already("RESEND_API_KEY")) {
   if (resend) console.log("  Got it.\n");
 }
 
+// Card payments (PayHere). Optional: press Return to skip until the merchant account is ready.
+let payId = null;
+let paySecret = null;
+if (!already("PAYHERE_MERCHANT_ID")) {
+  payId = await askUntil("Card payments: PayHere Merchant ID (numbers only), or press Return to skip: ", (v) =>
+    !v || /^\d{4,12}$/.test(v) ? null : "it should be numbers only.",
+  );
+  if (payId) {
+    paySecret = await askUntil("PayHere Merchant Secret for this website's domain: ", (v) => (v.length >= 8 ? null : "it looks too short."));
+    console.log("  Got it.\n");
+  }
+}
+
 const set = (key, value) => {
   const line = `${key}=${value}`;
   const re = new RegExp(`^${key}=.*$`, "m");
@@ -113,6 +126,12 @@ if (resend) {
   // Until the cameraforyou.lk domain is bought and verified in Resend, use Resend's test sender.
   // It only delivers to the email address the Resend account was made with.
   if (!current("EMAIL_FROM")) set("EMAIL_FROM", "Camera For You <onboarding@resend.dev>");
+}
+if (payId && paySecret) {
+  set("PAYHERE_MERCHANT_ID", payId);
+  set("PAYHERE_MERCHANT_SECRET", paySecret);
+  // Test (sandbox) mode until the owner says the live account is approved.
+  if (!current("PAYHERE_SANDBOX")) set("PAYHERE_SANDBOX", "true");
 }
 writeFileSync(FILE, text);
 

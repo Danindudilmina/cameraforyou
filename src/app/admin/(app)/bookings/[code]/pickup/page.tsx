@@ -54,7 +54,7 @@ export default async function PickupPage({ params }: PageProps<"/admin/bookings/
     await db.from("audit_log").insert({ actor_id: me.userId, action: "id.view", entity: "identity_documents", entity_id: doc.id, details: { booking: b.code, at: "pickup" } });
   }
 
-  const { data: terms } = await db.from("bookings").select("policy_versions (version, body, is_draft)").eq("id", b.id).single();
+  const { data: terms } = await db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single();
   const tv = Array.isArray(terms?.policy_versions) ? terms.policy_versions[0] : terms?.policy_versions;
   const due = pickupDue(b);
 
@@ -66,7 +66,7 @@ export default async function PickupPage({ params }: PageProps<"/admin/bookings/
       id={doc ? { type: t.admin.bookings.idType[doc.doc_type as "nic" | "passport"], photos } : null}
       money={{ balance: due.balance, deposit: due.deposit, depositTotal: b.depositTotal }}
       isOwner={me.role === "owner"}
-      terms={{ version: tv?.version ?? 1, body: tv?.body ?? "", draft: tv?.is_draft ?? true }}
+      terms={{ version: tv?.version ?? 1, body: tv?.body_md ?? "", draft: tv?.is_draft ?? true }}
     />
   );
 }

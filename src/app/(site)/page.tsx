@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Aperture, BatteryCharging, Camera, Zap } from "lucide-react";
 import { getMessages } from "@/i18n";
+import { JsonLd } from "@/components/site/JsonLd";
+import { siteUrl } from "@/lib/booking/token";
 import { business, whatsappLink } from "@/config/business";
 import { CameraIcon } from "@/components/brand/Logo";
 import { WhatsAppIcon } from "@/components/layout/icons";
@@ -24,8 +26,33 @@ export default async function Home() {
   const [catalogue, settings] = await Promise.all([getCatalogue(), getPublicSettings()]);
   const popular = catalogue.products.filter((p) => p.popular);
 
+  const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const localBusiness = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: business.name,
+    description: "Camera, lens and lighting rental in Moratuwa, Sri Lanka.",
+    url: siteUrl(),
+    telephone: business.phoneE164,
+    email: business.email,
+    image: `${siteUrl()}/opengraph-image.png`,
+    address: { "@type": "PostalAddress", addressLocality: "Moratuwa", addressCountry: "LK" },
+    ...(business.mapUrl ? { hasMap: business.mapUrl } : {}),
+    sameAs: [business.instagram, business.tiktok],
+    openingHoursSpecification: [
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: settings.rules.openDays.map((d) => dayNames[d - 1]),
+        opens: hm(settings.rules.opensAt),
+        closes: hm(settings.rules.closesAt),
+      },
+    ],
+  };
+
   return (
     <>
+      <JsonLd data={localBusiness} />
       {/* Hero: black, white text, the camera icon beside the title; the date panel never sits under the logo */}
       <section className="bg-black text-white">
         <div className="mx-auto grid max-w-content gap-5 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-[1fr_420px] md:items-center md:gap-10 md:py-16">

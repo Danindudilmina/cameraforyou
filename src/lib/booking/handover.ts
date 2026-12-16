@@ -121,7 +121,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
 
   // Agreement PDF: built, stored privately, emailed. A failure here never undoes the pickup.
   try {
-    const { data: terms } = await db.from("bookings").select("policy_versions (version, body, is_draft)").eq("id", b.id).single();
+    const { data: terms } = await db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single();
     const tv = Array.isArray(terms?.policy_versions) ? terms.policy_versions[0] : terms?.policy_versions;
     const { data: sig } = await db.storage.from("signatures").download(v.signaturePath);
     const { data: idDoc } = await db.from("identity_documents").select("doc_type").eq("customer_id", b.customer.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -143,7 +143,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
         depositNote: v.lowerDeposit ? `Deposit lowered from ${formatRs(b.depositTotal)}: ${v.lowerDeposit.reason}` : null,
       },
       condition: { marks: v.marks ?? null, photos: v.photos.length },
-      terms: { version: tv?.version ?? 1, body: tv?.body ?? "", draft: tv?.is_draft ?? true },
+      terms: { version: tv?.version ?? 1, body: tv?.body_md ?? "", draft: tv?.is_draft ?? true },
       signaturePng: sig ? new Uint8Array(await sig.arrayBuffer()) : null,
       signedAt: new Date(),
       staffName: me.fullName ?? "Camera For You",

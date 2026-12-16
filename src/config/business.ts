@@ -13,8 +13,8 @@ export const business = {
   instagram: "https://www.instagram.com/cameraforyou.lk",
   tiktok: "https://www.tiktok.com/@cameraforyou.lk",
   area: "Moratuwa, Sri Lanka",
-  /** Google Maps link to the pickup point. Not known yet: the map link stays hidden until the owner gives it. */
-  mapUrl: null as string | null,
+  /** Google Maps link to the pickup point (from the owner, 2026-12-16). */
+  mapUrl: "https://maps.app.goo.gl/ZKVEvhJ5mZoE72Sn8" as string | null,
 };
 
 /** One-tap WhatsApp link with a message already written. */
