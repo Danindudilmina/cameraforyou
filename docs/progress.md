@@ -26,3 +26,10 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - Partner-only scanning: no partners now (Galle is our own branch).
 
 **Next:** Task 2, business rules list.
+
+## Task 2: business rules list — done
+
+**Done:** `docs/business-rules-to-confirm.md`: every rule the site uses now, as a tick list with its current value. No values changed.
+**Worth your attention:** Saturday is set as **closed** in Settings (the plan said open daily).
+**Tested:** values read straight from the live Settings.
+**Next:** Task 3, Reports.

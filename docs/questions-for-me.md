@@ -8,3 +8,7 @@ Small questions found while working on my own. For each one I chose the safest o
 2. **Test booking CFY-GV5B** (customer "Test Customer (DEMO)", 077 000 0009) was made through the website to test booking at phone size. It is marked DEMO, so `npm run demo:remove` removes it with the other demo data. It holds the demo Canon EOS R6 for 28–30 Dec until its hold runs out. You also got one "new request" email for it. You can ignore it.
 3. **Hold time wording.** The WhatsApp text says "we will reply by Fri 18 Dec 2:32am" because the hold lasts 24 hours from the booking. A reply time in the middle of the night may look odd. I left it as it is (it is a business rule, see business rules list).
 4. **Move between places.** A unit with any booking still to come at its current place cannot be moved. I chose this because customers collect gear at the place they booked. Tell me if you want moving to be allowed and the booking moved with it.
+
+## Task 2: business rules
+
+5. **Saturday is closed in Settings.** The original plan said open daily. I did not change it. Please check it in the business rules list.
