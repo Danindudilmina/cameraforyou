@@ -38,8 +38,9 @@ async function all<T>(make: (db: Db) => { range: (a: number, b: number) => Promi
 export async function loadReports(range: ReportRange, now = new Date()) {
   const months = lastMonths(now, range);
   const since = new Date(Date.UTC(Number(months[0].slice(0, 4)), Number(months[0].slice(5)) - 1, 1) - 6 * 3_600_000).toISOString();
+  const inRangeAlert = (at: string) => at >= since;
 
-  const [payments, bookings, items, units] = await Promise.all([
+  const [payments, bookings, items, units, alerts] = await Promise.all([
     all<PaymentRow>((db) => db.from("payments").select("kind, method, amount, status, created_at, booking_id").order("created_at")),
     all<BookingRow & { charged_days: number; customers: { full_name: string } | null }>((db) =>
       db.from("bookings").select("id, code, status, created_at, pickup_at, rental_fee, charged_days, is_demo, customers (full_name)").order("created_at"),
@@ -48,7 +49,19 @@ export async function loadReports(range: ReportRange, now = new Date()) {
     all<{ id: string; serial_number: string; label: string | null; short_code: string | null; purchase_cost: number | null; archived_at: string | null; products: { name: string } | null; locations: { name: string } | null }>(
       (db) => db.from("units").select("id, serial_number, label, short_code, purchase_cost, archived_at, products (name), locations!location_id (name)").order("id"),
     ),
+    all<{ product_id: string; created_at: string; notified_at: string | null; products: { name: string } | null }>((db) =>
+      db.from("availability_alerts").select("product_id, created_at, notified_at, products (name)").order("created_at"),
+    ),
   ]);
+  // Gear people wanted but found booked out ("tell me when it's free" requests in the period).
+  const askedBy = new Map<string, { product: string; asked: number; told: number }>();
+  for (const a of alerts.filter((x) => inRangeAlert(x.created_at))) {
+    const row = askedBy.get(a.product_id) ?? { product: a.products?.name ?? "", asked: 0, told: 0 };
+    row.asked++;
+    if (a.notified_at) row.told++;
+    askedBy.set(a.product_id, row);
+  }
+  const wanted = [...askedBy.values()].sort((a, b) => b.asked - a.asked || a.product.localeCompare(b.product));
 
   const inRange = (at: string) => at >= since;
   const income = incomeByMonth(payments.filter((p) => inRange(p.created_at)), months);
@@ -75,6 +88,7 @@ export async function loadReports(range: ReportRange, now = new Date()) {
     bookings: bookingMonths,
     use,
     deposits,
+    wanted,
     hasDemo: bookings.some((b) => b.is_demo),
     totals: {
       income: income.reduce((n, m) => n + m.income, 0),

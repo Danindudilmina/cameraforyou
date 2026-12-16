@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
+import { freeAlertsSoon } from "@/lib/alerts";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
@@ -54,6 +55,8 @@ export async function endBlock(id: string, cost: number | null): Promise<Result>
   const db = createAdminClient();
   const { error } = await db.rpc("end_unit_block", { p_reservation: id, p_cost: cost, p_notes: null });
   if (error) return { ok: false, error: error.message };
+  const { data: r } = await db.from("unit_reservations").select("units (product_id)").eq("id", id).maybeSingle();
+  freeAlertsSoon([(Array.isArray(r?.units) ? r?.units[0] : r?.units)?.product_id]);
   await db.from("audit_log").insert({ actor_id: me.userId, action: "unit.back_in_service", entity: "unit_reservations", entity_id: id, details: { cost } });
   revalidatePath("/admin/calendar");
   return { ok: true };

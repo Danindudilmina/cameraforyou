@@ -13,6 +13,7 @@ import { clashFor, priceForDates } from "@/lib/booking/changes";
 import { moneyState } from "@/lib/booking/counter";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails } from "@/lib/messages/templates";
+import { freeAlertsSoon } from "@/lib/alerts";
 
 /*
  * Counter actions: each checks the role on the server, loads the booking fresh, and records who
@@ -87,6 +88,7 @@ export async function markNoShow(code: string, why: string): Promise<Result> {
   if (!b || b.status !== "confirmed" || new Date(b.pickupAt) > new Date()) return { ok: false, error: "Only a booking whose pickup time has passed can be a no-show." };
   const { error } = await createAdminClient().rpc("move_booking", { p_booking: b.id, p_to: "no_show", p_by: me.userId, p_reason: why.trim().slice(0, 300) });
   if (error) return { ok: false, error: error.message };
+  freeAlertsSoon(b.items.map((i) => i.productId));
   await audit(me.userId, "booking.no_show", code, { reason: why.trim() });
   refresh(code);
   return { ok: true };

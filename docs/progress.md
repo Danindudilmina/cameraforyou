@@ -113,3 +113,46 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - Test coupon DEMOTEST10, now switched off. Coupons have no DEMO marker, so `demo:remove` does not remove it; it is harmless while off.
 
 **Next:** Task 6, "Tell me when it's free" alerts.
+
+## Task 6: "Tell me when it's free" alerts — done (switch OFF)
+
+**Done**
+- When gear is **not free on the customer's dates**, the gear page shows **Tell me when it's free**. A bottom sheet asks for a WhatsApp number and/or an email, for the dates and place they chose.
+  - The WhatsApp tick **starts unticked**; the customer must tick it.
+  - It says plainly that the gear is not held for them.
+  - At most 10 waiting alerts per number/email. Asking twice for the same thing doesn't make a second alert.
+- **Checked straight away when gear frees up**, without waiting for the daily job:
+  - customer cancels
+  - owner rejects or cancels
+  - no-show
+  - items checked in
+  - return finished
+  - repair/block ended
+- The daily job checks again as a safety net (e.g. bookings that ran out of time).
+- Each alert is sent **once**:
+  - by email straight away, if they gave one
+  - by WhatsApp: it appears on **Today → "Gear free again: tell these customers"** with **Open in WhatsApp**, **Mark sent** and **Not needed**. Free one-tap wa.me only, nothing automatic.
+- The message only says the item, dates, place and a link. No customer details.
+- **Reports** now has **Wanted but booked out**: gear people asked about, how often, and how often it freed up. Comes with a CSV.
+
+**Tested**
+- New database test on DEMO gear (cleans up after itself):
+  - booked out: nothing sent
+  - repair ended: one email + one WhatsApp waiting on Today
+  - run again: nothing sent twice
+- All 18 database tests pass. One older scan test was made sturdier: it had assumed its own booking was the only one on that camera.
+- In the browser at 360px (switch on, then off again):
+  - The button appears under "Not free on your dates".
+  - Number without the tick: red message asking to tick it.
+  - With the tick: "Done. We'll tell you…"
+- The "Gear free again" list is fine at 360px (dev preview page; I can't sign in to the admin).
+- Type check, lint, 154 unit tests, security, full rental and double-booking race all pass.
+
+**Not tested**
+- The Today list while signed in.
+- A real email arriving (email sending isn't connected to a domain yet).
+
+**Left behind on purpose**
+- One test alert for Canon EOS R6 (DEMO), number 077 000 0009. It goes away with `npm run demo:remove`.
+
+**Next:** Task 7, Gear finder.

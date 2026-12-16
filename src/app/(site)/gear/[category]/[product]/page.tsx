@@ -18,6 +18,9 @@ import { ProductTopBar } from "@/components/site/ProductTopBar";
 import { ProductGallery } from "@/components/site/ProductGallery";
 import { ProductDatesButton, ProductDatesLine } from "@/components/site/ProductDateActions";
 import { GearGrid, GearGridSkeleton, nextFreeLabel, productHref } from "@/components/site/GearGrid";
+import { FreeAlert } from "@/components/site/FreeAlert";
+import { getFeatures } from "@/lib/features";
+import { getChosenPlace } from "@/lib/catalogue/data";
 
 async function findProduct(category: string, slug: string): Promise<{ product: ProductDetail; all: ProductDetail[] } | null> {
   const { products } = await getCatalogue();
@@ -268,6 +271,11 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
             {t.product.notFreeOnDates}
           </p>
           <p className="text-muted">{nextFreeLabel(a)}</p>
+          {(await getFeatures()).free_alerts && (
+            <div className="mt-2">
+              <FreeAlert productId={p.id} item={p.name} from={fromText} to={toText} place={(await getChosenPlace()).name} />
+            </div>
+          )}
         </div>
       )}
       <ProductDatesLine productName={p.name} busyDays={busyDays} from={fromText} to={toText} />

@@ -13,6 +13,7 @@ import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, windowD
 import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
 import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, siteUrl, tokenMatches } from "./token";
+import { freeAlertsSoon } from "@/lib/alerts";
 
 export type BookingStatus =
   | "held" | "awaiting_review" | "awaiting_payment" | "payment_review" | "confirmed"
@@ -403,6 +404,7 @@ export async function cancelByCustomer(b: BookingView, settings: BookingSettings
   const db = createAdminClient();
   const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "cancelled", p_by: b.customer.authUserId, p_reason: "Cancelled by customer" });
   if (error) return { ok: false, refund: 0 };
+  freeAlertsSoon(b.items.map((i) => i.productId));
   if (r.amount > 0) {
     // Money owed back: a pending refund the owner confirms once it is sent.
     await db.from("payments").insert({

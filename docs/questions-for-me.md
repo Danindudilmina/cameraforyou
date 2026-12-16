@@ -29,3 +29,8 @@ Small questions found while working on my own. For each one I chose the safest o
 11. **Coupon and long-rental discount together.** A coupon comes off the price *after* the long-rental discount, and the minimum spend is checked on that price. Tell me if coupons should not combine with the long-rental discount.
 12. **Coupon codes are letters and numbers only** (no dashes). Customers can type spaces or dashes and it still works.
 13. **Test coupon DEMOTEST10** is in your list, switched off. You can leave it or ignore it.
+
+## Task 6: "Tell me when it's free"
+
+14. **Email alerts go out at any hour** (they're triggered by a cancellation or return, not a reminder). WhatsApp ones wait on Today for staff to send. Tell me if emails should also wait until 8 am.
+15. **Alerts stop an hour before the pickup time** the customer asked for: there's no point telling them later.

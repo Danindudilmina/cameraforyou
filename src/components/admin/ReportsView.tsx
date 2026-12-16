@@ -99,6 +99,19 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
         )}
       </Section>
 
+      {r.wanted.length > 0 && (
+        <Section title={t.wanted.title} help={t.wanted.help} csvHref={csv("wanted")} csvLabel={t.csv}>
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+            {r.wanted.slice(0, 20).map((w) => (
+              <li key={w.product} className="flex items-baseline justify-between gap-3 px-4 py-3">
+                <span className="min-w-0 font-semibold break-words">{w.product}</span>
+                <span className="shrink-0 text-sm text-muted tabular">{fill(t.wanted.line, { asked: w.asked, told: w.told })}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section title={t.deposits.title} help={t.deposits.help} csvHref={csv("deposits")} csvLabel={t.csv}>
         {r.deposits.length === 0 ? (
           <p className="text-muted">{t.deposits.none}</p>

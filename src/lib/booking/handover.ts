@@ -14,6 +14,7 @@ import { facts, type BookingView } from "./service";
 import { lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
 import { confirmedScans } from "@/lib/scan/service";
+import { freeAlertsSoon } from "@/lib/alerts";
 
 /*
  * Pickup and return (spec 11). The browser sends what was ticked, photographed and signed;
@@ -264,6 +265,7 @@ export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unk
     const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "returned", p_by: me.userId, p_reason: "Returned" });
     if (error) return { ok: false, error: error.message };
   }
+  freeAlertsSoon(back.map((i) => i.productId));
   await audit(me.userId, remaining.length ? "handover.part_return" : "handover.check_in", b.code, { at, items: back.length, lost: lostIds.length, still: remaining.map((i) => i.shortCode ?? i.serial), timeCorrected: v.returnedAt });
 
   const line = (i: (typeof out)[number]) => `- ${i.name}${i.shortCode ? ` (${i.shortCode})` : ""}`;
@@ -387,6 +389,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   const pendingBack = s.entries.some((e) => e.kind === "deposit_out" && e.method === "bank_transfer") || b.payments.some((x) => x.status === "pending" && (x.kind === "refund" || x.kind === "deposit_out"));
   if (!pendingBack) await db.rpc("move_booking", { p_booking: b.id, p_to: "closed", p_by: me.userId, p_reason: "Deposit settled" });
 
+  freeAlertsSoon(b.items.map((i) => i.productId));
   await audit(me.userId, "handover.return", b.code, { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, damages: v.damages.length, ...s });
   await sendEmail({
     ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod) }),

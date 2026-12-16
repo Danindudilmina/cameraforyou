@@ -9,6 +9,7 @@ import { facts, loadBooking } from "@/lib/booking/service";
 import { ownerEmail, sendEmail } from "./send";
 import { customerEmails, ownerEmails } from "./templates";
 import { inReminderHours } from "./quiet";
+import { checkFreeAlerts } from "@/lib/alerts";
 
 /*
  * Scheduled reminders (spec 10), run every hour by the host's scheduler (vercel.json) or by
@@ -92,5 +93,7 @@ export async function runReminders(now = new Date()) {
     await sendEmail({ ...ownerEmails.nextAffected({ ...facts(b), link: adminLink(b.code) }, { customer: b.customer.fullName, next: x.blocked_by }), template, to: ownerEmail(), bookingId: b.id });
     sent.owner_next_affected++;
   }
+  // Safety net for "tell me when it's free" (e.g. bookings that ran out of time on their own).
+  sent.free_again = await checkFreeAlerts();
   return sent;
 }

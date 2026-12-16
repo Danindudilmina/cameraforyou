@@ -10,6 +10,7 @@ import { windowDeadline } from "@/lib/booking/rules";
 import { facts, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
+import { freeAlertsSoon } from "@/lib/alerts";
 
 /*
  * Owner and staff decisions on bookings. Every action checks the role on the server, records who
@@ -73,6 +74,7 @@ export async function rejectBooking(code: string, why: string, idProblem: boolea
   if (!b || b.status !== "awaiting_review") return { ok: false, error: "This booking is no longer waiting for a decision." };
   const { error } = await move(b.id, "rejected", me.userId, r.data);
   if (error) return { ok: false, error: error.message };
+  freeAlertsSoon(b.items.map((i) => i.productId));
   if (idProblem) {
     const db = createAdminClient();
     await db
@@ -147,6 +149,7 @@ export async function cancelByUs(code: string, why: string): Promise<Result> {
   if (!b || !["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(b.status)) return { ok: false, error: "This booking can't be cancelled now." };
   const { error } = await move(b.id, "cancelled", me.userId, r.data);
   if (error) return { ok: false, error: error.message };
+  freeAlertsSoon(b.items.map((i) => i.productId));
   const paid = paidAdvance(b);
   if (paid > 0) {
     await createAdminClient().from("payments").insert({

@@ -6,7 +6,8 @@ import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
-import { stillNeeded } from "@/lib/messages/whatsapp";
+import { stillNeeded, waLink } from "@/lib/messages/whatsapp";
+import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -108,6 +109,7 @@ export default async function TodayPage() {
   const waByBooking = new Map<string, { name: string; demo: boolean; labels: string[] }>();
   for (const m of waTodo ?? []) {
     const b = one(m.bookings);
+    if (m.template === "free_again" && !b) continue; // listed on its own below
     if (!b || !stillNeeded(m.template, b.status)) continue;
     const g = waByBooking.get(b.code) ?? { name: one(b.customers)?.full_name ?? "", demo: Boolean(b.is_demo), labels: [] as string[] };
     g.labels.push(labels[m.template] ?? m.template);
@@ -146,9 +148,24 @@ export default async function TodayPage() {
     { title: a.prepare, lines: prepare, empty: a.none },
   ];
 
+  // "Tell me when it's free": WhatsApp messages with no booking yet.
+  const { data: freeAgain } = await db
+    .from("message_log")
+    .select("id, recipient, body, status")
+    .eq("channel", "whatsapp")
+    .eq("template", "free_again")
+    .in("status", ["queued", "opened"])
+    .order("created_at")
+    .limit(50);
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-3xl font-bold">{a.title}</h1>
+      {(freeAgain ?? []).length > 0 && (
+        <FreeAgainQueue
+          rows={(freeAgain ?? []).map((m) => ({ id: m.id, phone: m.recipient, body: m.body ?? "", href: waLink(m.recipient, m.body ?? ""), opened: m.status === "opened" }))}
+        />
+      )}
       {sections.map((s) => (
         <section key={s.title} className="flex flex-col gap-2">
           <h2 className="text-xl font-bold">
