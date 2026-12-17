@@ -11,7 +11,7 @@ import { CART_COOKIE, isKitLine, parseCart, type CartLine } from "./cart";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { getFeatures } from "@/lib/features";
 import { unitsNeeded } from "@/lib/kits";
-import { checkCoupon, cleanCode, type Coupon, type CouponCheck } from "@/lib/coupons";
+import { chooseDiscount, cleanCode, type Coupon, type CouponCheck } from "@/lib/coupons";
 
 export const COUPON_COOKIE = "cfy_coupon";
 import { advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
@@ -87,6 +87,8 @@ export type Quote = {
   coupon: QuoteCoupon | null;
   /** A code was entered but can't be used: why. */
   couponProblem: { code: string; reason: Extract<CouponCheck, { ok: false }>["reason"] | "unknown" } | null;
+  /** Coupon or long-rental discount, whichever saves more: which one the customer got, when it matters. */
+  couponNote: { code: string; kept: "coupon" | "longRental" } | null;
   days: number;
   rentalFee: number;
   fullPrice: number;
@@ -107,11 +109,11 @@ export const getCouponCode = cache(async (): Promise<string | null> => {
 /** A coupon by code, with how many live bookings use it now (server key: coupons are private). */
 export async function findCoupon(code: string): Promise<{ coupon: Coupon; usedBy: number } | null> {
   const db = createAdminClient();
-  const { data } = await db.from("coupons").select("id, code, kind, value, valid_from, valid_to, max_uses, min_spend, active").eq("code", code).maybeSingle();
+  const { data } = await db.from("coupons").select("id, code, kind, value, valid_from, valid_to, max_uses, min_spend, active, can_combine").eq("code", code).maybeSingle();
   if (!data) return null;
   const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", data.id).not("status", "in", "(expired,rejected,cancelled)");
   return {
-    coupon: { id: data.id, code: data.code, kind: data.kind as Coupon["kind"], value: data.value, validFrom: data.valid_from, validTo: data.valid_to, maxUses: data.max_uses, minSpend: data.min_spend, active: data.active },
+    coupon: { id: data.id, code: data.code, kind: data.kind as Coupon["kind"], value: data.value, validFrom: data.valid_from, validTo: data.valid_to, maxUses: data.max_uses, minSpend: data.min_spend, active: data.active, canCombine: data.can_combine },
     usedBy: count ?? 0,
   };
 }
@@ -185,18 +187,36 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: row.deposit * l.qty, shortOf: short?.product.name ?? null, ok: !short };
   });
 
-  const beforeCoupon = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
+  const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
+  let beforeCoupon = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
   let coupon: QuoteCoupon | null = null;
   let couponProblem: Quote["couponProblem"] = null;
+  let couponNote: Quote["couponNote"] = null;
   const code = features.coupons ? await getCouponCode() : null;
   if (code && beforeCoupon > 0) {
     const found = await findCoupon(code);
-    const check = found ? checkCoupon(found.coupon, beforeCoupon, found.usedBy, new Date()) : null;
-    if (found && check?.ok) coupon = { id: found.coupon.id, code: found.coupon.code, amount: check.amount };
-    else couponProblem = { code, reason: check && !check.ok ? check.reason : "unknown" };
+    const choice = found ? chooseDiscount(found.coupon, fullPrice, beforeCoupon, found.usedBy, new Date()) : null;
+    if (!found || !choice) couponProblem = { code, reason: "unknown" };
+    else if (choice.use === "none") couponProblem = { code, reason: choice.reason };
+    else if (choice.use === "longRental") couponNote = { code: found.coupon.code, kept: "longRental" };
+    else {
+      coupon = { id: found.coupon.id, code: found.coupon.code, amount: choice.amount };
+      if (choice.dropLongRental) {
+        // The coupon saves more: every line goes back to its full price, then the coupon comes off.
+        couponNote = { code: found.coupon.code, kept: "coupon" };
+        for (const l of lines) {
+          l.price = rentalPrice(l.product.dailyPrice, days, []);
+          l.lineTotal = l.price.total * l.qty;
+        }
+        for (const l of kitLines) {
+          l.price = rentalPrice(l.kit.dailyPrice, days, []);
+          l.lineTotal = l.price.total * l.qty;
+        }
+        beforeCoupon = fullPrice;
+      }
+    }
   }
   const rentalFee = beforeCoupon - (coupon?.amount ?? 0);
-  const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
   const depositTotal = lines.reduce((n, l) => n + l.deposit, 0) + kitLines.reduce((n, l) => n + l.deposit, 0);
   const advance = advanceAmount(rentalFee, s.advance);
   const count = lines.length + kitLines.length;
@@ -205,6 +225,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     kits: kitLines,
     coupon,
     couponProblem,
+    couponNote,
     days,
     rentalFee,
     fullPrice,

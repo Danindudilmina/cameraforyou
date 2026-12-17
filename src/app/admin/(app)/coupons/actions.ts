@@ -23,6 +23,7 @@ const couponInput = z.object({
   maxUses: optInt(100_000),
   minSpend: z.union([z.literal("").transform(() => 0), z.coerce.number().int().min(0).max(100_000_000)]),
   active: z.boolean(),
+  canCombine: z.boolean(),
   note: z.string().trim().max(300),
 });
 export type CouponInput = z.input<typeof couponInput>;
@@ -48,6 +49,7 @@ export async function saveCoupon(raw: CouponInput): Promise<CouponResult> {
     max_uses: v.maxUses,
     min_spend: v.minSpend,
     active: v.active,
+    can_combine: v.canCombine,
     note: v.note || null,
   };
   let id = v.id;

@@ -14,7 +14,7 @@ export default async function NewCouponPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{getMessages().admin.coupons.add}</h1>
-      <CouponForm value={{ code: "", kind: "percent", value: "", validTo: "", maxUses: "", minSpend: "", active: true, note: "", used: 0 }} />
+      <CouponForm value={{ code: "", kind: "percent", value: "", validTo: "", maxUses: "", minSpend: "", active: true, canCombine: false, note: "", used: 0 }} />
     </div>
   );
 }

@@ -1030,7 +1030,9 @@ export const en = {
       maxUses: "How many bookings can use it",
       maxUsesHint: "Leave empty for no limit. Cancelled or expired bookings give their use back.",
       minSpend: "Minimum rental (Rs)",
-      minSpendHint: "The rental, after any long-rental discount, must be at least this. Leave empty for any.",
+      minSpendHint: "The rental the coupon comes off must be at least this. Leave empty for any.",
+      canCombine: "Can combine with the long-rental discount",
+      canCombineHint: "Off: the customer gets the coupon or the long-rental discount, whichever saves more. On: the coupon comes off after the long-rental discount.",
       note: "Note for you",
       noteHint: "Only you see this, e.g. \"Instagram January\".",
       active: "Switched on",
@@ -1456,6 +1458,10 @@ export const en = {
     couponApply: "Apply",
     couponRemove: "Remove coupon",
     couponApplied: "{code}: {amount} off the rental. The deposit stays the same.",
+    couponKept: {
+      coupon: "Coupon {code} saves you more than the long-rental discount, so we used the coupon instead. The two can't be combined.",
+      longRental: "Your long-rental discount saves you more than coupon {code}, so we kept the discount. The two can't be combined.",
+    },
     couponProblems: {
       unknown: "We don't know the code {code}. Check the spelling.",
       inactive: "Coupon {code} is switched off.",

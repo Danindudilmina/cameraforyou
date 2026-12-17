@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkCoupon, cleanCode, endOfColomboDay, type Coupon } from "./coupons";
+import { checkCoupon, chooseDiscount, cleanCode, endOfColomboDay, type Coupon } from "./coupons";
 
-const base: Coupon = { id: "c", code: "NEWYEAR", kind: "percent", value: 10, validFrom: null, validTo: null, maxUses: null, minSpend: 0, active: true };
+const base: Coupon = { id: "c", code: "NEWYEAR", kind: "percent", value: 10, validFrom: null, validTo: null, maxUses: null, minSpend: 0, active: true, canCombine: false };
 const now = new Date("2026-12-20T10:00:00+05:30");
 
 describe("coupons", () => {
@@ -28,5 +28,28 @@ describe("coupons", () => {
   it("tidies typed codes", () => {
     expect(cleanCode(" new year 10 ")).toBe("NEWYEAR10");
     expect(cleanCode("new-year-10")).toBe("NEWYEAR10");
+  });
+});
+
+describe("coupon or long-rental discount", () => {
+  // 3 days at Rs 10,000 = Rs 30,000 full price; 10% long-rental discount = Rs 27,000.
+  it("does not combine by default: a bigger coupon wins on the full price", () => {
+    expect(chooseDiscount({ ...base, value: 20 }, 30_000, 27_000, 0, now)).toEqual({ use: "coupon", amount: 6000, dropLongRental: true });
+  });
+  it("does not combine by default: a smaller coupon loses to the long-rental discount", () => {
+    expect(chooseDiscount({ ...base, value: 5 }, 30_000, 27_000, 0, now)).toEqual({ use: "longRental" });
+  });
+  it("equal savings keep the long-rental discount", () => {
+    expect(chooseDiscount({ ...base, value: 10 }, 30_000, 27_000, 0, now)).toEqual({ use: "longRental" });
+  });
+  it("can combine: comes off after the long-rental discount", () => {
+    expect(chooseDiscount({ ...base, value: 10, canCombine: true }, 30_000, 27_000, 0, now)).toEqual({ use: "coupon", amount: 2700, dropLongRental: false });
+  });
+  it("no long-rental discount: the coupon just applies", () => {
+    expect(chooseDiscount({ ...base, value: 5 }, 20_000, 20_000, 0, now)).toEqual({ use: "coupon", amount: 1000, dropLongRental: false });
+  });
+  it("minimum spend is checked on the price the coupon comes off", () => {
+    expect(chooseDiscount({ ...base, value: 20, minSpend: 28_000 }, 30_000, 27_000, 0, now)).toEqual({ use: "coupon", amount: 6000, dropLongRental: true });
+    expect(chooseDiscount({ ...base, value: 20, minSpend: 28_000, canCombine: true }, 30_000, 27_000, 0, now)).toEqual({ use: "none", reason: "minSpend" });
   });
 });

@@ -2,14 +2,14 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert, CircleCheck, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { inputClass } from "@/components/ui/styles";
 import { useMessages } from "@/i18n/client";
 import { applyCoupon, removeCoupon } from "@/app/(site)/cart/actions";
 
 /** Coupon field in the booking summary. One code per booking. */
-export function CouponBox({ applied, problem }: { applied: string | null; problem: string | null }) {
+export function CouponBox({ applied, problem, note = null }: { applied: string | null; problem: string | null; note?: string | null }) {
   const t = useMessages().cart;
   const router = useRouter();
   const id = useId();
@@ -17,10 +17,16 @@ export function CouponBox({ applied, problem }: { applied: string | null; proble
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  if (applied || problem) {
+  if (applied || problem || note) {
     return (
       <div className="flex flex-col gap-2">
-        {applied ? (
+        {note && (
+          <p role="status" className="flex items-start gap-2 text-sm font-medium">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
+            {note}
+          </p>
+        )}
+        {note && !applied ? null : applied ? (
           <p className="flex items-start gap-2 text-sm font-medium text-success">
             <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
             {applied}

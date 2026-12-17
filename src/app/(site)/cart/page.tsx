@@ -207,6 +207,7 @@ async function Cart() {
           {features.coupons && (
             <CouponBox
               applied={quote.coupon ? fill(t.cart.couponApplied, { code: quote.coupon.code, amount: formatRs(quote.coupon.amount) }) : null}
+              note={quote.couponNote ? fill(t.cart.couponKept[quote.couponNote.kept], { code: quote.couponNote.code }) : null}
               problem={quote.couponProblem ? fill(t.cart.couponProblems[quote.couponProblem.reason], { code: quote.couponProblem.code }) : null}
             />
           )}

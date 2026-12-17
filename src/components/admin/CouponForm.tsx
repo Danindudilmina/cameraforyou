@@ -29,7 +29,7 @@ export function CouponForm({ value }: { value: CouponFormValue }) {
         e.preventDefault();
         setError(null);
         start(async () => {
-          const r = await saveCoupon({ id: v.id, code: v.code, kind: v.kind, value: v.value, validTo: v.validTo, maxUses: v.maxUses, minSpend: v.minSpend, active: v.active, note: v.note });
+          const r = await saveCoupon({ id: v.id, code: v.code, kind: v.kind, value: v.value, validTo: v.validTo, maxUses: v.maxUses, minSpend: v.minSpend, active: v.active, canCombine: v.canCombine, note: v.note });
           if (!r.ok) return setError({ message: r.error, field: r.field });
           router.push("/admin/coupons?saved=1");
         });
@@ -70,6 +70,8 @@ export function CouponForm({ value }: { value: CouponFormValue }) {
         <TextField label={t.validTo} hint={t.validToHint} type="date" optional value={v.validTo} onChange={(e) => set({ validTo: e.currentTarget.value })} error={fieldError("validTo")} />
         <TextField label={t.maxUses} hint={t.maxUsesHint} inputMode="numeric" optional value={v.maxUses} onChange={(e) => set({ maxUses: digits(e.currentTarget.value) })} error={fieldError("maxUses")} />
         <TextField label={t.minSpend} hint={t.minSpendHint} inputMode="numeric" optional value={v.minSpend} onChange={(e) => set({ minSpend: digits(e.currentTarget.value) })} error={fieldError("minSpend")} />
+        <Checkbox label={t.canCombine} checked={v.canCombine} onChange={(e) => set({ canCombine: e.currentTarget.checked })} />
+        <p className="-mt-2 text-sm text-muted">{t.canCombineHint}</p>
         <TextField label={t.note} hint={t.noteHint} optional value={v.note} onChange={(e) => set({ note: e.currentTarget.value })} maxLength={300} />
         <Checkbox label={t.active} checked={v.active} onChange={(e) => set({ active: e.currentTarget.checked })} />
         {v.id && <p className="text-sm text-muted">{t.usedSoFar.replace("{n}", String(value.used))}</p>}
