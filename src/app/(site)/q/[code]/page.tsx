@@ -8,7 +8,7 @@ import { fill } from "@/i18n/fill";
 import { WhatsAppIcon } from "@/components/layout/icons";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Camera For You", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "Camera For You" }, robots: { index: false, follow: false } };
 
 /**
  * What a QR label opens (docs/addon-qr-whatsapp.md, Part A). Signed-in staff go to the Scan

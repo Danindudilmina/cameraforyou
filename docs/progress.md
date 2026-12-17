@@ -215,3 +215,37 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - The admin Reviews screen while signed in (I can't sign in).
 
 **Next:** Task 9, final check.
+
+## Task 9: Final check — done
+
+**Speed** (production build, measured on the server)
+- JavaScript per customer page is **133–135 KB** compressed (budget 170 KB).
+  - It was 153–157 KB. I removed a second copy of all the site wording (including admin text) that every customer page was downloading.
+  - An old-browser fallback file is skipped by modern phones, so it isn't counted.
+- Home page is well under 800 KB. Layout shift (CLS) on the home page is **0**.
+- **Not measured:** loading time on slow 4G (LCP). That needs Lighthouse, which needs a download I wasn't allowed to make.
+
+**Accessibility and 360px**, checked on every customer page, the admin sign-in pages and "page not found", in dark and light mode:
+- no sideways scrolling
+- no tap targets under 44px
+- every button and field has a name
+- inputs are 16px
+- every image has a description
+- one main heading per page
+- Fixed: "Booking not found" had no main heading. The QR scan page's tab title said "Camera For You | Camera For You".
+- **Not checked:** signed-in admin pages (I can't sign in). They were checked at 360px in Phases 4–5 and through the dev previews in this run.
+
+**Security**
+- Protective headers are present: no framing by other sites, HTTPS only, no content sniffing, strict referrer, camera only for our own pages.
+- Admin pages send signed-out visitors to sign-in.
+- The database permission check passes (`test:security`).
+- No secret keys in the saved code; `.env.local` and backups are not in Git.
+- `npm audit`: 0 known vulnerabilities.
+- A possible later step (not needed now): a stricter script policy (CSP `script-src`). It needs careful testing with Next.js.
+
+**All tests:** type check, lint 0, 163 unit tests, 21 database tests, security, full rental, double-booking race, all pass. `demo:check` correctly says DEMO data is still present (launch stays blocked until you remove it).
+
+**Test site:** the free temporary links stopped working twice today (Cloudflare drops them). New link: https://document-daisy-recognize-furthermore.trycloudflare.com. It changes whenever my computer restarts the link.
+
+## Phase 6: where things stand
+All six new features are built and **switched OFF**: Reports, Kits, Coupons, "Tell me when it's free", Gear finder, Reviews. Turn each on in **Admin → Settings → New features**. Customers see nothing of a feature until you do.

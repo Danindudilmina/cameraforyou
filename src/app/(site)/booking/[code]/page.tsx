@@ -61,6 +61,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   if (!b || !who) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-8 pb-10">
+        <h1 className="text-3xl font-bold">{bt.notFoundTitle}</h1>
         <p className="flex items-start gap-2 font-medium">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />
           {bt.notFound}

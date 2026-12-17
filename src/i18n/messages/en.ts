@@ -1702,6 +1702,7 @@ export const en = {
     cancelConfirm: "Yes, cancel booking",
     cancelKeep: "Keep booking",
     cancelled: "Booking cancelled.",
+    notFoundTitle: "Booking not found",
     notFound: "We couldn't find this booking. Check the private link we sent you.",
     reason: "Reason: {reason}",
   },
