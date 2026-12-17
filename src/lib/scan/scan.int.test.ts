@@ -19,6 +19,8 @@ vi.mock("@/lib/messages/send", () => ({
   emailConfigured: () => false,
 }));
 vi.mock("@/lib/booking/quote", () => ({ getBookingSettings: async () => ({ prepGapHours: 2, graceHours: 1 }) }));
+// Phase 6 switches (read inside completeReturn): off, as at launch.
+vi.mock("@/lib/features", () => ({ getFeatures: async () => ({ reports: false, kits: false, coupons: false, free_alerts: false, gear_finder: false, reviews: false }) }));
 
 const { createAdminClient } = await import("@/lib/supabase/admin");
 const { loadBooking } = await import("@/lib/booking/service");
