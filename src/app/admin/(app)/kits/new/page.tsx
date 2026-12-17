@@ -15,7 +15,7 @@ export default async function NewKitPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{getMessages().admin.kits.add}</h1>
-      <KitForm products={await kitProductOptions()} value={{ name: "", description: "", dailyPrice: "", deposit: "", published: false, archived: false, items: [] }} />
+      <KitForm products={await kitProductOptions()} value={{ name: "", description: "", dailyPrice: "", deposit: "", published: false, archived: false, discountTiers: null, items: [] }} />
     </div>
   );
 }

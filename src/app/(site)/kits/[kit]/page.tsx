@@ -127,7 +127,7 @@ async function KitBookingPanel({ kit }: { kit: Kit }) {
   const free = kitFree(kit, availability) > 0;
   const short = kit.items.filter((i) => (availability.get(i.product.id)?.freeUnits ?? 0) < i.qty).map((i) => i.product.name);
   const days = chargedDays(pickupAt(dates), returnAt(dates), settings.graceHours);
-  const price = rentalPrice(kit.dailyPrice, days, settings.discounts);
+  const price = rentalPrice(kit.dailyPrice, days, kit.discountTiers ?? settings.discounts);
   const daysLabel = plural(t.common.days, days);
   const fromText = `${shortDayLabel(dates.start)} ${shortClockLabel(dates.pickupMinutes)}`;
   const toText = `${shortDayLabel(dates.end)} ${shortClockLabel(dates.returnMinutes)}`;

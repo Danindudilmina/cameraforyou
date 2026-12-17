@@ -5,6 +5,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { CATALOGUE_TAG, getCatalogue, type ProductDetail } from "./data";
 import { kitFreeCount } from "@/lib/kits";
 import type { Availability } from "./search";
+import type { DiscountTier } from "@/lib/pricing";
 
 export type Kit = {
   id: string;
@@ -13,6 +14,8 @@ export type Kit = {
   description: string | null;
   dailyPrice: number;
   deposit: number;
+  /** Own long-rental discount; null = the shop-wide one in Settings, [] = none. */
+  discountTiers: DiscountTier[] | null;
   isDemo: boolean;
   items: { product: ProductDetail; qty: number }[];
 };
@@ -30,7 +33,7 @@ export async function getKits(): Promise<Kit[]> {
     getCatalogue(),
     createPublicClient()
       .from("kits")
-      .select("id, slug, name, description, daily_price, deposit, is_demo, kit_items (product_id, quantity)")
+      .select("id, slug, name, description, daily_price, deposit, discount_tiers, is_demo, kit_items (product_id, quantity)")
       .eq("published", true)
       .is("archived_at", null)
       .order("name"),
@@ -48,6 +51,7 @@ export async function getKits(): Promise<Kit[]> {
       description: k.description,
       dailyPrice: k.daily_price,
       deposit: k.deposit,
+      discountTiers: (k.discount_tiers as DiscountTier[] | null) ?? null,
       isDemo: k.is_demo,
       items: items as Kit["items"],
     });

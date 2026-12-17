@@ -143,6 +143,30 @@ export function itemLines(b: Pick<BookingView, "items">): string[] {
   return [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name));
 }
 
+type SnapshotKit = { name: string; qty: number; total: number; items: { product_id: string; name: string; qty: number }[] };
+
+/**
+ * The booking's kits (name, price for the rental, what is inside) and the other gear, for showing
+ * a kit as one line with its items underneath. Kits come from the price saved on the booking.
+ */
+export function kitGroups(b: Pick<BookingView, "items" | "priceSnapshot">): { kits: { name: string; qty: number; total: number; items: string[] }[]; rest: string[] } {
+  const kits = (Array.isArray(b.priceSnapshot.kits) ? b.priceSnapshot.kits : []) as SnapshotKit[];
+  const left = new Map<string, number>();
+  for (const i of b.items) left.set(i.productId, (left.get(i.productId) ?? 0) + 1);
+  for (const k of kits) for (const i of k.items) left.set(i.product_id, (left.get(i.product_id) ?? 0) - i.qty * k.qty);
+  const rest = new Map<string, number>();
+  const seen = new Map<string, number>();
+  for (const i of b.items) {
+    const used = seen.get(i.productId) ?? 0;
+    seen.set(i.productId, used + 1);
+    if (used < (left.get(i.productId) ?? 0)) rest.set(i.name, (rest.get(i.name) ?? 0) + 1);
+  }
+  return {
+    kits: kits.map((k) => ({ name: k.name, qty: k.qty, total: k.total * k.qty, items: k.items.map((i) => (i.qty > 1 ? `${i.name} × ${i.qty}` : i.name)) })),
+    rest: [...rest].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)),
+  };
+}
+
 export function facts(b: BookingView): BookingFacts {
   return {
     code: b.code,

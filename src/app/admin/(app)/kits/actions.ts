@@ -24,6 +24,12 @@ const kitInput = z.object({
   dailyPrice: z.coerce.number().int().min(1).max(10_000_000),
   deposit: z.coerce.number().int().min(0).max(100_000_000),
   published: z.boolean(),
+  // null = shop-wide long-rental discount, [] = none, rows = this kit's own.
+  discountTiers: z
+    .array(z.object({ min_days: z.coerce.number().int().min(2).max(365), percent: z.coerce.number().int().min(1).max(90) }))
+    .max(6)
+    .refine((rows) => new Set(rows.map((r) => r.min_days)).size === rows.length, "sameDays")
+    .nullable(),
   items: z
     .array(z.object({ productId: z.string().uuid(), qty: z.coerce.number().int().min(1).max(10) }))
     .min(1)
@@ -45,7 +51,7 @@ export async function saveKit(raw: KitInput): Promise<KitResult> {
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = String(issue.path[0] ?? "");
-    return { ok: false, error: issue.message === "same" ? t.errors.sameTwice : (t.errors as Record<string, string>)[field] ?? t.errors.generic };
+    return { ok: false, error: issue.message === "same" ? t.errors.sameTwice : field === "discountTiers" ? t.errors.discountTiers : (t.errors as Record<string, string>)[field] ?? t.errors.generic };
   }
   const v = parsed.data;
   const db = await createClient();
@@ -54,7 +60,7 @@ export async function saveKit(raw: KitInput): Promise<KitResult> {
   if ((prods ?? []).length !== v.items.length || (prods ?? []).some((p) => p.archived_at)) return { ok: false, error: t.errors.items };
   const isDemo = (prods ?? []).some((p) => p.is_demo);
 
-  const row = { name: v.name, description: v.description, daily_price: v.dailyPrice, deposit: v.deposit, published: v.published, is_demo: isDemo };
+  const row = { name: v.name, description: v.description, daily_price: v.dailyPrice, deposit: v.deposit, discount_tiers: v.discountTiers, published: v.published, is_demo: isDemo };
   let id = v.id;
   if (id) {
     const { error } = await db.from("kits").update(row).eq("id", id);

@@ -15,7 +15,9 @@ import { archiveKit, saveKit, type KitInput } from "@/app/admin/(app)/kits/actio
 type Product = { id: string; name: string; dailyPrice: number; deposit: number };
 type Row = { key: number; productId: string; qty: string };
 
-export type KitFormValue = { id?: string; name: string; description: string; dailyPrice: string; deposit: string; published: boolean; archived: boolean; items: { productId: string; qty: number }[] };
+export type KitFormValue = { id?: string; name: string; description: string; dailyPrice: string; deposit: string; published: boolean; archived: boolean; discountTiers: Tier[] | null; items: { productId: string; qty: number }[] };
+
+type Tier = { min_days: number; percent: number };
 
 /** Add or edit a kit: name, price, deposit and what is inside. One Save. */
 export function KitForm({ products, value }: { products: Product[]; value: KitFormValue }) {
@@ -26,6 +28,9 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
   const [dailyPrice, setDailyPrice] = useState(value.dailyPrice);
   const [deposit, setDeposit] = useState(value.deposit);
   const [published, setPublished] = useState(value.published);
+  // Long-rental discount: "shop" = Settings, "none" = off, "own" = this kit's levels.
+  const [tiers, setTiers] = useState<Tier[] | null>(value.discountTiers);
+  const mode = tiers === null ? "shop" : tiers.length ? "own" : "none";
   const [rows, setRows] = useState<Row[]>(value.items.length ? value.items.map((i, n) => ({ key: n, productId: i.productId, qty: String(i.qty) })) : [{ key: 0, productId: "", qty: "1" }]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -45,6 +50,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
       dailyPrice,
       deposit,
       published,
+      discountTiers: tiers,
       items: rows.filter((r) => r.productId).map((r) => ({ productId: r.productId, qty: r.qty })),
     };
     start(async () => {
@@ -115,6 +121,48 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
       <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
         <TextField label={t.dailyPrice} hint={separate ? fill(t.separateHint, { amount: formatRs(separate) }) : undefined} inputMode="numeric" value={dailyPrice} onChange={(e) => setDailyPrice(e.currentTarget.value.replace(/\D/g, ""))} validate={(v) => (Number(v) >= 1 ? null : t.errors.dailyPrice)} />
         <TextField label={t.deposit} hint={separateDeposit ? fill(t.separateDepositHint, { amount: formatRs(separateDeposit) }) : undefined} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.currentTarget.value.replace(/\D/g, ""))} validate={(v) => (v !== "" && Number(v) >= 0 ? null : t.errors.deposit)} />
+        <SelectField
+          label={t.longRental}
+          hint={t.longRentalHint}
+          value={mode}
+          onChange={(e) => {
+            const m = e.currentTarget.value;
+            setTiers(m === "shop" ? null : m === "none" ? [] : [{ min_days: 3, percent: 10 }, { min_days: 7, percent: 25 }]);
+          }}
+        >
+          <option value="shop">{t.longRentalShop}</option>
+          <option value="own">{t.longRentalOwn}</option>
+          <option value="none">{t.longRentalNone}</option>
+        </SelectField>
+        {tiers && tiers.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {tiers.map((tier, i) => (
+              <div key={i} className="flex items-end gap-2">
+                <TextField
+                  label={t.fromDays}
+                  inputMode="numeric"
+                  value={String(tier.min_days)}
+                  onChange={(e) => setTiers(tiers.map((x, j) => (j === i ? { ...x, min_days: Number(e.currentTarget.value.replace(/\D/g, "")) || 0 } : x)))}
+                />
+                <TextField
+                  label={t.percentOff}
+                  inputMode="numeric"
+                  value={String(tier.percent)}
+                  onChange={(e) => setTiers(tiers.map((x, j) => (j === i ? { ...x, percent: Number(e.currentTarget.value.replace(/\D/g, "")) || 0 } : x)))}
+                />
+                <Button variant="danger" aria-label={t.removeLevel} onClick={() => setTiers(tiers.filter((_, j) => j !== i))}>
+                  <Trash2 aria-hidden className="size-5" />
+                </Button>
+              </div>
+            ))}
+            {tiers.length < 6 && (
+              <Button variant="secondary" className="self-start" onClick={() => setTiers([...tiers, { min_days: 14, percent: 30 }])}>
+                <Plus aria-hidden className="size-5" />
+                {t.addLevel}
+              </Button>
+            )}
+          </div>
+        )}
         <Checkbox label={t.published} checked={published} onChange={(e) => setPublished(e.currentTarget.checked)} />
       </section>
 

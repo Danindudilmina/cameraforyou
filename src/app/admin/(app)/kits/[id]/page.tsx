@@ -16,7 +16,7 @@ export default async function EditKitPage({ params }: PageProps<"/admin/kits/[id
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = await createClient();
-  const { data: kit } = await db.from("kits").select("id, name, description, daily_price, deposit, published, archived_at, kit_items (product_id, quantity)").eq("id", id).maybeSingle();
+  const { data: kit } = await db.from("kits").select("id, name, description, daily_price, deposit, discount_tiers, published, archived_at, kit_items (product_id, quantity)").eq("id", id).maybeSingle();
   if (!kit) notFound();
   return (
     <div className="flex flex-col gap-4">
@@ -32,6 +32,7 @@ export default async function EditKitPage({ params }: PageProps<"/admin/kits/[id
           deposit: String(kit.deposit),
           published: kit.published,
           archived: Boolean(kit.archived_at),
+          discountTiers: (kit.discount_tiers as { min_days: number; percent: number }[] | null) ?? null,
           items: (kit.kit_items ?? []).map((i) => ({ productId: i.product_id, qty: i.quantity })),
         }}
       />

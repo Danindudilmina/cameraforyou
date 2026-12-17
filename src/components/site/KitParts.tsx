@@ -43,7 +43,7 @@ export async function KitGrid({ kits }: { kits: Kit[] }) {
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3">
       {kits.map((k) => {
         const free = availability ? kitFree(k, availability) > 0 : null;
-        const total = dates ? rentalPrice(k.dailyPrice, days, settings.discounts).total : null;
+        const total = dates ? rentalPrice(k.dailyPrice, days, k.discountTiers ?? settings.discounts).total : null;
         return (
           <li key={k.id}>
             <Link

@@ -8,7 +8,7 @@ import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { itemLines, needsIdUpload, needsReview } from "@/lib/booking/service";
+import { kitGroups, needsIdUpload, needsReview } from "@/lib/booking/service";
 import type { CancellationTier } from "@/lib/booking/rules";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
@@ -44,6 +44,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const [{ b, expired }, settings] = await Promise.all([getCheckoutBooking(code), getBookingSettings()]);
   const policy = await getPolicy("rental_terms");
   const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
+  const groups = kitGroups(b);
   const review = needsReview(b.customer);
   const showIdStep = review && (needsIdUpload(b.customer) || b.customer.verification === "pending");
 
@@ -60,9 +61,24 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
       {!expired && (
         <>
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-            <ul className="flex flex-col gap-1 font-semibold">
-              {itemLines(b).map((line) => (
-                <li key={line}>{line}</li>
+            <ul className="flex flex-col gap-2">
+              {groups.kits.map((k) => (
+                <li key={k.name} className="flex flex-col gap-1">
+                  <p className="flex items-baseline justify-between gap-3 font-semibold">
+                    <span>{k.qty > 1 ? `${k.name} × ${k.qty}` : k.name}</span>
+                    <span className="tabular shrink-0">{formatRs(k.total)}</span>
+                  </p>
+                  <ul aria-label={fill(r.kitContains, { kit: k.name })} className="flex flex-col gap-0.5 border-l-2 border-line pl-3 text-sm text-muted">
+                    {k.items.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+              {groups.rest.map((line) => (
+                <li key={line} className="font-semibold">
+                  {line}
+                </li>
               ))}
             </ul>
             <p className="tabular">

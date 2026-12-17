@@ -142,7 +142,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     getAvailability(dates),
     ids.length ? db.from("products").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
     kitIds.length ? getKits() : Promise.resolve([] as Kit[]),
-    kitIds.length ? db.from("kits").select("id, daily_price, deposit, published, archived_at").in("id", kitIds) : Promise.resolve({ data: [], error: null }),
+    kitIds.length ? db.from("kits").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", kitIds) : Promise.resolve({ data: [], error: null }),
   ]);
   if (fresh.error) throw new Error(fresh.error.message);
   if (freshKits.error) throw new Error(freshKits.error.message);
@@ -182,7 +182,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   const kitLines: KitQuoteLine[] = keptKits.map((l) => {
     const row = liveKits.get(l.id)!;
     const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: row.deposit };
-    const price = rentalPrice(row.daily_price, days, s.discounts);
+    const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const short = kit.items.find((i) => !enough(i.product.id));
     return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: row.deposit * l.qty, shortOf: short?.product.name ?? null, ok: !short };
   });
