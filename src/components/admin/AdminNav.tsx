@@ -37,7 +37,7 @@ export function AdminNav({ role }: { role: "owner" | "staff" | "partner" }) {
           { href: "/admin/bookings", label: t.bookingsNav, Icon: ClipboardList },
           { href: "/admin/more", label: t.more.nav, Icon: Menu },
         ];
-  const moreRoutes = ["/admin/more", "/admin/gear", "/admin/kits", "/admin/coupons", "/admin/finder", "/admin/reports", "/admin/settings", "/admin/labels", "/admin/units"];
+  const moreRoutes = ["/admin/more", "/admin/gear", "/admin/kits", "/admin/coupons", "/admin/finder", "/admin/reviews", "/admin/reports", "/admin/settings", "/admin/labels", "/admin/units"];
   const isActive = (href: string) => (href === "/admin/more" ? moreRoutes.some((r) => pathname.startsWith(r)) : pathname.startsWith(href));
 
   return (

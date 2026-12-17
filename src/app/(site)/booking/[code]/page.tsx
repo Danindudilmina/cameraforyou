@@ -31,6 +31,9 @@ import { BankPay } from "@/components/site/BankPay";
 import { CancelBooking } from "@/components/site/CancelBooking";
 import { PageLoading } from "@/components/site/PageLoading";
 import { ButtonLink } from "@/components/ui/Button";
+import { getFeatures } from "@/lib/features";
+import { firstName } from "@/lib/reviews";
+import { ReviewForm } from "@/components/site/ReviewForm";
 
 // A private, per-person page: it is allowed to wait for its data.
 export const instant = false;
@@ -232,6 +235,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </section>
       )}
 
+      {s === "closed" && (await getFeatures()).reviews && <ReviewCard bookingId={b.id} code={b.code} k={k} fullName={b.customer.fullName} />}
+
       {showBring && (
         <section className="flex flex-col gap-2">
           <h2 className="font-semibold">{bt.bring}</h2>
@@ -276,4 +281,12 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       {canCancel && <CancelBooking code={b.code} k={k} refundText={refundText} />}
     </div>
   );
+}
+
+/** "How was it?" once the booking is closed: the form, or where their review stands. */
+async function ReviewCard({ bookingId, code, k, fullName }: { bookingId: string; code: string; k: string | null; fullName: string }) {
+  const t = getMessages().reviews;
+  const { data } = await createAdminClient().from("reviews").select("status").eq("booking_id", bookingId).maybeSingle();
+  if (data) return <p className="rounded-card border border-line bg-surface p-4">{data.status === "approved" ? t.published : t.waiting}</p>;
+  return <ReviewForm code={code} k={k} firstName={firstName(fullName)} />;
 }

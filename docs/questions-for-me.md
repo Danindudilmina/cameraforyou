@@ -38,3 +38,8 @@ Small questions found while working on my own. For each one I chose the safest o
 ## Task 7: Gear finder
 
 16. **The budget is per item, per day** (e.g. "up to Rs 10,000" hides a Rs 12,000 lens), not a total for the whole kit. That is simpler to understand on a phone. Tell me if you want a total budget instead.
+
+## Task 8: Reviews
+
+17. **Customers aren't sent a "please review us" message.** The form just waits on their booking page once it's closed. Tell me if you'd like a line added to the "deposit sent back" message with the link.
+18. **Reviews appear on the home page only**, not on each gear page (a review is about the whole rental). I didn't add star ratings for search engines, because Google ignores or penalises reviews a business shows about itself.

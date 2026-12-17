@@ -187,3 +187,31 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 - Saving the rules while signed in as owner (I can't sign in). Saving uses the same pattern as the other settings.
 
 **Next:** Task 8, Reviews.
+
+## Task 8: Reviews — done (switch OFF)
+
+**Done**
+- **Who can review:** only a customer whose booking is **closed** (gear back, deposit settled), from their private booking page. One review per booking. A booking code without the private link can't be used.
+- **The form:** "How was it?" with 1–5 stars and an optional comment. It tells them we show their first name and the gear they rented, after we've read it. Links are removed from the text.
+- **Nothing appears until you publish it:** Admin → More → **Reviews** (owner only), in three lists:
+  - Waiting for you: **Publish** / **Don't publish**
+  - On the site: **Take off the site**
+  - Not published: **Publish after all**
+  Each shows the booking and the customer's full name (only you see that).
+- **Home page:** "What customers say" shows the latest 6 published reviews (stars, comment, first name, month, gear). The section is **not shown at all** until at least one review is published. No invented reviews, no star averages or totals.
+
+**Tested**
+- 4 new automatic tests: first name only, gear summary, text tidying/link removal, whole stars only.
+- New database test on a DEMO booking (removed afterwards):
+  - refused before the booking is closed
+  - refused with a wrong link, with 0 stars, or with Reviews switched off
+  - accepted once (a second try doesn't make another)
+  - waits for approval
+  - not public until approved; the public data holds no customer details
+- In the browser at 360px, dark mode (switch on, then off again): a closed DEMO booking showed the form → 4 stars + comment → "We'll read it soon" → after approval, it appeared on the home page. The test booking and review were then removed.
+- Type check, lint, 163 unit tests, security, full rental, double-booking race, 21 database tests all pass.
+
+**Not tested**
+- The admin Reviews screen while signed in (I can't sign in).
+
+**Next:** Task 9, final check.

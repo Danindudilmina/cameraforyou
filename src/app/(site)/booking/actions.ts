@@ -9,6 +9,8 @@ import { siteUrl } from "@/lib/booking/token";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { ownerEmail, sendEmail } from "@/lib/messages/send";
 import { ownerEmails } from "@/lib/messages/templates";
+import { getFeatures } from "@/lib/features";
+import { cleanReviewBody, firstName, gearSummary, validRating } from "@/lib/reviews";
 
 /** Only the booking's own customer (private link or signed in) may act on it here. */
 async function own(code: string, k: string | null) {
@@ -93,5 +95,29 @@ export async function requestExtension(code: string, k: string | null, newReturn
     bookingId: r.b.id,
   });
   revalidatePath(`/booking/${code}`);
+  return { ok: true };
+}
+
+/**
+ * Customer writes a review from their booking page. Only for a closed booking, once, and only
+ * while Reviews is switched on. It waits for the owner's approval before anyone sees it.
+ */
+export async function submitReview(code: string, k: string | null, rating: number, body: string): Promise<{ ok: boolean; error?: "rating" | "generic" }> {
+  if (!(await getFeatures()).reviews) return { ok: false, error: "generic" };
+  if (!validRating(rating)) return { ok: false, error: "rating" };
+  const b = await own(code, k);
+  if (!b || b.status !== "closed") return { ok: false, error: "generic" };
+  const db = createAdminClient();
+  const { error } = await db.from("reviews").insert({
+    booking_id: b.id,
+    customer_id: b.customer.id,
+    rating,
+    body: cleanReviewBody(body) || null,
+    display_name: firstName(b.customer.fullName),
+    gear: gearSummary(b.items.map((i) => i.name)),
+  });
+  // Already written (one per booking): nothing to do.
+  if (error && error.code !== "23505") return { ok: false, error: "generic" };
+  revalidatePath(`/booking/${b.code}`);
   return { ok: true };
 }

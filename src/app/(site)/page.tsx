@@ -3,6 +3,7 @@ import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Aperture, BatteryCharging, Camera, Zap } from "lucide-react";
 import { getMessages } from "@/i18n";
+import { fill } from "@/i18n/fill";
 import { JsonLd } from "@/components/site/JsonLd";
 import { siteUrl } from "@/lib/booking/token";
 import { business, whatsappLink } from "@/config/business";
@@ -15,6 +16,8 @@ import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
 import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
 import { hoursLabel } from "@/lib/catalogue/hours";
 import { getFeatures } from "@/lib/features";
+import { getPublishedReviews } from "@/lib/reviews-data";
+import { Stars } from "@/components/site/Stars";
 
 const categoryIcons: Record<string, typeof Camera> = {
   cameras: Camera,
@@ -112,6 +115,8 @@ export default async function Home() {
           </Suspense>
         )}
 
+        {features.reviews && <CustomerReviews />}
+
         <section aria-labelledby="h-how" className="flex flex-col gap-4">
           <h2 id="h-how" className="text-2xl font-bold">
             {t.home.howTitle}
@@ -187,6 +192,35 @@ async function Popular({ products }: { products: ProductDetail[] }) {
         </Link>
       </div>
       <GearGrid products={here} limit={8} />
+    </section>
+  );
+}
+
+/** Published reviews only (the owner approves each one). Nothing at all until there is one. */
+async function CustomerReviews() {
+  const t = getMessages().reviews;
+  const reviews = await getPublishedReviews();
+  if (!reviews.length) return null;
+  return (
+    <section aria-labelledby="h-reviews" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="h-reviews" className="text-2xl font-bold">
+          {t.homeTitle}
+        </h2>
+        <p className="text-sm text-muted">{t.homeNote}</p>
+      </div>
+      <ul className="grid gap-3 md:grid-cols-3">
+        {reviews.map((r) => (
+          <li key={r.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+            <Stars rating={r.rating} label={fill(t.outOf, { n: r.rating })} />
+            {r.body && <p className="break-words whitespace-pre-line">{r.body}</p>}
+            <p className="mt-auto text-sm text-muted">
+              <span className="font-semibold text-ink">{r.name}</span> · {r.month}
+              {r.gear && <span className="block">{r.gear}</span>}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
