@@ -398,7 +398,7 @@ All of these are stored in **Settings** and editable by admin without code. The 
 
 | Setting | Starting value |
 |---|---|
-| Opening hours for pickup and return | 9:00 am to 7:00 pm daily, with closed dates |
+| Opening hours for pickup and return | Each branch has its own hours in Settings. Confirmed 17 Dec 2026: all three branches open 24 hours, 7 days (Saturday included). Closed dates apply to every branch. A branch with no open days is hidden from customers. |
 | Rental day | 24 hours from pickup time |
 | Late grace period | 2 hours |
 | Minimum notice, verified customer | 3 hours |
@@ -409,7 +409,7 @@ All of these are stored in **Settings** and editable by admin without code. The 
 | Advance payment | 30% of rental fee, rounded up to the next Rs 100 |
 | Balance and deposit | Due at pickup |
 | Checkout hold | 20 minutes |
-| Request hold while ID is checked | 24 hours, or until 3 hours before pickup if sooner |
+| Request hold while ID is checked | 24 hours, or until 3 hours before pickup if sooner. If it would end while the branch is closed, it ends 2 hours after the branch next opens (still never later than 3 hours before pickup). The customer is shown this reply-by time. Confirmed 17 Dec 2026. |
 | Payment window after approval | 12 hours, or until 2 hours before pickup if sooner |
 | Cancellation by customer | Over 48 hours before pickup: full advance back. 24 to 48 hours: half. Under 24 hours: none. |
 | Cancellation by us | Full refund |

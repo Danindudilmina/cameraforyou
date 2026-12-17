@@ -8,11 +8,10 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 ## Opening hours
 
-- [ ] **Pickup and return hours:** 9:00 am to 7:00 pm
-- [ ] **Open days:** Monday, Tuesday, Wednesday, Thursday, Friday and Sunday. **Saturday is set as closed.**
-      (The original plan said "daily". Please check this one carefully.)
-- [ ] **Closed dates (holidays):** none set yet
-- [ ] **Same hours at all three places:** Moratuwa, Bambalapitiya and Galle
+- [x] **Pickup and return hours:** open 24 hours, every day, at all three branches (Moratuwa, Bambalapitiya, Galle). Confirmed by you on 17 Dec 2026.
+      Saturday is open, for pickup and return. Times can be chosen every half hour, 12:00 am to 11:30 pm.
+      Each branch's hours can be changed on its own in Settings → Opening hours by branch.
+- [ ] **Closed dates (holidays):** none set yet. They apply to every branch.
 
 ## Rental time
 
@@ -44,8 +43,8 @@ Spec section 7 says none of these count as confirmed until you say so.
 ## Holds and time limits
 
 - [ ] **Gear held while a customer fills in the checkout:** 20 minutes
-- [ ] **Gear held while we check a new customer's ID:** 24 hours, or until 3 hours before pickup if that is sooner.
-      Note: this means a customer can be told "we will reply by 2:32 am" if they booked at 2:32 am. Tell me if you want the hold to end at a daytime hour instead.
+- [x] **Gear held while we check a new customer's ID:** 24 hours, or until 3 hours before pickup if that is sooner.
+      If the 24 hours end while the branch is closed (a closed date, or closed hours if you change them later), we reply by 2 hours after it next opens, still never later than 3 hours before pickup. The customer sees this time. Confirmed by you on 17 Dec 2026.
 - [ ] **Time to pay the advance after we approve:** 12 hours, or until 2 hours before pickup if that is sooner
 
 ## Deposit

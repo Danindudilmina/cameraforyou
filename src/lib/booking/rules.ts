@@ -27,6 +27,21 @@ export function windowDeadline(now: Date, pickup: Date, rule: WindowRule): Date 
   return new Date(Math.max(now.getTime(), Math.min(a, b)));
 }
 
+/**
+ * When we promise to reply to a new customer's request. The normal hold (e.g. 24 hours) unless it
+ * ends while the branch is closed: then 2 hours after it next opens. Never later than the rule's
+ * hours before pickup (e.g. 3 hours), and never before now.
+ */
+export function replyDeadline(now: Date, pickup: Date, rule: WindowRule, nextOpen: (t: Date) => Date | null, isOpen: (t: Date) => boolean): Date {
+  const latest = pickup.getTime() - rule.until_hours_before_pickup * HOUR;
+  let d = now.getTime() + rule.hours * HOUR;
+  if (!isOpen(new Date(d))) {
+    const open = nextOpen(new Date(d));
+    if (open) d = open.getTime() + 2 * HOUR;
+  }
+  return new Date(Math.max(now.getTime(), Math.min(d, latest)));
+}
+
 /** True when a window would close before it really opens (less than 15 minutes to act). */
 export function windowTooShort(now: Date, deadline: Date): boolean {
   return deadline.getTime() - now.getTime() < 15 * 60_000;

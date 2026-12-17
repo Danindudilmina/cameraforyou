@@ -14,7 +14,9 @@ export type SettingRow = { key: SettingKey; value: unknown; confirmed: boolean; 
 
 type Json = Record<string, unknown>;
 
-export function SettingsEditor({ rows, canEdit }: { rows: SettingRow[]; canEdit: boolean }) {
+type PlaceName = { slug: string; name: string };
+
+export function SettingsEditor({ rows, places = [], canEdit }: { rows: SettingRow[]; places?: PlaceName[]; canEdit: boolean }) {
   const t = useMessages().admin.settings;
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const groups = groupOrder.filter((g) => settingLayout.some((s) => s.group === g && byKey.has(s.key)));
@@ -38,7 +40,7 @@ export function SettingsEditor({ rows, canEdit }: { rows: SettingRow[]; canEdit:
             </h2>
             <div className="grid gap-4 md:grid-cols-2">
               {items.map((s) => (
-                <SettingCard key={s.key} row={byKey.get(s.key)!} editor={s.editor} canEdit={canEdit} />
+                <SettingCard key={s.key} row={byKey.get(s.key)!} editor={s.editor} places={places} canEdit={canEdit} />
               ))}
             </div>
           </section>
@@ -48,7 +50,7 @@ export function SettingsEditor({ rows, canEdit }: { rows: SettingRow[]; canEdit:
   );
 }
 
-function SettingCard({ row, editor, canEdit }: { row: SettingRow; editor: Editor; canEdit: boolean }) {
+function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor: Editor; places: PlaceName[]; canEdit: boolean }) {
   const t = useMessages().admin.settings;
   const item = t.items[row.key];
   const [value, setValue] = useState<unknown>(row.value);
@@ -83,7 +85,7 @@ function SettingCard({ row, editor, canEdit }: { row: SettingRow; editor: Editor
 
       <fieldset disabled={!canEdit || pending} className="flex flex-col gap-3">
         <legend className="sr-only">{item.label}</legend>
-        <ValueEditor editor={editor} value={value} onChange={setValue} />
+        <ValueEditor editor={editor} value={value} places={places} onChange={setValue} />
       </fieldset>
 
       {canEdit && (
@@ -115,7 +117,7 @@ function toInt(raw: string): number | string {
   return /^\d+$/.test(raw) ? Number(raw) : raw;
 }
 
-function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unknown; onChange: (v: unknown) => void }) {
+function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor; value: unknown; places?: PlaceName[]; onChange: (v: unknown) => void }) {
   const t = useMessages().admin.settings;
   const id = useId();
 
@@ -139,39 +141,7 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
             ))}
           </div>
           {editor.weekdays && (
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">{t.fields.days}</legend>
-              <div className="flex flex-wrap gap-2">
-                {t.weekdays.map((d, i) => {
-                  const day = i + 1;
-                  const days = (obj[editor.weekdays!] as number[]) ?? [];
-                  const on = days.includes(day);
-                  return (
-                    <label
-                      key={d}
-                      className={cn(
-                        "flex min-h-11 min-w-16 cursor-pointer flex-col items-center justify-center rounded-card border px-2 py-1 leading-tight font-semibold has-focus-visible:outline-2 has-focus-visible:outline-magenta",
-                        on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-muted",
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={on}
-                        onChange={() =>
-                          onChange({ ...obj, [editor.weekdays!]: on ? days.filter((x) => x !== day) : [...days, day].sort() })
-                        }
-                      />
-                      <span>{d}</span>
-                      <span className="flex items-center gap-0.5 text-xs font-normal">
-                        {on ? <Check aria-hidden className="size-3" /> : null}
-                        {on ? t.open : t.closed}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <WeekdayPicker days={(obj[editor.weekdays] as number[]) ?? []} onChange={(days) => onChange({ ...obj, [editor.weekdays!]: days })} />
           )}
         </div>
       );
@@ -200,6 +170,33 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
       );
     }
 
+    case "branchHours": {
+      const all = (value ?? {}) as Record<string, { all_day: boolean; days: number[]; open: string; close: string }>;
+      return (
+        <div className="flex flex-col gap-4">
+          {places.map((p) => {
+            const h = all[p.slug];
+            if (!h) return null;
+            const set = (next: Partial<typeof h>) => onChange({ ...all, [p.slug]: { ...h, ...next } });
+            return (
+              <fieldset key={p.slug} className="flex flex-col gap-3 rounded-card border border-line p-3">
+                <legend className="px-1 font-semibold">{p.name}</legend>
+                <WeekdayPicker days={h.days} onChange={(days) => set({ days })} />
+                <Checkbox label={t.allDay} checked={h.all_day} onChange={(e) => set({ all_day: e.currentTarget.checked })} />
+                {!h.all_day && (
+                  <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+                    <FieldInput field={{ kind: "time", path: "open", label: "open" }} value={h.open} onChange={(v) => set({ open: String(v) })} />
+                    <FieldInput field={{ kind: "time", path: "close", label: "close" }} value={h.close} onChange={(v) => set({ close: String(v) })} />
+                  </div>
+                )}
+                {h.days.length === 0 && <p className="text-sm text-muted">{t.branchHidden}</p>}
+              </fieldset>
+            );
+          })}
+        </div>
+      );
+    }
+
     case "dates": {
       const dates = (Array.isArray(value) ? value : []) as string[];
       return <DatesEditor dates={dates} onChange={onChange} />;
@@ -221,6 +218,37 @@ function ValueEditor({ editor, value, onChange }: { editor: Editor; value: unkno
       );
     }
   }
+}
+
+function WeekdayPicker({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  const t = useMessages().admin.settings;
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{t.fields.days}</legend>
+      <div className="flex flex-wrap gap-2">
+        {t.weekdays.map((d, i) => {
+          const day = i + 1;
+          const on = days.includes(day);
+          return (
+            <label
+              key={d}
+              className={cn(
+                "flex min-h-11 min-w-16 cursor-pointer flex-col items-center justify-center rounded-card border px-2 py-1 leading-tight font-semibold has-focus-visible:outline-2 has-focus-visible:outline-magenta",
+                on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-muted",
+              )}
+            >
+              <input type="checkbox" className="sr-only" checked={on} onChange={() => onChange(on ? days.filter((x) => x !== day) : [...days, day].sort())} />
+              <span>{d}</span>
+              <span className="flex items-center gap-0.5 text-xs font-normal">
+                {on ? <Check aria-hidden className="size-3" /> : null}
+                {on ? t.open : t.closed}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
 }
 
 function FieldInput({ field, value, onChange }: { field: FieldDef; value: unknown; onChange: (v: unknown) => void }) {

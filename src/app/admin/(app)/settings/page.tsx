@@ -28,6 +28,16 @@ export default async function SettingsPage() {
     return <StatusLabel tone="danger">{error.message}</StatusLabel>;
   }
   const rows = (data ?? []) as SettingRow[];
+  // Every active branch gets a line in "Opening hours by branch", new ones starting from the old shop hours.
+  const { data: locs } = await supabase.from("locations").select("slug, name").eq("active", true).order("name");
+  const places = (locs ?? []).map((l) => ({ slug: l.slug as string, name: l.name as string }));
+  const bh = rows.find((r) => r.key === "branch_hours");
+  const base = rows.find((r) => r.key === "opening_hours")?.value as { days: number[]; open: string; close: string } | undefined;
+  if (bh) {
+    const v = { ...((bh.value ?? {}) as Record<string, unknown>) };
+    for (const p of places) v[p.slug] ??= { all_day: false, days: base?.days ?? [1, 2, 3, 4, 5, 6, 7], open: base?.open ?? "09:00", close: base?.close ?? "19:00" };
+    bh.value = v;
+  }
   const confirmedCount = rows.filter((r) => r.confirmed).length;
 
   return (
@@ -63,7 +73,7 @@ export default async function SettingsPage() {
       </div>
       {session.role === "owner" && <LaunchChecklist checks={await launchChecks()} />}
       <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
-      <SettingsEditor rows={rows} canEdit={session.role === "owner"} />
+      <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
     </div>
   );
 }

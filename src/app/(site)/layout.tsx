@@ -2,8 +2,8 @@ import Link from "next/link";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
-import { getPlaces, getPublicSettings } from "@/lib/catalogue/data";
-import { hoursLabel } from "@/lib/catalogue/hours";
+import { getPlaces, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
+import { placesHoursLabel } from "@/lib/catalogue/hours";
 import { getFeatures } from "@/lib/features";
 import { getKits } from "@/lib/catalogue/kits";
 import { DatesProvider } from "@/components/site/DatesProvider";
@@ -16,10 +16,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const t = getMessages();
   const [settings, places, features] = await Promise.all([getPublicSettings(), getPlaces(), getFeatures()]);
   const showKits = features.kits && (await getKits()).length > 0;
-  const hours = hoursLabel(settings.rules, t);
+  const hours = placesHoursLabel((slug) => rulesFor(settings, slug), places, t);
 
   return (
-    <DatesProvider rules={settings.rules} graceHours={settings.graceHours} places={places}>
+    <DatesProvider rules={settings.rules} rulesByPlace={settings.rulesByPlace} graceHours={settings.graceHours} places={places}>
       <SiteChrome hoursLabel={hours} showKits={showKits} showFinder={features.gear_finder}>
         <main id="main" className="flex-1">
           {children}

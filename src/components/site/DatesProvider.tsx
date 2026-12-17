@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMessages } from "@/i18n/client";
@@ -36,11 +36,16 @@ export function useDates(): Ctx {
   return ctx;
 }
 
-export function DatesProvider({ rules, graceHours, places, children }: { rules: DateRules; graceHours: number; places: Place[]; children: React.ReactNode }) {
+type Props = { rules: DateRules; rulesByPlace?: Record<string, DateRules>; graceHours: number; places: Place[]; children: React.ReactNode };
+
+export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours, places, children }: Props) {
   const t = useMessages();
   const router = useRouter();
   const dates = useChosenDates();
   const place = pickPlace(useChosenPlaceSlug(), places);
+  // Each branch has its own opening hours.
+  const rulesFor = (slug?: string) => (slug && rulesByPlace[slug]) || shopRules;
+  const rules = rulesFor(place.slug);
   const [sheet, setSheet] = useState<OpenOptions | null>(null);
   // The sheet is mounted on first use and then kept, so opening and closing only toggles it.
   const [mounted, setMounted] = useState<OpenOptions | null>(null);
@@ -49,38 +54,33 @@ export function DatesProvider({ rules, graceHours, places, children }: { rules: 
   const today = mounted ? colomboDateKey(new Date()) : null;
   const maxDay = today ? addDays(today, rules.maxDaysAhead) : null;
 
-  const closedDays = useMemo(() => {
-    const set = new Set<DateKey>();
-    if (!today || !maxDay) return set;
-    for (let d = today; d <= maxDay; d = addDays(d, 1)) if (!isOpenDay(d, rules)) set.add(d);
-    return set;
-  }, [today, maxDay, rules]);
+  // The React compiler memoises these.
+  const hoursFor = (slug?: string) => {
+    const r = rulesFor(slug);
+    const closedDays = new Set<DateKey>();
+    if (today && maxDay) for (let d = today; d <= maxDay; d = addDays(d, 1)) if (!isOpenDay(d, r)) closedDays.add(d);
+    return { opensAt: r.opensAt, closesAt: r.closesAt, closedDays };
+  };
 
-  const apply = useCallback(
-    (d: ChosenDates | null, placeSlug?: string) => {
-      if (placeSlug) writeChosenPlace(placeSlug);
-      writeChosenDates(d);
-      startTransition(() => router.refresh());
+  const apply = (d: ChosenDates | null, placeSlug?: string) => {
+    if (placeSlug) writeChosenPlace(placeSlug);
+    writeChosenDates(d);
+    startTransition(() => router.refresh());
+  };
+
+  const value: Ctx = {
+    dates,
+    place,
+    places,
+    rules,
+    graceHours,
+    updating,
+    openDates: (opts) => {
+      setSheet(opts ?? {});
+      setMounted(opts ?? {});
     },
-    [router],
-  );
-
-  const value = useMemo<Ctx>(
-    () => ({
-      dates,
-      place,
-      places,
-      rules,
-      graceHours,
-      updating,
-      openDates: (opts) => {
-        setSheet(opts ?? {});
-        setMounted(opts ?? {});
-      },
-      clearDates: () => apply(null),
-    }),
-    [dates, place, places, rules, graceHours, updating, apply],
-  );
+    clearDates: () => apply(null),
+  };
 
   return (
     <DatesContext.Provider value={value}>
@@ -99,14 +99,12 @@ export function DatesProvider({ rules, graceHours, places, children }: { rules: 
           initialPlace={place.slug}
           today={today}
           maxDay={maxDay}
-          opensAt={rules.opensAt}
-          closesAt={rules.closesAt}
-          closedDays={closedDays}
+          hoursFor={hoursFor}
           unavailableDays={mounted.busyDays ? new Set(mounted.busyDays.map((b) => b.day)) : undefined}
           productName={mounted.productName}
           graceHours={graceHours}
-          validate={(d) => {
-            const problem = checkDates(d, rules);
+          validate={(d, slug) => {
+            const problem = checkDates(d, rulesFor(slug));
             return problem ? t.site.datesProblem[problem] : null;
           }}
         />

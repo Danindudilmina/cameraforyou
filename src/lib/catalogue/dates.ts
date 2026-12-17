@@ -16,8 +16,10 @@ export type ChosenDates = {
 };
 
 export type DateRules = {
-  opensAt: number; // minutes from midnight
-  closesAt: number;
+  opensAt: number; // minutes from midnight (pickup/return times are on the half hour)
+  closesAt: number; // last pickup/return time; 23:30 when open 24 hours
+  /** Open round the clock on open days. */
+  allDay?: boolean;
   openDays: number[]; // 1 = Monday ... 7 = Sunday
   closedDates: string[];
   maxDaysAhead: number;
@@ -75,4 +77,46 @@ export function checkDates(d: ChosenDates, rules: DateRules, now = new Date()): 
 export function validDates(raw: string | undefined | null, rules: DateRules, now = new Date()): ChosenDates | null {
   const d = parseDates(raw);
   return d && checkDates(d, rules, now) === null ? d : null;
+}
+
+/** One branch's hours as saved in Settings ("branch_hours"). */
+export type BranchHours = { days: number[]; open: string; close: string; all_day: boolean };
+
+const toMin = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** The date rules for one branch: its own days and times, plus the shop-wide closed dates and limits. */
+export function branchRules(h: BranchHours, shop: { closedDates: string[]; maxDaysAhead: number }): DateRules {
+  return h.all_day
+    ? { opensAt: 0, closesAt: 23 * 60 + 30, allDay: true, openDays: h.days, closedDates: shop.closedDates, maxDaysAhead: shop.maxDaysAhead }
+    : { opensAt: toMin(h.open), closesAt: toMin(h.close), openDays: h.days, closedDates: shop.closedDates, maxDaysAhead: shop.maxDaysAhead };
+}
+
+/** Is the branch open at this moment (Colombo time)? Open 24 hours means the whole of every open day. */
+export function isOpenAt(t: Date, rules: DateRules): boolean {
+  const day = colomboDateKey(t);
+  if (!isOpenDay(day, rules)) return false;
+  if (rules.allDay) return true;
+  const [hh, mm] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Colombo" }).format(t).split(":").map(Number);
+  const m = hh * 60 + mm;
+  return m >= rules.opensAt && m < Math.max(rules.closesAt, rules.opensAt + 1);
+}
+
+/** The next moment the branch opens at or after t (t itself if open then). Null if closed for the next 60 days. */
+export function nextOpenAt(t: Date, rules: DateRules): Date | null {
+  if (isOpenAt(t, rules)) return t;
+  let day = colomboDateKey(t);
+  for (let i = 0; i < 60; i++, day = addDays(day, 1)) {
+    if (!isOpenDay(day, rules)) continue;
+    const open = colomboDateTime(day, Math.floor(rules.opensAt / 60), rules.opensAt % 60);
+    if (open >= t) return open;
+  }
+  return null;
+}
+
+/** Default time in the picker: 9:00 am when the branch is open then, otherwise its opening time. */
+export function defaultTime(rules: Pick<DateRules, "opensAt" | "closesAt">): number {
+  return 540 >= rules.opensAt && 540 <= rules.closesAt ? 540 : rules.opensAt;
 }

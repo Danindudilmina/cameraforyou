@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { shortDayLabel, type DateKey } from "@/lib/dates";
 import { colomboDateTime } from "@/lib/format";
 import { chargedDays } from "@/lib/rental-days";
+import { defaultTime } from "@/lib/catalogue/dates";
 
 export type BookingDates = { start: DateKey; end: DateKey; pickupMinutes: number; returnMinutes: number };
 
@@ -29,11 +30,13 @@ type Props = {
   opensAt?: number;
   closesAt?: number;
   closedDays?: ReadonlySet<DateKey>;
+  /** Per-branch hours: when given, the times and closed days follow the branch chosen in the sheet. */
+  hoursFor?: (placeSlug?: string) => { opensAt: number; closesAt: number; closedDays: ReadonlySet<DateKey> };
   unavailableDays?: ReadonlySet<DateKey>;
   productName?: string;
   graceHours?: number;
   /** Extra check on the server rules (e.g. a pickup time that has already passed). Returns a message or null. */
-  validate?: (dates: BookingDates) => string | null;
+  validate?: (dates: BookingDates, placeSlug?: string) => string | null;
 };
 
 function timeLabel(minutes: number) {
@@ -51,9 +54,10 @@ export default function DateSheet({
   initial,
   today,
   maxDay,
-  opensAt = 9 * 60,
-  closesAt = 19 * 60,
-  closedDays,
+  opensAt: shopOpens = 9 * 60,
+  closesAt: shopCloses = 19 * 60,
+  closedDays: shopClosed,
+  hoursFor,
   unavailableDays,
   productName,
   graceHours = 2,
@@ -66,10 +70,15 @@ export default function DateSheet({
   const pickupId = useId();
   const returnId = useId();
   const [range, setRange] = useState<DateRange>({ start: initial?.start ?? null, end: initial?.end ?? null });
-  const [pickupMin, setPickupMin] = useState(initial?.pickupMinutes ?? opensAt);
-  const [returnMin, setReturnMin] = useState(initial?.returnMinutes ?? opensAt);
-  const [note, setNote] = useState<{ text: string; tone: "guide" | "problem" } | null>(null);
   const [placeSlug, setPlaceSlug] = useState(initialPlace ?? places[0]?.slug);
+  const branch = hoursFor?.(placeSlug);
+  const opensAt = branch?.opensAt ?? shopOpens;
+  const closesAt = branch?.closesAt ?? shopCloses;
+  const closedDays = branch?.closedDays ?? shopClosed;
+  const startTime = defaultTime({ opensAt, closesAt });
+  const [pickupMin, setPickupMin] = useState(initial?.pickupMinutes ?? startTime);
+  const [returnMin, setReturnMin] = useState(initial?.returnMinutes ?? startTime);
+  const [note, setNote] = useState<{ text: string; tone: "guide" | "problem" } | null>(null);
   // Busy days belong to the place the sheet was opened for; another place has its own gear.
   const busy = placeSlug === initialPlace ? unavailableDays : undefined;
 
@@ -84,7 +93,7 @@ export default function DateSheet({
     if (r <= p) timeProblem = tc.returnBeforePickup;
     else {
       days = chargedDays(p, r, graceHours);
-      const problem = validate?.({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin });
+      const problem = validate?.({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin }, placeSlug);
       if (problem) {
         timeProblem = problem;
         days = null;

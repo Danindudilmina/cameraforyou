@@ -2,14 +2,14 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/auth";
-import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
-import { pickupAt, returnAt } from "@/lib/catalogue/dates";
+import { getChosenDates, getChosenPlace, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
+import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey } from "./mine";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
-import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, windowDeadline } from "./rules";
+import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
 import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
 import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, siteUrl, tokenMatches } from "./token";
@@ -324,7 +324,11 @@ export async function submitBooking(b: BookingView, settings: BookingSettings): 
   if (b.holdExpiresAt && new Date(b.holdExpiresAt) <= now) return { ok: false, reason: "expired" };
   const review = needsReview(b.customer);
   const pickup = new Date(b.pickupAt);
-  const deadline = windowDeadline(now, pickup, review ? settings.reviewHold : settings.paymentWindow);
+  // A reply is never promised while the branch is closed (see replyDeadline).
+  const branch = rulesFor(await getPublicSettings(), b.location.slug);
+  const deadline = review
+    ? replyDeadline(now, pickup, settings.reviewHold, (t) => nextOpenAt(t, branch), (t) => isOpenAt(t, branch))
+    : windowDeadline(now, pickup, settings.paymentWindow);
   const to = review ? "awaiting_review" : "awaiting_payment";
   const { error } = await createAdminClient().rpc("move_booking", {
     p_booking: b.id,

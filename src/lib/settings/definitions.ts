@@ -14,6 +14,12 @@ export const settingSchemas = {
   opening_hours: z
     .object({ open: time, close: time, days: z.array(z.number().int().min(1).max(7)).min(1) })
     .refine((v) => v.open < v.close, "Closing time must be after opening time"),
+  branch_hours: z.record(
+    z.string().regex(/^[a-z0-9-]+$/),
+    z
+      .object({ all_day: z.boolean(), days: z.array(z.number().int().min(1).max(7)), open: time, close: time })
+      .refine((v) => v.all_day || v.open < v.close, "Closing time must be after opening time"),
+  ),
   closed_dates: z.array(dateKey),
   rental_day_hours: z.number().int().min(1).max(72),
   late_grace_hours: hours,
@@ -58,12 +64,14 @@ export type Editor =
   | { kind: "rows"; fields: FieldDef[]; newRow: Record<string, number> }
   | { kind: "dates" }
   | { kind: "choices"; options: string[] }
+  | { kind: "branchHours" }
   | { kind: "fixed" };
 
 export type Group = "hours" | "timing" | "prices" | "holds" | "cancellations" | "privacy" | "bank";
 
 export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] = [
-  { key: "opening_hours", group: "hours", editor: { kind: "object", fields: [{ kind: "time", path: "open", label: "open" }, { kind: "time", path: "close", label: "close" }], weekdays: "days" } },
+  { key: "branch_hours", group: "hours", editor: { kind: "branchHours" } },
+  // "opening_hours" is no longer shown: it is only the starting hours for a new branch.
   { key: "closed_dates", group: "hours", editor: { kind: "dates" } },
   { key: "rental_day_hours", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "late_grace_hours", group: "timing", editor: { kind: "number", unit: "hours" } },

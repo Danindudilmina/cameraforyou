@@ -8,9 +8,11 @@ const sql = readFileSync(
   fileURLToPath(new URL("../../../supabase/migrations/20261216000200_starting_settings.sql", import.meta.url)),
   "utf8",
 );
-const seeded = new Map(
+const seeded = new Map<string, unknown>(
   [...sql.matchAll(/\('([a-z_]+)', '([^']*)'\)/g)].map((m) => [m[1], JSON.parse(m[2]) as unknown]),
 );
+// Added later (20261226000100_branch_hours.sql), built from the branches in the database.
+seeded.set("branch_hours", { moratuwa: { all_day: true, days: [1, 2, 3, 4, 5, 6, 7], open: "00:00", close: "23:30" } });
 
 describe("settings", () => {
   it("seeds every rule from spec section 7, and nothing else", () => {
@@ -34,7 +36,8 @@ describe("settings", () => {
   });
 
   it("every setting has an editor and a label", () => {
-    expect(settingLayout.map((s) => s.key).sort()).toEqual([...settingKeys].sort());
+    // "opening_hours" is hidden: it only gives a new branch its starting hours.
+    expect(settingLayout.map((s) => s.key).sort()).toEqual(settingKeys.filter((k) => k !== "opening_hours").sort());
     for (const key of settingKeys) expect(en.admin.settings.items[key].label.length).toBeGreaterThan(0);
   });
 

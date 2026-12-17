@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { advanceAmount, customerRefundPercent, displayPhone, normalizePhone, refundAmount, windowDeadline } from "./rules";
+import { advanceAmount, customerRefundPercent, displayPhone, normalizePhone, refundAmount, replyDeadline, windowDeadline } from "./rules";
+import { isOpenAt, nextOpenAt } from "@/lib/catalogue/dates";
 
 const tiers = [
   { min_hours_before: 48, refund_percent: 100 },
@@ -67,5 +68,33 @@ describe("phone numbers", () => {
   it("shows local numbers the local way", () => {
     expect(displayPhone("+94767003456")).toBe("076 700 3456");
     expect(displayPhone("+447700900123")).toBe("+447700900123");
+  });
+});
+
+describe("replyDeadline (never promise a reply while closed)", () => {
+  const rules = { opensAt: 540, closesAt: 1140, openDays: [1, 2, 3, 4, 5, 6], closedDates: [], maxDaysAhead: 90 };
+  const open = (t: Date) => isOpenAt(t, rules);
+  const next = (t: Date) => nextOpenAt(t, rules);
+  const rule = { hours: 24, until_hours_before_pickup: 3 };
+  it("keeps 24 hours when that is inside opening hours", () => {
+    const now = new Date("2026-12-21T10:00:00+05:30"); // Mon
+    expect(replyDeadline(now, new Date("2026-12-28T09:00:00+05:30"), rule, next, open).toISOString()).toBe(new Date("2026-12-22T10:00:00+05:30").toISOString());
+  });
+  it("moves a night-time deadline to 2 hours after opening", () => {
+    const now = new Date("2026-12-21T02:30:00+05:30"); // Mon 2:30 am -> Tue 2:30 am is closed
+    expect(replyDeadline(now, new Date("2026-12-28T09:00:00+05:30"), rule, next, open).toISOString()).toBe(new Date("2026-12-22T11:00:00+05:30").toISOString());
+  });
+  it("skips a closed Sunday", () => {
+    const now = new Date("2026-12-26T12:00:00+05:30"); // Sat noon -> Sun noon closed -> Mon 11 am
+    expect(replyDeadline(now, new Date("2026-12-30T09:00:00+05:30"), rule, next, open).toISOString()).toBe(new Date("2026-12-28T11:00:00+05:30").toISOString());
+  });
+  it("is never later than 3 hours before pickup", () => {
+    const now = new Date("2026-12-21T02:30:00+05:30");
+    expect(replyDeadline(now, new Date("2026-12-22T12:00:00+05:30"), rule, next, open).toISOString()).toBe(new Date("2026-12-22T09:00:00+05:30").toISOString());
+  });
+  it("open 24 hours: the plain 24-hour hold", () => {
+    const all = { ...rules, opensAt: 0, closesAt: 1410, allDay: true, openDays: [1, 2, 3, 4, 5, 6, 7] };
+    const now = new Date("2026-12-21T02:30:00+05:30");
+    expect(replyDeadline(now, new Date("2026-12-28T09:00:00+05:30"), rule, (t) => nextOpenAt(t, all), (t) => isOpenAt(t, all)).toISOString()).toBe(new Date("2026-12-22T02:30:00+05:30").toISOString());
   });
 });

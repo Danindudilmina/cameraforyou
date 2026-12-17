@@ -13,8 +13,9 @@ import { ButtonLink } from "@/components/ui/Button";
 import { HomeDatePanel } from "@/components/site/HomeDatePanel";
 import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
-import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, type ProductDetail } from "@/lib/catalogue/data";
-import { hoursLabel } from "@/lib/catalogue/hours";
+import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, rulesFor, type ProductDetail } from "@/lib/catalogue/data";
+import { MAIN_PLACE } from "@/lib/catalogue/place";
+import { placesHoursLabel } from "@/lib/catalogue/hours";
 import { getFeatures } from "@/lib/features";
 import { getPublishedReviews } from "@/lib/reviews-data";
 import { Stars } from "@/components/site/Stars";
@@ -32,6 +33,7 @@ export default async function Home() {
   const popular = catalogue.products.filter((p) => p.popular);
 
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const main = rulesFor(settings, MAIN_PLACE);
   const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const localBusiness = {
     "@context": "https://schema.org",
@@ -45,12 +47,13 @@ export default async function Home() {
     address: { "@type": "PostalAddress", addressLocality: "Moratuwa", addressCountry: "LK" },
 
     sameAs: [business.instagram, business.tiktok],
+    // The main branch's hours (Moratuwa). Open 24 hours is written 00:00 to 23:59.
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
-        dayOfWeek: settings.rules.openDays.map((d) => dayNames[d - 1]),
-        opens: hm(settings.rules.opensAt),
-        closes: hm(settings.rules.closesAt),
+        dayOfWeek: main.openDays.map((d) => dayNames[d - 1]),
+        opens: main.allDay ? "00:00" : hm(main.opensAt),
+        closes: main.allDay ? "23:59" : hm(main.closesAt),
       },
     ],
   };
@@ -163,7 +166,7 @@ export default async function Home() {
             ))}
           </ul>
           <p className="text-muted">
-            {t.site.footerHours}: {hoursLabel(settings.rules, t)}
+            {t.site.footerHours}: {placesHoursLabel((slug) => rulesFor(settings, slug), await getPlaces(), t)}
           </p>
           <p>{t.home.whatsappLine}</p>
           <ButtonLink href={whatsappLink()} variant="secondary" className="self-start">

@@ -10,7 +10,7 @@ import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing"
 import { chargedDays } from "@/lib/rental-days";
 import type { Availability, CatalogueProduct } from "./search";
 import { MAIN_PLACE, PLACE_COOKIE, pickPlace, type Place } from "./place";
-import { DATES_COOKIE, pickupAt, returnAt, validDates, type ChosenDates, type DateRules } from "./dates";
+import { DATES_COOKIE, branchRules, pickupAt, returnAt, validDates, type BranchHours, type ChosenDates, type DateRules } from "./dates";
 
 export const CATALOGUE_TAG = "catalogue";
 export const SETTINGS_TAG = "settings";
@@ -120,13 +120,17 @@ export async function getCatalogue(): Promise<Catalogue> {
 }
 
 export type PublicSettings = {
+  /** Shop-wide starting hours (used for a branch without its own hours). */
   rules: DateRules;
+  /** Each branch's own date rules, by branch slug. */
+  rulesByPlace: Record<string, DateRules>;
   graceHours: number;
   discounts: DiscountTier[];
 };
 
 const DEFAULTS: PublicSettings = {
   rules: { opensAt: 540, closesAt: 1140, openDays: [1, 2, 3, 4, 5, 6, 7], closedDates: [], maxDaysAhead: 90 },
+  rulesByPlace: {},
   graceHours: 2,
   discounts: [],
 };
@@ -145,28 +149,35 @@ export async function getPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await createAdminClient()
     .from("settings")
     .select("key, value")
-    .in("key", ["opening_hours", "closed_dates", "max_days_ahead", "late_grace_hours", "long_rental_discounts"]);
+    .in("key", ["opening_hours", "branch_hours", "closed_dates", "max_days_ahead", "late_grace_hours", "long_rental_discounts"]);
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
   const hours = v.opening_hours as { open: string; close: string; days: number[] } | undefined;
+  const shop = { closedDates: (v.closed_dates as string[] | undefined) ?? [], maxDaysAhead: (v.max_days_ahead as number | undefined) ?? 90 };
+  const byBranch = (v.branch_hours as Record<string, BranchHours> | undefined) ?? {};
   return {
     rules: {
       opensAt: hours ? toMinutes(hours.open) : DEFAULTS.rules.opensAt,
       closesAt: hours ? toMinutes(hours.close) : DEFAULTS.rules.closesAt,
       openDays: hours?.days ?? DEFAULTS.rules.openDays,
-      closedDates: (v.closed_dates as string[] | undefined) ?? [],
-      maxDaysAhead: (v.max_days_ahead as number | undefined) ?? 90,
+      ...shop,
     },
+    rulesByPlace: Object.fromEntries(Object.entries(byBranch).map(([slug, h]) => [slug, branchRules(h, shop)])),
     graceHours: (v.late_grace_hours as number | undefined) ?? 2,
     discounts: (v.long_rental_discounts as DiscountTier[] | undefined) ?? [],
   };
 }
 
-/** The visitor's chosen dates from their cookie, or null. Makes the caller dynamic: use inside <Suspense>. */
+/** The date rules for one branch (its own hours, or the shop's starting hours). */
+export function rulesFor(settings: PublicSettings, slug: string | undefined): DateRules {
+  return (slug && settings.rulesByPlace[slug]) || settings.rules;
+}
+
+/** The visitor's chosen dates from their cookie, or null. Checked against the chosen branch's hours. Makes the caller dynamic: use inside <Suspense>. */
 export const getChosenDates = cache(async (): Promise<ChosenDates | null> => {
   await connection(); // the check uses the current time
-  const [jar, settings] = await Promise.all([cookies(), getPublicSettings()]);
-  return validDates(jar.get(DATES_COOKIE)?.value, settings.rules);
+  const [jar, settings, place] = await Promise.all([cookies(), getPublicSettings(), getChosenPlace()]);
+  return validDates(jar.get(DATES_COOKIE)?.value, rulesFor(settings, place.slug));
 });
 
 /** Active pickup places, main place first, then by name. */
@@ -175,8 +186,9 @@ export async function getPlaces(): Promise<Place[]> {
   cacheTag(SETTINGS_TAG);
   cacheLife("hours");
   if (!isSupabaseConfigured()) return [{ slug: MAIN_PLACE, name: "Moratuwa" }];
-  const { data } = await createPublicClient().from("locations").select("slug, name, map_url").eq("active", true).order("name");
-  const list: Place[] = (data ?? []).map((l) => ({ slug: l.slug, name: l.name, mapUrl: l.map_url }));
+  const [{ data }, settings] = await Promise.all([createPublicClient().from("locations").select("slug, name, map_url").eq("active", true).order("name"), getPublicSettings()]);
+  // A branch with no open days is not open yet: customers don't see it.
+  const list: Place[] = (data ?? []).filter((l) => rulesFor(settings, l.slug).openDays.length > 0).map((l) => ({ slug: l.slug, name: l.name, mapUrl: l.map_url }));
   return [...list.filter((p) => p.slug === MAIN_PLACE), ...list.filter((p) => p.slug !== MAIN_PLACE)];
 }
 
