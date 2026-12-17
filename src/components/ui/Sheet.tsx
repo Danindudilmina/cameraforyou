@@ -49,12 +49,15 @@ export function Sheet({ open, onClose, title, children, footer, height = "auto" 
         if (e.target === ref.current) requestClose();
       }}
       className={cn(
-        "cfy-sheet m-0 mt-auto w-full max-w-none overflow-hidden rounded-t-lg bg-surface p-0 text-ink",
-        "md:m-auto md:max-w-lg md:rounded-lg",
+        // The open sheet is itself a flex column and the content just fills it. Safari (every
+        // iPhone browser) gives a dialog no height when its content is "height: 100%", and only
+        // the grey backdrop showed (tested in Safari 26.2). "open:flex" keeps a closed dialog hidden.
+        "cfy-sheet fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none flex-col overflow-hidden rounded-t-lg bg-surface p-0 text-ink open:flex",
+        "md:inset-0 md:m-auto md:max-w-lg md:rounded-lg",
         height === "tall" ? "h-[92dvh] max-h-[92dvh] md:h-[80dvh]" : "max-h-[85dvh]",
       )}
     >
-      <div className="flex h-full max-h-[inherit] flex-col">
+      <div className="flex min-h-0 flex-auto flex-col">
         <div className="flex justify-center pt-2 md:hidden" aria-hidden>
           <span className="h-1 w-10 rounded-full bg-line" title={t.sheet.handle} />
         </div>
@@ -66,7 +69,7 @@ export function Sheet({ open, onClose, title, children, footer, height = "auto" 
             <X aria-hidden className="size-6" />
           </button>
         </div>
-        <div ref={bodyRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 focus:outline-none">
+        <div ref={bodyRef} tabIndex={-1} className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 py-4 focus:outline-none">
           {children}
         </div>
         {footer && <div className="border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">{footer}</div>}
