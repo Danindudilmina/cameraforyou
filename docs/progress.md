@@ -249,3 +249,23 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 
 ## Phase 6: where things stand
 All six new features are built and **switched OFF**: Reports, Kits, Coupons, "Tell me when it's free", Gear finder, Reviews. Turn each on in **Admin → Settings → New features**. Customers see nothing of a feature until you do.
+
+## Your answers to the questions (17 Dec 2026): done
+
+**Done and tested** (type check, lint, 189 unit tests, 33 database tests, security, full rental and double-booking checks all pass):
+- Opening hours by branch: all three open 24 hours, 7 days. Saturday pickups and returns, and a Friday-to-Monday rental, were tested at every branch. Reply-by time never falls while a branch is closed.
+- Coupons: whichever saves more, plus a "can combine" switch per coupon (off by default).
+- Kits: own long-rental discount per kit. The review screen shows the kit name and price, with its items underneath.
+- Alerts follow the minimum notice ("Message us on WhatsApp" for a new customer under 24 hours).
+- A review request line goes in the closing message (only when Reviews is on).
+- `demo:remove` also clears DEMO reviews and the test coupon.
+- Saved searches (words, dates, counts only; 12 months) and "Most searched but unavailable" in Reports. The privacy notice draft is now version 2.
+
+**Not tested:**
+- The new admin screens while signed in: opening hours by branch, kit discount, coupon switch.
+- Real email delivery.
+- The `demo:remove` run itself (it would delete your DEMO test gear).
+
+**Blocked:** the admin browser tests at 360px. They need Docker, a local Supabase and Playwright, downloaded and installed with your OK. See questions-for-me.md, item 1.
+
+**Next step:** your OK to install the test tools, then the admin browser tests.

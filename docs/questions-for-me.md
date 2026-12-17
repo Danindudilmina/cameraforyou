@@ -43,3 +43,16 @@ Small questions found while working on my own. For each one I chose the safest o
 
 17. **Customers aren't sent a "please review us" message.** The form just waits on their booking page once it's closed. Tell me if you'd like a line added to the "deposit sent back" message with the link.
 18. **Reviews appear on the home page only**, not on each gear page (a review is about the whole rental). I didn't add star ratings for search engines, because Google ignores or penalises reviews a business shows about itself.
+
+## Your answers (17 Dec 2026): what I did
+
+- **1. Admin browser tests: not done yet (blocked).** They need a local test database and a test browser on this computer: Docker Desktop, Supabase's local database (downloaded through Docker) and Playwright's Chromium. None is installed, and I don't download or install anything without your OK. Once you say yes, I'll build the tests: pickup, scan, return, part return, damage and deposit refund at 360px, with a test-only admin on the local database. They will never use the live database or your password.
+- **3. Reply time:** done. If the 24-hour hold would end while the branch is closed, it ends 2 hours after the branch next opens, never later than 3 hours before pickup. The customer sees this time ("We'll reply by …"). All branches are now open 24 hours, so this only matters on closed dates.
+- **5. Opening hours:** done, as you chose: **all three branches open 24 hours, 7 days**, for pickup and return. Each branch's hours can be changed on its own in Settings → Opening hours by branch. Closed dates still apply to every branch. A branch with no open days is hidden from customers. Existing bookings were not changed.
+- **7. Searches:** done. Only the search words, dates and number of results are saved: no name, phone, account or IP address. Phone numbers and email addresses typed into search are removed. Searches are saved only while Reports is switched on and are deleted after 12 months. The draft privacy notice now has a version 2 with these two lines. Reports shows "Most searched but unavailable", with a spreadsheet download.
+- **8. Kits:** done. Each kit has "Long-rental discount": same as the shop, the kit's own levels, or none.
+- **9. Review screen:** done. A kit shows as one line with its name and price, and its items listed underneath.
+- **11. Coupons:** done. "Can combine with the long-rental discount" is a switch on each coupon, off by default. When it is off, the customer gets whichever saves more, and the booking page says which one we used and why.
+- **13. DEMOTEST10:** stays off. `npm run demo:remove` now also deletes it, plus any DEMO reviews. DEMO bookings and kits were already removed by it. I haven't run it, because your DEMO gear is still in use for testing.
+- **15. Alerts:** done. A known customer is told up to 3 hours before pickup and a new customer up to 24 hours, both with a booking link. A new customer with 3 to 24 hours left is told "Message us on WhatsApp" instead. With under 3 hours left, nothing is sent.
+- **17. Reviews:** done. One polite line with the review link is added to the message that closes the booking: "deposit sent back", or "deposit settled" when it was given back at the counter. It is added only when Reviews is on, worded the same for every customer, with no reward.
