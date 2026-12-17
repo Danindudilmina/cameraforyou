@@ -6,6 +6,8 @@ import { siteUrl } from "@/lib/booking/token";
 import { formatDayTime } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
+import { whatsappLink } from "@/config/business";
+import { alertSend, type AlertSend } from "@/lib/alert-notice";
 
 /*
  * "Tell me when it's free" (spec 12). Checked straight away when gear frees up (a booking is
@@ -33,8 +35,11 @@ export async function checkFreeAlerts(productIds?: string[]): Promise<number> {
     const { data: f } = await db.from("settings").select("value").eq("key", "features").maybeSingle();
     if ((f?.value as { free_alerts?: boolean } | null)?.free_alerts !== true) return 0;
 
-    // Still worth telling: pickup at least an hour away.
-    const soonest = new Date(Date.now() + 3_600_000).toISOString();
+    // Minimum notice from Settings: nobody can book closer to pickup than the shorter one.
+    const { data: rows } = await db.from("settings").select("key, value").in("key", ["min_notice_hours_verified", "min_notice_hours_new"]);
+    const nv = Object.fromEntries((rows ?? []).map((r) => [r.key, r.value as number]));
+    const notice = { verified: nv.min_notice_hours_verified ?? 3, new: nv.min_notice_hours_new ?? 24 };
+    const soonest = new Date(Date.now() + notice.verified * 3_600_000).toISOString();
     let q = db
       .from("availability_alerts")
       .select("id, product_id, email, phone, whatsapp, pickup_at, return_at, products (name, slug, categories (slug)), locations (slug, name)")
@@ -61,7 +66,8 @@ export async function checkFreeAlerts(productIds?: string[]): Promise<number> {
       const freeNow = new Map(((free ?? []) as { product_id: string; free_units: number }[]).map((r) => [r.product_id, r.free_units]));
       for (const a of list) {
         if ((freeNow.get(a.product_id) ?? 0) < 1) continue;
-        if (await tell(a)) sent++;
+        const how = alertSend((new Date(a.pickup_at).getTime() - Date.now()) / 3_600_000, await isKnownCustomer(a), notice);
+        if (how && (await tell(a, how))) sent++;
       }
     }
     return sent;
@@ -71,7 +77,18 @@ export async function checkFreeAlerts(productIds?: string[]): Promise<number> {
   }
 }
 
-async function tell(a: AlertRow): Promise<boolean> {
+/** A customer whose ID we have checked (same phone or email), who can book at shorter notice. */
+async function isKnownCustomer(a: AlertRow): Promise<boolean> {
+  const db = createAdminClient();
+  const known = async (col: "phone" | "email", v: string | null) => {
+    if (!v) return false;
+    const { data } = await db.from("customers").select("verification, flag").eq(col, v).limit(5);
+    return (data ?? []).some((c) => c.verification === "verified" && c.flag !== "needs_approval");
+  };
+  return (await known("phone", a.phone)) || (await known("email", a.email?.toLowerCase() ?? null));
+}
+
+async function tell(a: AlertRow, how: Exclude<AlertSend, null>): Promise<boolean> {
   const db = createAdminClient();
   // Claim it first, so two checks at once never send it twice.
   const { data: claimed } = await db.from("availability_alerts").update({ notified_at: new Date().toISOString() }).eq("id", a.id).is("notified_at", null).select("id");
@@ -84,12 +101,16 @@ async function tell(a: AlertRow): Promise<boolean> {
     to: formatDayTime(new Date(a.return_at)),
     place: a.locations?.name ?? "",
     link: `${siteUrl()}/gear/${a.products?.categories?.slug ?? ""}/${a.products?.slug ?? ""}`,
+    wa: whatsappLink(),
   };
+  // Too late to book online as a new customer: ask them to message us instead of a booking link.
+  const body = how === "book" ? t.body : t.bodyMessageUs;
+  const wa = how === "book" ? t.whatsapp : t.whatsappMessageUs;
   if (a.email) {
-    await sendEmail({ template: "free_again", to: a.email, subject: fill(t.subject, vars), text: fill(t.body, vars) });
+    await sendEmail({ template: "free_again", to: a.email, subject: fill(t.subject, vars), text: fill(body, vars) });
   }
   if (a.whatsapp && a.phone) {
-    await db.from("message_log").insert({ channel: "whatsapp", template: "free_again", recipient: a.phone, body: fill(t.whatsapp, vars), status: "queued" });
+    await db.from("message_log").insert({ channel: "whatsapp", template: "free_again", recipient: a.phone, body: fill(wa, vars), status: "queued" });
   }
   return true;
 }

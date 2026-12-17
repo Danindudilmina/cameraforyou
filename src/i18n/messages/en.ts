@@ -1395,6 +1395,8 @@ export const en = {
       subject: "{item} is free for your dates",
       body: "Good news: {item} is now free for {from} to {to} at {place}.\n\nIt isn't held for you, so book soon if you still need it.\n\nButton: Book {item} | {link}",
       whatsapp: "Hi, this is Camera For You. Good news: {item} is now free for {from} to {to} at {place}. It isn't held, so book soon if you still need it: {link}",
+      bodyMessageUs: "Good news: {item} is now free for {from} to {to} at {place}.\n\nPickup is too soon to book online, so please message us on WhatsApp and we'll help. It isn't held for you.\n\nButton: Message us on WhatsApp | {wa}",
+      whatsappMessageUs: "Hi, this is Camera For You. Good news: {item} is now free for {from} to {to} at {place}. Pickup is too soon to book online, so just reply here and we'll help. It isn't held for you.",
     },
   },
   kits: {
