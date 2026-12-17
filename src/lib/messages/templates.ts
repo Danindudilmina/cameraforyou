@@ -36,8 +36,8 @@ export const customerEmails = {
   pickedUp: (b: BookingFacts, v: { deposit: string }) => build(e().pickedUp, b, v),
   itemsBack: (b: BookingFacts, v: { received: string }) => build(e().itemsBack, b, v),
   partReturn: (b: BookingFacts, v: { received: string; missing: string }) => build(e().partReturn, b, v),
-  returned: (b: BookingFacts, v: { settlement: string }) => build(e().returned, b, v),
-  depositSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().depositSent, b, v),
+  returned: (b: BookingFacts, v: { settlement: string; reviewLine: string; reviewWa: string }) => build(e().returned, b, v),
+  depositSent: (b: BookingFacts, v: { amount: string; method: string; reviewLine: string; reviewWa: string }) => build(e().depositSent, b, v),
   refundSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().refundSent, b, v),
   pickupTomorrow: (b: BookingFacts, v: { deposit: string; balance: string }) => build(e().pickupTomorrow, b, v),
   returnSoon: (b: BookingFacts) => build(e().returnSoon, b),
@@ -66,4 +66,14 @@ export function lostScannedEmail(v: { unit: string; item: string; lostOn: string
 
 export function refundText(amount: string | null): string {
   return amount ? fill(e().refundLine, { amount }) : e().noRefundLine;
+}
+
+/**
+ * One polite line asking for a review, added to the message that closes a booking (deposit sent
+ * back or settled). Only while Reviews is switched on; the same words for every customer, no reward.
+ */
+export function reviewInvite(b: BookingFacts, on: boolean): { reviewLine: string; reviewWa: string } {
+  if (!on) return { reviewLine: "", reviewWa: "" };
+  const t = e().reviewInvite;
+  return { reviewLine: fill(t.email, { link: b.link }), reviewWa: fill(t.whatsapp, { link: b.link }) };
 }

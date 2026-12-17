@@ -236,7 +236,11 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </section>
       )}
 
-      {s === "closed" && (await getFeatures()).reviews && <ReviewCard bookingId={b.id} code={b.code} k={k} fullName={b.customer.fullName} />}
+      {s === "closed" && (await getFeatures()).reviews && (
+        <div id="review" className="scroll-mt-20">
+          <ReviewCard bookingId={b.id} code={b.code} k={k} fullName={b.customer.fullName} />
+        </div>
+      )}
 
       {showBring && (
         <section className="flex flex-col gap-2">

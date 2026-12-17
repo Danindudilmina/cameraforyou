@@ -7,7 +7,8 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
 import { sendEmail } from "@/lib/messages/send";
-import { customerEmails } from "@/lib/messages/templates";
+import { customerEmails, reviewInvite } from "@/lib/messages/templates";
+import { getFeatures } from "@/lib/features";
 import { displayPhone } from "./rules";
 import { getBookingSettings } from "./quote";
 import { facts, type BookingView } from "./service";
@@ -388,11 +389,13 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
 
   const pendingBack = s.entries.some((e) => e.kind === "deposit_out" && e.method === "bank_transfer") || b.payments.some((x) => x.status === "pending" && (x.kind === "refund" || x.kind === "deposit_out"));
   if (!pendingBack) await db.rpc("move_booking", { p_booking: b.id, p_to: "closed", p_by: me.userId, p_reason: "Deposit settled" });
+  // Closed now: ask for a review (if Reviews is on). Otherwise the "deposit sent" message asks.
+  const invite = reviewInvite(facts(b), !pendingBack && (await getFeatures()).reviews);
 
   freeAlertsSoon(b.items.map((i) => i.productId));
   await audit(me.userId, "handover.return", b.code, { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, damages: v.damages.length, ...s });
   await sendEmail({
-    ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod) }),
+    ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod), ...invite }),
     template: "returned",
     to: b.customer.email,
     bookingId: b.id,
@@ -415,7 +418,8 @@ export async function markMoneySent(b: BookingView, paymentId: string, me: Staff
   const stillOwed = b.payments.some((x) => x.id !== p.id && x.status === "pending" && (x.kind === "refund" || x.kind === "deposit_out"));
   if (b.status === "returned" && !stillOwed) await db.rpc("move_booking", { p_booking: b.id, p_to: "closed", p_by: me.userId, p_reason: "Deposit sent" });
   const m = getMessages().admin.counter.methods[p.method]?.toLowerCase() ?? p.method;
+  const invite = reviewInvite(facts(b), p.kind === "deposit_out" && b.status === "returned" && !stillOwed && (await getFeatures()).reviews);
   const tpl = p.kind === "refund" ? customerEmails.refundSent : customerEmails.depositSent;
-  await sendEmail({ ...tpl(facts(b), { amount: formatRs(p.amount), method: m }), template: p.kind === "refund" ? "refund_sent" : "deposit_sent", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+  await sendEmail({ ...tpl(facts(b), { amount: formatRs(p.amount), method: m, ...invite }), template: p.kind === "refund" ? "refund_sent" : "deposit_sent", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
   return { ok: true };
 }

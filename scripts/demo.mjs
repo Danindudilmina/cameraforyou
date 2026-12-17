@@ -143,10 +143,23 @@ async function add() {
   console.log(`Demo gear: ${added} added, ${products.length - added} already there.`);
 }
 
+// The coupon made to test coupons (task 5). Removed with the demo data.
+const DEMO_COUPON = "DEMOTEST10";
+
 async function remove() {
   // Bookings made on demo gear (and test customers who only ever booked demo gear) go first.
   const { data: demoBookings } = await db.from("bookings").select("id, customer_id").eq("is_demo", true);
   const bookingIds = (demoBookings ?? []).map((b) => b.id);
+  // Reviews written on DEMO bookings or by DEMO customers (a review keeps its booking, so it goes first).
+  const { data: demoCust } = await db.from("customers").select("id").eq("is_demo", true);
+  const custIds = (demoCust ?? []).map((c) => c.id);
+  let reviews = 0;
+  for (const [col, ids] of [["booking_id", bookingIds], ["customer_id", custIds]]) {
+    if (!ids.length) continue;
+    const { data, error } = await db.from("reviews").delete().in(col, ids).select("id");
+    if (error) throw error;
+    reviews += data?.length ?? 0;
+  }
   if (bookingIds.length) {
     // Scans of demo bookings go while the booking still exists (the history only lets go of demo rows).
     const { error: se } = await db.from("scan_events").delete().in("booking_id", bookingIds);
@@ -194,7 +207,19 @@ async function remove() {
   const { data: allBrands } = await db.from("brands").select("id, slug");
   const unused = (allBrands ?? []).filter((b) => !usedIds.has(b.id) && brands.some(([s]) => s === b.slug)).map((b) => b.id);
   if (unused.length) await db.from("brands").delete().in("id", unused);
-  console.log(`Demo data removed: ${productIds.length} products, ${unitIds.length} units, ${bookingIds.length} bookings.`);
+  // The test coupon, once no real booking uses it (real bookings are never changed).
+  let coupons = 0;
+  const { data: testCoupon } = await db.from("coupons").select("id").eq("code", DEMO_COUPON).maybeSingle();
+  if (testCoupon) {
+    const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", testCoupon.id);
+    if (count) console.log(`Coupon ${DEMO_COUPON} is kept: ${count} real booking(s) used it. It stays switched off.`);
+    else {
+      const { error } = await db.from("coupons").delete().eq("id", testCoupon.id);
+      if (error) throw error;
+      coupons = 1;
+    }
+  }
+  console.log(`Demo data removed: ${productIds.length} products, ${unitIds.length} units, ${bookingIds.length} bookings, ${kitIds.length} kits, ${reviews} reviews, ${coupons} test coupon.`);
 }
 
 async function check() {
@@ -202,8 +227,11 @@ async function check() {
   const { count: u } = await db.from("units").select("id", { count: "exact", head: true }).eq("is_demo", true);
   const { count: b } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("is_demo", true);
   const { count: k } = await db.from("kits").select("id", { count: "exact", head: true }).eq("is_demo", true);
-  if (p || u || b || k) {
-    console.log(`Demo data is present: ${p} products, ${u} units, ${b} bookings, ${k} kits. Public launch is blocked until you run: npm run demo:remove`);
+  const { count: c } = await db.from("coupons").select("id", { count: "exact", head: true }).eq("code", DEMO_COUPON);
+  const { data: dc } = await db.from("customers").select("id").eq("is_demo", true);
+  const { count: r } = dc?.length ? await db.from("reviews").select("id", { count: "exact", head: true }).in("customer_id", dc.map((x) => x.id)) : { count: 0 };
+  if (p || u || b || k || c || r) {
+    console.log(`Demo data is present: ${p} products, ${u} units, ${b} bookings, ${k} kits, ${r} reviews, ${c} test coupon. Public launch is blocked until you run: npm run demo:remove`);
     process.exit(2);
   }
   console.log("No demo data. OK.");

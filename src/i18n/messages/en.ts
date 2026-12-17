@@ -1760,8 +1760,8 @@ export const en = {
       overdue: "Hi {name}, {items} was due back by {return}. Please bring it back as soon as you can, or reply to tell us when you'll come. A late fee may apply. Booking {code}.",
       items_back: "Hi {name}, we've received {received}. We're checking the gear and will settle your deposit soon. Booking {code}.",
       part_return: "Hi {name}, we've received {received}. Still to return: {missing}. Booking {code}: {link}",
-      returned: "Hi {name}, your deposit is settled. {settlement} Thank you for renting with Camera For You! {link}",
-      deposit_sent: "Hi {name}, we've sent your deposit of {amount} back by {method}. Thank you! Booking {code}.",
+      returned: "Hi {name}, your deposit is settled. {settlement} Thank you for renting with Camera For You!{reviewWa} {link}",
+      deposit_sent: "Hi {name}, we've sent your deposit of {amount} back by {method}. Thank you! Booking {code}.{reviewWa}",
       refund_sent: "Hi {name}, we've sent your refund of {amount} by {method}. Booking {code}.",
       extension_approved: "Hi {name}, good news: you can keep the gear longer. New return time: {return}. Extra fee: {fee}. Booking {code}: {link}",
       extension_declined: "Hi {name}, sorry, we can't extend booking {code}: {reason}. Please return the gear by {return}.",
@@ -1813,11 +1813,15 @@ export const en = {
     },
     returned: {
       subject: "Gear returned: {code}",
-      body: "Hi {name},\n\nThanks for bringing everything back.\n\n{settlement}\n\nButton: See your booking | {link}",
+      body: "Hi {name},\n\nThanks for bringing everything back.\n\n{settlement}{reviewLine}\n\nButton: See your booking | {link}",
+    },
+    reviewInvite: {
+      email: "\n\nIf you have a minute, we'd be grateful for a short review of your rental. It helps other photographers choose.\n\nButton: Write a review | {link}#review",
+      whatsapp: " If you have a minute, we'd be grateful for a short review: {link}#review",
     },
     depositSent: {
       subject: "Your deposit is on its way: {code}",
-      body: "Hi {name},\n\nWe've sent your deposit of {amount} back by {method}. Thank you for renting with Camera For You!",
+      body: "Hi {name},\n\nWe've sent your deposit of {amount} back by {method}. Thank you for renting with Camera For You!{reviewLine}",
     },
     refundSent: {
       subject: "Your refund is on its way: {code}",
