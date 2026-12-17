@@ -39,6 +39,9 @@ export async function GET(request: Request) {
         r.deposits.map((d) => [d.code, d.customer, d.status, d.held]),
       );
       break;
+    case "searches":
+      body = toCsv(["Search words", "Times searched with nothing to offer", "We don't have it", "Booked for their dates"], r.searched.map((s) => [s.words, s.times, s.noGear, s.bookedOut]));
+      break;
     case "wanted":
       body = toCsv(["Gear", "Times asked while booked out", "Told it was free"], r.wanted.map((w) => [w.product, w.asked, w.told]));
       break;

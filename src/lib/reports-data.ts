@@ -1,4 +1,5 @@
 import "server-only";
+import { unavailableSearches, type SearchRow } from "@/lib/search-words";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   bookingsByMonth,
@@ -40,7 +41,7 @@ export async function loadReports(range: ReportRange, now = new Date()) {
   const since = new Date(Date.UTC(Number(months[0].slice(0, 4)), Number(months[0].slice(5)) - 1, 1) - 6 * 3_600_000).toISOString();
   const inRangeAlert = (at: string) => at >= since;
 
-  const [payments, bookings, items, units, alerts] = await Promise.all([
+  const [payments, bookings, items, units, alerts, searches] = await Promise.all([
     all<PaymentRow>((db) => db.from("payments").select("kind, method, amount, status, created_at, booking_id").order("created_at")),
     all<BookingRow & { charged_days: number; customers: { full_name: string } | null }>((db) =>
       db.from("bookings").select("id, code, status, created_at, pickup_at, rental_fee, charged_days, is_demo, customers (full_name)").order("created_at"),
@@ -52,7 +53,10 @@ export async function loadReports(range: ReportRange, now = new Date()) {
     all<{ product_id: string; created_at: string; notified_at: string | null; products: { name: string } | null }>((db) =>
       db.from("availability_alerts").select("product_id, created_at, notified_at, products (name)").order("created_at"),
     ),
+    all<SearchRow & { created_at: string }>((db) => db.from("search_log").select("words, results, available, created_at").gte("created_at", since).order("id")),
   ]);
+  // Most searched but unavailable: we had none, or none free for the dates.
+  const searched = unavailableSearches(searches);
   // Gear people wanted but found booked out ("tell me when it's free" requests in the period).
   const askedBy = new Map<string, { product: string; asked: number; told: number }>();
   for (const a of alerts.filter((x) => inRangeAlert(x.created_at))) {
@@ -89,6 +93,7 @@ export async function loadReports(range: ReportRange, now = new Date()) {
     use,
     deposits,
     wanted,
+    searched,
     hasDemo: bookings.some((b) => b.is_demo),
     totals: {
       income: income.reduce((n, m) => n + m.income, 0),

@@ -1134,6 +1134,11 @@ export const en = {
         line: "{days} days · {earned} earned",
         paidBack: "{p}% of cost",
       },
+      searched: {
+        title: "Most searched but unavailable",
+        help: "Searches where we had nothing to offer: no such gear, or all of it booked for their dates. Only the words, dates and number of results are saved, for 12 months.",
+        line: "{times}× · not stocked {none} · booked {booked}",
+      },
       wanted: {
         title: "Wanted but booked out",
         help: "Gear customers asked to hear about because it was booked for their dates. A sign you may need more of it.",

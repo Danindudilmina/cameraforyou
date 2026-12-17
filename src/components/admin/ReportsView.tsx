@@ -112,6 +112,19 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
         </Section>
       )}
 
+      {r.searched.length > 0 && (
+        <Section title={t.searched.title} help={t.searched.help} csvHref={csv("searches")} csvLabel={t.csv}>
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+            {r.searched.slice(0, 20).map((s) => (
+              <li key={s.words} className="flex items-baseline justify-between gap-3 px-4 py-3">
+                <span className="min-w-0 font-semibold break-words">{s.words}</span>
+                <span className="shrink-0 text-sm text-muted tabular">{fill(t.searched.line, { times: s.times, none: s.noGear, booked: s.bookedOut })}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section title={t.deposits.title} help={t.deposits.help} csvHref={csv("deposits")} csvLabel={t.csv}>
         {r.deposits.length === 0 ? (
           <p className="text-muted">{t.deposits.none}</p>

@@ -1,4 +1,5 @@
 import "server-only";
+import { pruneSearchLog } from "@/lib/search-log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatRs } from "@/lib/format";
 import { siteUrl } from "@/lib/booking/token";
@@ -31,6 +32,8 @@ export async function runReminders(now = new Date()) {
   const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
   // Customer reminders only 8:00 am to 9:00 pm Colombo; owner alerts any time.
   const daytime = inReminderHours(now);
+  // Saved searches are kept for 12 months only.
+  await pruneSearchLog(now);
 
   // Pickup tomorrow: about 24 hours before (not for bookings made at the last minute).
   const { data: pickups } = await db

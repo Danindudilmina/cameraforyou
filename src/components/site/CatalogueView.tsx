@@ -13,6 +13,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { DateBar } from "./DateBar";
 import { CatalogueButtons, CatalogueSidebar, type Facets } from "./CatalogueControls";
 import { GearGrid, GearGridSkeleton } from "./GearGrid";
+import { logSearch } from "@/lib/search-log";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -70,6 +71,10 @@ async function Results({ category, searchParams }: { category: string | null; se
   const sorted = sortProducts(matched, sort, availability);
   const show = Math.min(Math.max(PAGE, Number(params.show) || PAGE), 600);
   const shown = sorted.slice(0, show);
+  // Saved for Reports (words, dates, how many found and free): only on a typed search, first page.
+  if (filters.q && !params.show) {
+    logSearch(filters.q, dates, matched.length, availability ? matched.filter((m) => (availability.get(m.product.id)?.freeUnits ?? 0) > 0).length : null);
+  }
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
 
   const facets: Facets = {
