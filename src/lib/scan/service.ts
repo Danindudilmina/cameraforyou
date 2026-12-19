@@ -4,12 +4,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { StaffSession } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { colomboDateKey, colomboDateTime, formatDayTime } from "@/lib/format";
+import { colomboDateKey, colomboDateTime, formatDayTime, formatRs } from "@/lib/format";
 import { parseRange } from "@/lib/booking/range";
 import { siteUrl } from "@/lib/booking/token";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { lostScannedEmail } from "@/lib/messages/templates";
 import { parseScan } from "@/lib/labels/codes";
+import { addScannedUnit } from "@/lib/booking/pickup-changes";
 import type { BookingView } from "@/lib/booking/service";
 import { getBookingSettings } from "@/lib/booking/quote";
 
@@ -281,7 +282,7 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
   if (purpose === "pickup") {
     if (b.status !== "confirmed") return reply({ tone: "bad", result: "not_ready", title: m.notReadyPickup });
     if (item) {
-      if (done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id }, null);
+      if (item.addedAtPickup || done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id }, null);
       return reply({ tone: "good", result: "ok", title: `${ref.name} · ${u.short_code}`, itemId: item.id }, item.id);
     }
     // Not this booking's unit. Same model and free for the whole booking: offer a swap.
@@ -312,6 +313,56 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
   const now = await unitNow(db, u);
   if (now.kind === "return" || now.kind === "pickup") return reply({ tone: "bad", result: "other_booking", title: fill(m.otherBooking, { unit: u.short_code, code: now.code }), detail: m.neverMix });
   return reply({ tone: "bad", result: "not_on_booking", title: fill(m.notOnBooking, { unit: u.short_code, code: b.code }) });
+}
+
+/**
+ * "Add gear" at pickup: the scanned unit itself is added to the booking (owner request, 20 Dec
+ * 2026), after the same checks as any pickup scan. The scan is saved with the booking but not
+ * linked to the new item, so an item added by mistake can still be taken off before pickup ends.
+ */
+export async function addByScan(me: StaffSession, b: BookingView, input: ScanInput): Promise<ScanReply> {
+  const db = createAdminClient();
+  const m = t();
+  // Sent again after a dropped connection: answer from the first time, never add twice.
+  const { data: before } = await db.from("scan_events").select("result, detail").eq("client_id", input.clientId).maybeSingle();
+  if (before) return before.result === "added" ? { tone: "good", result: "added", title: String((before.detail as { title?: string })?.title ?? m.addedTitle) } : { tone: "bad", result: before.result, title: m.addFailed };
+
+  const found = await find(db, input.raw);
+  const stop = common(found, me);
+  if (stop || found.kind !== "unit") {
+    const r = stop ?? { tone: "bad" as const, result: "booking_qr", title: m.bookingQrHere };
+    await save(db, { input, me, purpose: "pickup", found, result: r.result, bookingId: b.id, detail: { add: true } });
+    return r;
+  }
+  const u = found.unit;
+  const ref = unitRef(u);
+  const reply = async (r: ScanReply, detail: Record<string, unknown> = {}): Promise<ScanReply> => {
+    await save(db, { input, me, purpose: "pickup", found, result: r.result, bookingId: b.id, detail: { add: true, ...detail } });
+    return { ...r, unit: ref };
+  };
+
+  if (u.lost_at) return reply({ tone: "bad", result: "lost", title: fill(m.lostTitle, { unit: u.short_code }), detail: m.lostDetail });
+  if (b.status !== "confirmed") return reply({ tone: "bad", result: "not_ready", title: m.notReadyPickup });
+  if (b.items.some((i) => i.unitId === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.alreadyOnBooking, { unit: u.short_code }) });
+  const now = await unitNow(db, u);
+  if (now.kind === "return") return reply({ tone: "bad", result: "with_customer", title: fill(m.withCustomer, { unit: u.short_code, code: now.code }) });
+  if (now.kind === "maintenance") return reply({ tone: "bad", result: "maintenance", title: fill(m.inMaintenance, { unit: u.short_code }), detail: now.reason });
+  if (now.kind === "inspect") return reply({ tone: "bad", result: "not_inspected", title: fill(m.notInspected, { unit: u.short_code, code: now.code }) });
+  if (!u.active || u.archived_at || ["retired", "needs_repair"].includes(u.condition)) return reply({ tone: "bad", result: "not_rentable", title: fill(m.notRentable, { unit: u.short_code }) });
+  const { data: bk } = await db.from("bookings").select("pickup_at, return_at, location_id").eq("id", b.id).single();
+  if (bk && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
+  const gapH = (await getBookingSettings()).prepGapHours;
+  const clash = bk ? await overlapFor(db, u.id, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : "?";
+  if (clash) return reply({ tone: "bad", result: "busy", title: fill(m.busy, { unit: u.short_code, what: clash }) });
+
+  const r = await addScannedUnit(b, me, u.id);
+  if (!r.ok) {
+    const title = r.error === "unavailable" ? fill(m.busy, { unit: u.short_code, what: "" }) : r.error === "not_rentable" ? fill(m.notRentable, { unit: u.short_code }) : m.addFailed;
+    return reply({ tone: "bad", result: `add_${r.error}`, title });
+  }
+  const title = fill(m.addedTitle2, { name: r.name, unit: u.short_code });
+  const detail = fill(m.addedDetail, { rental: formatRs(r.line), deposit: formatRs(r.deposit) });
+  return reply({ tone: "good", result: "added", title, detail }, { title, addedItem: r.itemId, rental: r.line, deposit: r.deposit });
 }
 
 /** "Use this one instead": the swap still has to pass the database's double-booking check. */

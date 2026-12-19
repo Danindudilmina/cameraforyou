@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { loadBooking } from "@/lib/booking/service";
-import { bookingScan, lookupScan, moveScan, prepareScan, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
+import { addByScan, bookingScan, lookupScan, moveScan, prepareScan, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
 
 /*
  * Scanning actions. Each one checks who is signed in, then the scan is checked and saved on the
@@ -103,4 +103,19 @@ export async function markReady(reservationId: string, note: string): Promise<Do
   await db.from("audit_log").insert({ actor_id: me.userId, action: "unit.back_in_service", entity: "unit_reservations", entity_id: reservationId, details: { note: text, via: "scan" } });
   revalidatePath("/admin/calendar");
   return { ok: true, message: getMessages().admin.scan.readyDone };
+}
+
+/** "Add gear" at pickup: the scanned unit is added to the booking (server checks everything). */
+export async function addGearByScan(code: string, input: unknown): Promise<ScanReply> {
+  const me = await requireStaff(["owner", "staff"]);
+  const p = scanInput.safeParse(input);
+  const b = codeOk(code) ? await loadBooking(code) : null;
+  if (!p.success || !b) return bad(getMessages().admin.scan.unknown);
+  const r = await addByScan(me, b, p.data);
+  if (r.result === "added") {
+    revalidatePath(`/admin/bookings/${code}`);
+    revalidatePath(`/admin/bookings/${code}/pickup`);
+    revalidatePath("/admin/calendar");
+  }
+  return r;
 }

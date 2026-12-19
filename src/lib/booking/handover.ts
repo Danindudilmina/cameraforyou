@@ -87,7 +87,8 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   // Every unit must have been scanned for this booking (or skipped by the owner with a reason).
   const scans = await confirmedScans(b.id, "pickup");
   const skips = me.role === "owner" ? v.skips : {};
-  const unscanned = b.items.filter((i) => (i.unitId ? !scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId) && !skips[i.id] : !v.ticks[i.id]));
+  // Items added at pickup were added by scanning them (scan/service addByScan).
+  const unscanned = b.items.filter((i) => (i.unitId ? !i.addedAtPickup && !scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId) && !skips[i.id] : !v.ticks[i.id]));
   if (unscanned.length) return { ok: false, error: getMessages().admin.scan.allScanned };
   if (!v.signaturePath.startsWith(`${b.id}/pickup/`) || v.signaturePath.includes("..")) return { ok: false, error: c.mustSign };
   if (v.photos.some((x) => !x.path.startsWith(`${b.id}/pickup/`) || x.path.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };

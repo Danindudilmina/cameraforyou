@@ -284,6 +284,6 @@ Your decisions: no online ID check, no advance, and the customer chooses when to
 **Not tested:** sending a "pay at pickup" booking from the screen (it would email you), and the ID photos at pickup (I can't sign in to the admin). Please try both on your iPhone.
 
 ## Pickup changes at the counter (20 Dec 2026)
-- **Accessories not taken:** if the customer doesn't want something from the box (e.g. the strap), leave it unticked and tick "Customer isn't taking: …". It's saved with the pickup, left off the agreement, and the return check doesn't ask for it.
-- **Add gear at pickup:** on the Gear step, "Add gear" lists what's free at this branch for the whole booking, with the extra rental and deposit. Adding it reserves a unit (the database still blocks double booking); the Money step then shows the new amounts. Scan the new item like the rest. An item added by mistake can be removed until it's scanned.
-- Database change `20261228000100_pickup_changes` (adds only; backup taken first).
+- **Accessories:** on the Gear step, staff tick what goes out with each item. Anything not ticked isn't given: it's left off the agreement and the return check doesn't ask for it.
+- **Add gear at pickup:** tap "Add gear" and the scanner switches to adding mode. Scan the extra item's QR (or type its code) and that unit is added to the booking, already scanned, with its rental (the booking's own discounts) and deposit. The server checks it's at this branch, rentable and free for the whole booking; the database still blocks double booking. "Remove this item" takes off a mistake before the pickup is finished.
+- Database changes `20261228000100_pickup_changes` and `20261229000100_pickup_add_by_scan` (add only; backups taken first).

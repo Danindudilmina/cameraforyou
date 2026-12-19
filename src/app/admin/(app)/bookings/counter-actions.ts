@@ -14,7 +14,7 @@ import { moneyState } from "@/lib/booking/counter";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
-import { addPickupItem, extraGearOptions, removePickupItem } from "@/lib/booking/pickup-changes";
+import { removePickupItem } from "@/lib/booking/pickup-changes";
 
 /*
  * Counter actions: each checks the role on the server, loads the booking fresh, and records who
@@ -223,27 +223,6 @@ export async function resendMessage(code: string, logId: string): Promise<Result
   const r = await sendEmail({ template: m.template, to: m.recipient === "(no email)" ? null : m.recipient, subject: m.subject ?? "", text: m.body, bookingId: m.booking_id, customerId: m.customer_id, resendOf: m.id });
   refresh(code);
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "Not sent." };
-}
-
-/** Extra gear at pickup: what is free at this place for the whole booking, with the extra price. */
-export async function pickupExtraOptions(code: string) {
-  await requireStaff(["owner", "staff"]);
-  const b = codeOk(code) ? await loadBooking(code) : null;
-  if (!b || b.status !== "confirmed") return null;
-  return extraGearOptions(b);
-}
-
-export async function addPickupGear(code: string, productId: string): Promise<Result> {
-  const me = await requireStaff(["owner", "staff"]);
-  const e = getMessages().admin.counter;
-  if (!z.uuid().safeParse(productId).success) return { ok: false, error: e.extraFailed };
-  const b = codeOk(code) ? await loadBooking(code) : null;
-  if (!b) return { ok: false, error: "Booking not found." };
-  const r = await addPickupItem(b, me, productId);
-  if (!r.ok) return { ok: false, error: r.error === "unavailable" ? e.extraTaken : r.error === "not_ready" ? e.extraNotReady : e.extraFailed };
-  refresh(code);
-  revalidatePath(`/admin/bookings/${code}/pickup`);
-  return { ok: true };
 }
 
 export async function removePickupGear(code: string, itemId: string): Promise<Result> {

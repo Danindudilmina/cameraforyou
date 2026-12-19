@@ -1,83 +1,99 @@
 /*
- * Extra gear at pickup (owner request, 20 Dec 2026): add_pickup_item reserves a free unit at the
- * booking's place as a rental and raises the rental fee and deposit; it refuses when no unit is
- * free; remove_pickup_item undoes it. One DEMO booking is made and removed.
+ * Add gear at pickup by scanning it (owner request, 20 Dec 2026): the scanned unit itself is added
+ * as a rental, the rental fee and deposit go up, a repeated scan never adds twice, a unit that's
+ * busy is refused, and an item added by mistake comes off again. One DEMO booking, removed after.
  * Run: npm run test:scan
  */
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/messages/send", () => ({ sendEmail: async () => ({ ok: true }), ownerEmail: () => "owner@example.invalid", emailConfigured: () => false }));
+vi.mock("@/lib/booking/quote", () => ({ getBookingSettings: async () => ({ prepGapHours: 2, graceHours: 1, discounts: [] }) }));
 const { createAdminClient } = await import("@/lib/supabase/admin");
+const { loadBooking } = await import("@/lib/booking/service");
+const { addByScan } = await import("@/lib/scan/service");
+const { removePickupItem } = await import("@/lib/booking/pickup-changes");
 const { addDays } = await import("@/lib/dates");
 const { colomboDateKey } = await import("@/lib/format");
 
 const db = createAdminClient();
 const bookingId = randomUUID();
 const day = addDays(colomboDateKey(new Date()), 75);
+const input = (raw: string, clientId = randomUUID()) => ({ raw, method: "typed" as const, clientId, scannedAt: new Date().toISOString() });
 
 afterAll(async () => {
+  await db.from("scan_events").delete().eq("booking_id", bookingId);
   await db.from("bookings").delete().eq("id", bookingId).eq("is_demo", true);
 });
 
-describe("extra gear at pickup", () => {
-  it("adds, refuses when nothing is free, and removes", async () => {
+describe("add gear at pickup by scanning", () => {
+  it("adds the scanned unit, never twice, refuses busy gear, and can be undone", async () => {
+    const { data: owner } = await db.from("profiles").select("id").eq("role", "owner").limit(1).single();
+    const me = { userId: owner!.id, email: "test@example.invalid", role: "owner" as const, fullName: "Add test", locationId: null };
     const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
-    const { data: products } = await db
-      .from("products")
-      .select("id, daily_price, deposit, units (active, archived_at, condition, location_id)")
-      .eq("is_demo", true);
-    const usable = (products ?? []).filter((p) => p.units.filter((u) => u.active && !u.archived_at && !["retired", "needs_repair"].includes(u.condition) && u.location_id === loc!.id).length === 1);
-    expect(usable.length).toBeGreaterThanOrEqual(2);
-    const [main, extra] = usable;
+    const { data: out } = await db.from("booking_items").select("unit_id, bookings!inner (status)").eq("bookings.status", "picked_up");
+    const busy = new Set((out ?? []).map((x) => x.unit_id));
+    const { data: units } = await db
+      .from("units")
+      .select("id, short_code, product_id, condition, products (daily_price, deposit)")
+      .eq("is_demo", true).eq("active", true).is("archived_at", null).is("lost_at", null).eq("location_id", loc!.id)
+      .not("condition", "in", "(retired,needs_repair)").order("short_code");
+    const free = (units ?? []).filter((u) => !busy.has(u.id));
+    const main = free[0];
+    const extra = free.find((u) => u.product_id !== main.product_id)!;
+    const mp = Array.isArray(main.products) ? main.products[0] : main.products;
+    const ep = Array.isArray(extra.products) ? extra.products[0] : extra.products;
+
     const { data: c } = await db.from("customers").upsert({ full_name: "Pickup Add Tester (DEMO)", phone: "+94770000005", email: "pickup-add-test@example.invalid", is_demo: true }, { onConflict: "email" }).select("id").single();
-    const fee = main.daily_price * 2;
-    const { error } = await db.rpc("create_held_booking", {
-      p_booking_id: bookingId,
-      p_token_hash: createHash("sha256").update(randomUUID()).digest("hex"),
-      p_customer: c!.id,
-      p_location: loc!.id,
-      p_pickup: new Date(`${day}T10:00:00+05:30`).toISOString(),
-      p_return: new Date(`${addDays(day, 2)}T10:00:00+05:30`).toISOString(),
-      p_items: [{ product_id: main.id, daily_price: main.daily_price, deposit: main.deposit, line_total: fee }],
-      p_money: { charged_days: 2, rental_fee: fee, advance_amount: 0, deposit_total: main.deposit },
-      p_hold_until: new Date(Date.now() + 20 * 60_000).toISOString(),
-      p_is_demo: true,
-    });
-    expect(error).toBeNull();
-
-    // Not before the booking is confirmed.
-    const early = await db.rpc("add_pickup_item", { p_booking: bookingId, p_product: extra.id, p_daily: extra.daily_price, p_deposit: extra.deposit, p_line: 100, p_by: null });
-    expect(early.error?.message).toMatch(/not_allowed/);
-
+    const fee = mp.daily_price * 2;
+    expect(
+      (await db.rpc("create_held_booking", {
+        p_booking_id: bookingId,
+        p_token_hash: createHash("sha256").update(randomUUID()).digest("hex"),
+        p_customer: c!.id,
+        p_location: loc!.id,
+        p_pickup: new Date(`${day}T10:00:00+05:30`).toISOString(),
+        p_return: new Date(`${addDays(day, 2)}T10:00:00+05:30`).toISOString(),
+        p_items: [{ product_id: main.product_id, daily_price: mp.daily_price, deposit: mp.deposit, line_total: fee }],
+        p_money: { charged_days: 2, rental_fee: fee, advance_amount: 0, deposit_total: mp.deposit },
+        p_hold_until: new Date(Date.now() + 20 * 60_000).toISOString(),
+        p_is_demo: true,
+      })).error,
+    ).toBeNull();
     expect((await db.rpc("move_booking", { p_booking: bookingId, p_to: "confirmed", p_reason: "test" })).error).toBeNull();
+    const { data: b0 } = await db.from("bookings").select("code").eq("id", bookingId).single();
+    const fresh = async () => (await loadBooking(b0!.code))!;
 
-    // "Added by" must be a real staff account: any owner or staff profile (only a label on this DEMO row).
-    const { data: staff } = await db.from("profiles").select("id").in("role", ["owner", "staff"]).limit(1).single();
-    const added = await db.rpc("add_pickup_item", { p_booking: bookingId, p_product: extra.id, p_daily: extra.daily_price, p_deposit: extra.deposit, p_line: extra.daily_price * 2, p_by: staff!.id });
-    expect(added.error).toBeNull();
+    // Scan the extra item: added, with its rental and deposit.
+    const first = input(extra.short_code);
+    const r = await addByScan(me, await fresh(), first);
+    expect(r.result).toBe("added");
+    let b = await fresh();
+    const added = b.items.find((i) => i.unitId === extra.id)!;
+    expect(added.addedAtPickup).toBe(true);
+    expect(b.rentalFee).toBe(fee + ep.daily_price * 2);
+    expect(b.depositTotal).toBe(mp.deposit + ep.deposit);
 
-    let { data: b } = await db.from("bookings").select("rental_fee, deposit_total").eq("id", bookingId).single();
-    expect(b).toEqual({ rental_fee: fee + extra.daily_price * 2, deposit_total: main.deposit + extra.deposit });
-    const { data: r } = await db.from("unit_reservations").select("kind").eq("booking_item_id", added.data).eq("active", true);
-    expect(r).toEqual([{ kind: "rental" }]);
+    // The same scan sent again (dropped connection) doesn't add twice; scanning it again says "already".
+    expect((await addByScan(me, await fresh(), first)).result).toBe("added");
+    expect((await addByScan(me, await fresh(), input(extra.short_code))).result).toBe("already");
+    expect((await fresh()).items).toHaveLength(2);
 
-    // The only unit of the main product is taken by this booking itself: nothing left to add.
-    const none = await db.rpc("add_pickup_item", { p_booking: bookingId, p_product: main.id, p_daily: main.daily_price, p_deposit: main.deposit, p_line: 1, p_by: null });
-    expect(none.error?.message).toMatch(/unavailable/);
-    ({ data: b } = await db.from("bookings").select("rental_fee, deposit_total").eq("id", bookingId).single());
-    expect(b!.rental_fee).toBe(fee + extra.daily_price * 2);
+    // A unit taken by another booking at that time is refused.
+    const other = free.find((u) => u.id !== main.id && u.id !== extra.id);
+    if (other) {
+      const { data: rows } = await db.from("unit_reservations").insert({ unit_id: other.id, kind: "block", period: `[${new Date(`${day}T00:00:00+05:30`).toISOString()},${new Date(`${addDays(day, 3)}T00:00:00+05:30`).toISOString()})`, reason: "test" }).select("id");
+      const busyReply = await addByScan(me, await fresh(), input(other.short_code));
+      await db.from("unit_reservations").delete().in("id", (rows ?? []).map((x) => x.id));
+      expect(busyReply.result).toBe("busy");
+    }
 
-    // Only counter-added items can be removed.
-    const { data: items } = await db.from("booking_items").select("id, product_id").eq("booking_id", bookingId);
-    const original = items!.find((i) => i.product_id === main.id)!;
-    expect((await db.rpc("remove_pickup_item", { p_item: original.id, p_by: null })).error?.message).toMatch(/not_allowed/);
-
-    // The added one comes off again: totals back, gear free again.
-    expect((await db.rpc("remove_pickup_item", { p_item: added.data, p_by: staff!.id })).error).toBeNull();
-    ({ data: b } = await db.from("bookings").select("rental_fee, deposit_total").eq("id", bookingId).single());
-    expect(b).toEqual({ rental_fee: fee, deposit_total: main.deposit });
-    const { data: gone } = await db.from("unit_reservations").select("id").eq("booking_item_id", added.data);
-    expect(gone).toEqual([]);
+    // Added by mistake: it comes off again and the totals go back.
+    expect((await removePickupItem(await fresh(), me, added.id)).ok).toBe(true);
+    b = await fresh();
+    expect(b.items).toHaveLength(1);
+    expect(b.rentalFee).toBe(fee);
+    expect(b.depositTotal).toBe(mp.deposit);
   });
 });
