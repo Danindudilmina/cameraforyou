@@ -35,7 +35,7 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
     <Link
       href={href}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-card border border-line bg-surface text-ink",
+        "group flex w-full min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface text-ink",
         "outline-2 outline-offset-0 outline-transparent hover:outline-magenta focus-visible:outline-magenta",
       )}
     >

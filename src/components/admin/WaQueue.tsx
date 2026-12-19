@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleCheck } from "lucide-react";
+import { Check, ChevronDown, CircleCheck } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
@@ -10,6 +11,9 @@ import { useMessages } from "@/i18n/client";
 import { openWhatsApp } from "@/lib/client/wa-open";
 import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
+
+/** A small text button, lined up with the text above it (no inner padding). */
+const textButton = "flex min-h-11 items-center self-start text-left text-sm font-medium underline underline-offset-4 disabled:opacity-50";
 
 export type WaRow = {
   id: string;
@@ -79,11 +83,11 @@ export function WaQueue({
               </div>
               <p className="rounded-card bg-off-white p-2 text-sm whitespace-pre-line break-words">{r.body}</p>
               {r.href && r.blocked ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-warning">{t[WA_BLOCK_TEXT[r.blocked]]}</span>
-                  <Button variant="ghost" onClick={() => act(() => skipWa(r.id))}>
+                <div className="flex flex-col items-start gap-1">
+                  <p className="text-sm font-medium text-warning">{t[WA_BLOCK_TEXT[r.blocked]]}</p>
+                  <button type="button" disabled={busy} onClick={() => act(() => skipWa(r.id))} className={textButton}>
                     {t.skip}
-                  </Button>
+                  </button>
                 </div>
               ) : r.href ? (
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -115,11 +119,11 @@ export function WaQueue({
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-muted">{t.stale}</span>
-                  <Button variant="ghost" onClick={() => act(() => skipWa(r.id))}>
+                <div className="flex flex-col items-start gap-1">
+                  <p className="text-sm text-muted">{t.stale}</p>
+                  <button type="button" disabled={busy} onClick={() => act(() => skipWa(r.id))} className={textButton}>
                     {t.skip}
-                  </Button>
+                  </button>
                 </div>
               )}
             </li>
@@ -127,13 +131,16 @@ export function WaQueue({
         </ul>
       )}
       {done.length > 0 && (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">{t.history}</summary>
-          <ul className="flex flex-col gap-1">
+        <details className="group border-t border-line pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium [&::-webkit-details-marker]:hidden">
+            {t.history} <span className="font-normal text-muted">({done.length})</span>
+            <ChevronDown aria-hidden className="ml-auto size-5 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <ul className="flex flex-col">
             {done.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1 text-sm">
-                <span>{r.label}</span>
-                <span className="flex items-center gap-1 text-muted tabular">
+              <li key={r.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2 text-sm">
+                <span className="font-medium">{r.label}</span>
+                <span className="flex items-center gap-1.5 text-muted tabular">
                   {r.status === "sent" && <CircleCheck aria-hidden className="size-4 text-success" />}
                   {r.when} · {r.status === "sent" ? t.sent : (r.error ?? t.notSent)}
                 </span>
@@ -148,7 +155,7 @@ export function WaQueue({
             {t.stopConfirm}
           </Button>
         ) : (
-          <button type="button" onClick={() => setStopSure(true)} className="flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4">
+          <button type="button" onClick={() => setStopSure(true)} className={cn(textButton, "border-t border-line pt-1 self-stretch")}>
             {t.stop}
           </button>
         ))}

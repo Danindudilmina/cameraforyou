@@ -13,7 +13,15 @@ export function ForgetPhone() {
     <section className="flex flex-col gap-2 border-t border-line pt-4">
       <p className="text-sm text-muted">{a.forgetHelp}</p>
       {sure ? (
-        <form action={forgetPhone}>
+        <form
+          action={forgetPhone}
+          onSubmit={() => {
+            // A shared phone: forget the saved name and number too.
+            try {
+              localStorage.removeItem("cfy_details");
+            } catch {}
+          }}
+        >
           <Button type="submit" variant="danger">
             {a.forgetConfirm}
           </Button>

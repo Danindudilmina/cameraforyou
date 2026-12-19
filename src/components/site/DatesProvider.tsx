@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMessages } from "@/i18n/client";
@@ -61,6 +61,16 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
     if (today && maxDay) for (let d = today; d <= maxDay; d = addDays(d, 1)) if (!isOpenDay(d, r)) closedDays.add(d);
     return { opensAt: r.opensAt, closesAt: r.closesAt, closedDays };
   };
+
+  // Owner decision (20 Dec 2026): a refresh starts with no dates. Moving between pages keeps them, and
+  // the cart, checkout and booking pages keep them on refresh (a customer mid-booking must not lose them).
+  useEffect(() => {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type !== "reload" || /^\/(cart|checkout|booking)(\/|$)/.test(location.pathname)) return;
+    if (!document.cookie.includes("cfy_dates=")) return;
+    writeChosenDates(null);
+    startTransition(() => router.refresh());
+  }, [router]);
 
   const apply = (d: ChosenDates | null, placeSlug?: string) => {
     if (placeSlug) writeChosenPlace(placeSlug);

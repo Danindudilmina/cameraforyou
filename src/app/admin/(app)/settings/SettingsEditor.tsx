@@ -59,7 +59,9 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   const headingId = useId();
-  const dirty = JSON.stringify(value) !== JSON.stringify(row.value) || confirmed !== row.confirmed;
+  // What was last saved: compared against this, not the page's first load, so a save clears "Not saved yet".
+  const [base, setBase] = useState({ value: row.value, confirmed: row.confirmed });
+  const dirty = JSON.stringify(value) !== JSON.stringify(base.value) || confirmed !== base.confirmed;
 
   return (
     <form
@@ -70,6 +72,7 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
         setResult(null);
         start(async () => {
           const r = await saveSetting(row.key, value, confirmed);
+          if (r.ok) setBase({ value, confirmed });
           setResult(r.ok ? { ok: true, message: t.saved } : { ok: false, message: r.error });
         });
       }}
@@ -79,24 +82,40 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
           <h3 id={headingId} className="font-sans text-base font-semibold [font-stretch:100%]">
             {item.label}
           </h3>
-          <StatusLabel tone={row.confirmed ? "success" : "neutral"}>{row.confirmed ? t.confirmed : t.notConfirmed}</StatusLabel>
+          <StatusLabel tone={base.confirmed ? "success" : "neutral"}>{base.confirmed ? t.confirmed : t.notConfirmed}</StatusLabel>
         </div>
         <p className="text-sm text-muted">{item.help}</p>
       </div>
 
       <fieldset disabled={!canEdit || pending} className="flex flex-col gap-3">
         <legend className="sr-only">{item.label}</legend>
-        <ValueEditor editor={editor} value={value} places={places} onChange={setValue} />
+        <ValueEditor
+          editor={editor}
+          value={value}
+          places={places}
+          onChange={(v) => {
+            setValue(v);
+            setResult(null);
+          }}
+        />
       </fieldset>
 
       {canEdit && (
         <>
-          <Checkbox label={t.confirmBox} checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={pending} />
+          <Checkbox
+            label={t.confirmBox}
+            checked={confirmed}
+            onChange={(e) => {
+              setConfirmed(e.currentTarget.checked);
+              setResult(null);
+            }}
+            disabled={pending}
+          />
           <div className="flex flex-wrap items-center gap-3">
             {dirty && (
               <>
                 <span className="text-sm font-medium">{t.unsaved}</span>
-                <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.save}>
+                <Button type="submit" loading={pending} loadingLabel={t.save}>
                   {t.save} {item.label.toLowerCase()}
                 </Button>
               </>

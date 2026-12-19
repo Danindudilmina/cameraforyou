@@ -34,7 +34,8 @@ export function useChosenDates(): ChosenDates | null {
 export function writeChosenDates(d: ChosenDates | null) {
   const secure = location.protocol === "https:" ? "; secure" : "";
   document.cookie = d
-    ? `${DATES_COOKIE}=${encodeURIComponent(serializeDates(d))}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax${secure}`
+    ? // No max-age: the dates last until the browser is closed (a new visit starts fresh).
+      `${DATES_COOKIE}=${encodeURIComponent(serializeDates(d))}; path=/; samesite=lax${secure}`
     : `${DATES_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
   listeners.forEach((l) => l());
 }

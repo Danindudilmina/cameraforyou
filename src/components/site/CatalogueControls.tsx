@@ -181,7 +181,6 @@ function FilterFields({ facets, value, onChange, hasDates }: { facets: Facets; v
         />
         {!hasDates && <p className="pl-9 text-sm text-muted">{t.catalogue.freeOnlyNeedsDates}</p>}
       </div>
-      {group(t.catalogue.shoot, shootTypeKeys.map((k) => ({ value: k, label: t.shootTypes[k] })), "shoot")}
       {group(t.catalogue.brand, facets.brands.map((b) => ({ value: b.slug, label: b.name })), "brands")}
       {group(t.catalogue.mount, facets.mounts.map((m) => ({ value: m, label: m })), "mounts")}
       {group(t.catalogue.sensor, facets.sensors.map((m) => ({ value: m, label: m })), "sensors")}
@@ -216,6 +215,8 @@ function FilterFields({ facets, value, onChange, hasDates }: { facets: Facets; v
           </div>
         </div>
       </fieldset>
+      {/* Shoot type is a hint, not a spec: last in the list (owner, 20 Dec 2026). */}
+      {group(t.catalogue.shoot, shootTypeKeys.map((k) => ({ value: k, label: t.shootTypes[k] })), "shoot")}
     </div>
   );
 }

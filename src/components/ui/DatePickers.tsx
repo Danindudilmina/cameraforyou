@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CalendarDays, Check, Search } from "lucide-react";
+import { CalendarDays, Check, Search, X } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { FieldShell } from "@/components/ui/Field";
@@ -240,47 +240,117 @@ export function DateTimeRangeField({
   );
 }
 
-/** A list you can type into to narrow it down (e.g. units). Always shows the matches, one tap chooses. */
+/**
+ * The usual search box with a dropdown (combobox): shows the chosen item; tap or type to open the
+ * matches, arrow keys and Enter work, Escape closes, the clear button empties it.
+ */
 export function SearchList({ label, options, value, onChange }: { label: string; options: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
   const p = useMessages().pickers;
   const id = useId();
-  const [q, setQ] = useState("");
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = options.filter((o) => words.every((w) => o.label.toLowerCase().includes(w)));
   const chosen = options.find((o) => o.id === value);
+  const [q, setQ] = useState<string | null>(null); // null = not typing: the box shows the chosen item
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const words = (q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = options.filter((o) => words.every((w) => o.label.toLowerCase().includes(w)));
+  const pick = (o: { id: string }) => {
+    onChange(o.id);
+    setQ(null);
+    setOpen(false);
+  };
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.max(0, Math.min(shown.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
+    } else if (e.key === "Enter" && open && shown[active]) {
+      e.preventDefault();
+      pick(shown[active]);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      e.stopPropagation(); // close the dropdown, not the sheet
+      setOpen(false);
+      setQ(null);
+    }
+  };
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-medium">
         {label}
       </label>
-      {chosen && (
-        <p className="flex items-center gap-2 text-sm">
-          <Check aria-hidden className="size-4 text-success" />
-          <span className="font-semibold">{chosen.label}</span>
-        </p>
-      )}
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" />
-        <input id={id} type="search" value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder={p.search} autoComplete="off" className={cn(inputClass, "pl-10")} />
+        <input
+          id={id}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={open && shown[active] ? `${id}-${shown[active].id}` : undefined}
+          value={q ?? chosen?.label ?? ""}
+          onChange={(e) => {
+            setQ(e.currentTarget.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onFocus={(e) => {
+            e.currentTarget.select();
+            setOpen(true);
+          }}
+          onClick={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            setQ(null);
+          }}
+          onKeyDown={onKey}
+          placeholder={p.search}
+          autoComplete="off"
+          className={cn(inputClass, "pr-11 pl-10", chosen && q === null && "font-semibold")}
+        />
+        {(value || q) && (
+          <button
+            type="button"
+            aria-label={p.clear}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange("");
+              setQ("");
+              setOpen(true);
+            }}
+            className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-card text-muted hover:text-ink"
+          >
+            <X aria-hidden className="size-5" />
+          </button>
+        )}
+        {open && (
+          <ul
+            id={`${id}-list`}
+            role="listbox"
+            aria-label={label}
+            className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface shadow-lg"
+          >
+            {shown.map((o, i) => {
+              const on = o.id === value;
+              return (
+                <li
+                  key={o.id}
+                  id={`${id}-${o.id}`}
+                  role="option"
+                  aria-selected={on}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(o)}
+                  onMouseEnter={() => setActive(i)}
+                  className={cn("flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2", i === active && "bg-off-white", on && "font-semibold")}
+                >
+                  <span className="flex-1">{o.label}</span>
+                  {on && <Check aria-hidden className="size-5 shrink-0 text-magenta" />}
+                </li>
+              );
+            })}
+            {!shown.length && <li className="px-3 py-3 text-muted">{p.noMatch}</li>}
+          </ul>
+        )}
       </div>
-      <ul role="listbox" aria-label={label} className="max-h-60 overflow-y-auto overscroll-contain rounded-card border border-line">
-        {shown.map((o) => {
-          const on = o.id === value;
-          return (
-            <li key={o.id} role="option" aria-selected={on} className="border-b border-line last:border-b-0">
-              <button
-                type="button"
-                onClick={() => onChange(o.id)}
-                className={cn("flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left", on ? "bg-magenta-tint font-semibold" : "hover:bg-off-white")}
-              >
-                <span className="flex-1">{o.label}</span>
-                {on && <Check aria-hidden className="size-5 shrink-0 text-magenta" />}
-              </button>
-            </li>
-          );
-        })}
-        {!shown.length && <li className="px-3 py-3 text-muted">{p.noMatch}</li>}
-      </ul>
     </div>
   );
 }

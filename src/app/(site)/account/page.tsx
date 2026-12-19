@@ -15,6 +15,7 @@ import { PageLoading } from "@/components/site/PageLoading";
 import { SavedList, type SavedItem } from "@/components/site/SavedList";
 import { productHref } from "@/components/site/GearGrid";
 import { ForgetPhone } from "@/components/site/ForgetPhone";
+import { MyDetails } from "@/components/site/MyDetails";
 import { ThemeRow } from "@/components/ui/ThemeChoice";
 import { bookAgain } from "./actions";
 
@@ -74,6 +75,8 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
           {a.forgotten}
         </p>
       )}
+      <MyDetails />
+
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">{a.bookings}</h2>
         {!bookings.length ? (
