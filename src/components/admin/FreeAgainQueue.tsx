@@ -6,6 +6,7 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
+import { openWhatsApp } from "@/lib/client/wa-open";
 import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa } from "@/app/admin/(app)/bookings/wa-actions";
 
@@ -65,6 +66,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
                       router.refresh();
                       return;
                     }
+                    openWhatsApp(e, r.href!);
                     act(() => markWaOpened(r.id));
                   }}
                   className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-off-white"
