@@ -89,6 +89,27 @@ describe("add gear at pickup by scanning", () => {
       expect(busyReply.result).toBe("busy");
     }
 
+    // A unit booked from tomorrow (part-way through this booking): the message says when, and
+    // names another unit of the same item that is free for the whole time.
+    const groups = new Map<string, typeof free>();
+    for (const u of free) if (u.id !== main.id && u.id !== extra.id) groups.set(u.product_id, [...(groups.get(u.product_id) ?? []), u]);
+    const pair = [...groups.values()].find((g) => g.length >= 2);
+    expect(pair, "needs demo gear with two free units of one model").toBeTruthy();
+    if (pair) {
+      const [bookedSoon, spare] = pair;
+      const { data: rows } = await db
+        .from("unit_reservations")
+        .insert({ unit_id: bookedSoon.id, kind: "block", period: `[${new Date(`${addDays(day, 1)}T09:00:00+05:30`).toISOString()},${new Date(`${addDays(day, 3)}T09:00:00+05:30`).toISOString()})`, reason: "test" })
+        .select("id");
+      const msg = await addByScan(me, await fresh(), input(bookedSoon.short_code));
+      await db.from("unit_reservations").delete().in("id", (rows ?? []).map((x) => x.id));
+      expect(msg.result).toBe("busy");
+      expect(msg.title).toContain(bookedSoon.short_code);
+      expect(msg.title).toMatch(/from .*9am/);
+      expect(msg.detail).toContain(spare.short_code);
+      expect((await fresh()).items).toHaveLength(2);
+    }
+
     // Added by mistake: it comes off again and the totals go back.
     expect((await removePickupItem(await fresh(), me, added.id)).ok).toBe(true);
     b = await fresh();

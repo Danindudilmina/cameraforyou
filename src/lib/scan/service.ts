@@ -244,14 +244,40 @@ export async function confirmedScans(bookingId: string, purpose: "pickup" | "ret
   return (data ?? []) as { booking_item_id: string; unit_id: string; scanned_at: string }[];
 }
 
-async function overlapFor(db: Db, unitId: string, from: Date, to: Date): Promise<string | null> {
-  const { data } = await db.from("unit_reservations").select("kind, period, bookings (code)").eq("unit_id", unitId).eq("active", true);
-  const clash = (data ?? []).find((r) => {
-    const range = parseRange(r.period as string);
-    return range && range.from < to && range.to > from;
-  });
-  if (!clash) return null;
-  return one(clash.bookings as unknown as { code: string } | null)?.code ?? getMessages().admin.calendar.kinds[clash.kind as "maintenance"];
+/**
+ * Why a scanned unit can't go on this booking, in words staff can act on: when it's needed (and by
+ * which booking), and which unit of the same item is free for the whole booking instead.
+ * Returns null when the unit is free.
+ */
+async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date): Promise<ScanReply | null> {
+  const m = t();
+  const { data: rows } = await db.from("unit_reservations").select("unit_id, kind, period, bookings (code)").eq("active", true).overlaps("period", `[${from.toISOString()},${to.toISOString()})`);
+  const mine = (rows ?? []).filter((r) => r.unit_id === u.id).map((r) => ({ ...r, range: parseRange(r.period as string) })).sort((x, y) => (x.range?.from.getTime() ?? 0) - (y.range?.from.getTime() ?? 0));
+  if (!mine.length) return null;
+  const first = mine[0];
+  const code = one(first.bookings as unknown as { code: string } | null)?.code;
+  const when = first.range && first.range.from > from ? formatDayTime(first.range.from) : m.busyAlready;
+  const title = code
+    ? fill(m.busyBooked, { unit: u.short_code, when, code })
+    : fill(m.busyBlocked, { unit: u.short_code, when, what: getMessages().admin.calendar.kinds[first.kind as "maintenance"] ?? first.kind });
+
+  // Same item, same place, rentable, not on this booking and free for the whole time.
+  const taken = new Set((rows ?? []).map((r) => r.unit_id));
+  const onBooking = new Set(b.items.map((i) => i.unitId));
+  const { data: same } = await db
+    .from("units")
+    .select("id, short_code")
+    .eq("product_id", u.product_id)
+    .eq("location_id", u.location_id)
+    .eq("active", true)
+    .is("archived_at", null)
+    .is("lost_at", null)
+    .not("condition", "in", "(retired,needs_repair)")
+    .neq("id", u.id)
+    .order("short_code");
+  const free = (same ?? []).filter((x) => !taken.has(x.id) && !onBooking.has(x.id)).map((x) => x.short_code as string);
+  const detail = free.length ? fill(free.length === 1 ? m.busyFreeOne : m.busyFreeMany, { units: free.slice(0, 4).join(", ") }) : fill(m.busyNoneFree, { name: unitName(u) });
+  return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
 }
 
 /** A scan during pickup or return of one booking. */
@@ -299,8 +325,8 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
     const { data: bk } = await db.from("bookings").select("pickup_at, return_at, location_id").eq("id", b.id).single();
     if (bk && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
     const gapH = (await getBookingSettings()).prepGapHours;
-    const clash = bk ? await overlapFor(db, u.id, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : "?";
-    if (clash) return reply({ tone: "bad", result: "busy", title: fill(m.busy, { unit: u.short_code, what: clash }) });
+    const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : null;
+    if (busy) return reply(busy);
     return reply({ tone: "warn", result: "swap_possible", title: fill(m.swapOffer, { unit: u.short_code, other: sameModel.shortCode ?? sameModel.serial ?? "" }), swap: { itemId: sameModel.id, unitId: u.id, clientId: input.clientId, shortCode: u.short_code } });
   }
 
@@ -352,8 +378,8 @@ export async function addByScan(me: StaffSession, b: BookingView, input: ScanInp
   const { data: bk } = await db.from("bookings").select("pickup_at, return_at, location_id").eq("id", b.id).single();
   if (bk && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
   const gapH = (await getBookingSettings()).prepGapHours;
-  const clash = bk ? await overlapFor(db, u.id, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : "?";
-  if (clash) return reply({ tone: "bad", result: "busy", title: fill(m.busy, { unit: u.short_code, what: clash }) });
+  const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : null;
+  if (busy) return reply(busy);
 
   const r = await addScannedUnit(b, me, u.id);
   if (!r.ok) {
