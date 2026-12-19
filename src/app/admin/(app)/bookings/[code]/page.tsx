@@ -118,7 +118,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   const guard = await waGuard(now);
-  // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or past the daily new-chat limit.
+  // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or someone who hasn't written to us.
   const quickBlock = guard.block(b.customer.phone, { demo: b.isDemo });
   const wa = b.customer.whatsappOptIn && !quickBlock ? waChoices(b, now, money.owedBack) : [];
   const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
@@ -193,8 +193,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 {a.call} {displayPhone(b.customer.phone)}
               </a>
             </div>
-            {b.customer.whatsappOptIn && quickBlock && (
-              <p className="text-sm font-medium text-warning">{fill(quickBlock === "demo" ? t.admin.waQueue.blockDemo : t.admin.waQueue.blockLimit, { max: guard.limit })}</p>
+            {b.customer.whatsappOptIn && quickBlock && quickBlock !== "notYet" && (
+              <p className="text-sm font-medium text-warning">{t.admin.waQueue.blockDemo}</p>
             )}
             {wa.length > 0 && (
               <div className="flex flex-col gap-1">
@@ -213,7 +213,14 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               </p>
             )}
           </section>
-          <WaQueue rows={waRows} customerId={b.customer.id} code={b.code} optedIn={b.customer.whatsappOptIn} limit={guard.limit} />
+          <WaQueue
+            rows={waRows}
+            customerId={b.customer.id}
+            code={b.code}
+            optedIn={b.customer.whatsappOptIn}
+            phone={b.customer.phone}
+            waiting={!b.isDemo && quickBlock === "notYet"}
+          />
 
           <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <ul className="font-semibold">

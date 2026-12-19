@@ -164,8 +164,6 @@ export default async function TodayPage() {
       <h1 className="text-3xl font-bold">{a.title}</h1>
       {(freeAgain ?? []).length > 0 && (
         <FreeAgainQueue
-          limit={guard.limit}
-          newToday={guard.newToday}
           rows={(freeAgain ?? []).map((m) => {
             const body = waCleanBody(m.body ?? "");
             return { id: m.id, phone: m.recipient, body, href: waLink(m.recipient, body), opened: m.status === "opened", blocked: now.getTime() - new Date(m.created_at).getTime() > WA_FREE_AGAIN_HOURS * 3_600_000 ? ("old" as const) : guard.block(m.recipient, { automatic: true }) };

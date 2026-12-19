@@ -6,14 +6,13 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
-import { fill } from "@/i18n/fill";
-import { inSendingHours, type WaBlock } from "@/lib/messages/wa-rules";
-import { markWaOpened, markWaSent, skipWa } from "@/app/admin/(app)/bookings/wa-actions";
+import { inSendingHours, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { customerMessagedFirst, markWaOpened, markWaSent, skipWa } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type FreeAgainRow = { id: string; phone: string; body: string; href: string; opened: boolean; blocked?: WaBlock | null };
 
 /** "Tell me when it's free" WhatsApp messages: open each with one tap, then mark it sent. */
-export function FreeAgainQueue({ rows, limit, newToday }: { rows: FreeAgainRow[]; limit: number; newToday: number }) {
+export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
   const t = useMessages().admin.freeAgain;
   const q = useMessages().admin.waQueue;
   const router = useRouter();
@@ -29,7 +28,6 @@ export function FreeAgainQueue({ rows, limit, newToday }: { rows: FreeAgainRow[]
         {t.title} <span className="text-muted">({rows.length})</span>
       </h2>
       <p className="text-sm text-muted">{t.help}</p>
-      <p className="text-sm font-medium tabular">{fill(q.newChats, { n: newToday, max: limit })}</p>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
@@ -37,9 +35,13 @@ export function FreeAgainQueue({ rows, limit, newToday }: { rows: FreeAgainRow[]
             <p className="rounded-card bg-off-white p-2 text-sm break-words whitespace-pre-line">{r.body}</p>
             {r.blocked ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-warning">
-                  {fill(r.blocked === "demo" ? q.blockDemo : r.blocked === "quiet" ? q.blockQuiet : r.blocked === "old" ? q.blockOld : q.blockLimit, { max: limit })}
-                </span>
+                <span className="text-sm font-medium text-warning">{q[WA_BLOCK_TEXT[r.blocked]]}</span>
+                {r.blocked === "notYet" && (
+                  <Button variant="secondary" loading={busy} onClick={() => act(() => customerMessagedFirst(r.phone))}>
+                    <Check aria-hidden className="size-5" />
+                    {q.messagedUs}
+                  </Button>
+                )}
                 <button
                   type="button"
                   disabled={busy}

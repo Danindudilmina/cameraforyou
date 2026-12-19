@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
-import { fill } from "@/i18n/fill";
-import { inSendingHours, type WaBlock } from "@/lib/messages/wa-rules";
-import { markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
+import { inSendingHours, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { customerMessagedFirst, markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type WaRow = {
   id: string;
@@ -23,7 +22,21 @@ export type WaRow = {
 };
 
 /** WhatsApp messages for this booking: open each in WhatsApp with one tap, then mark it sent. */
-export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRow[]; customerId: string; code: string; optedIn: boolean; limit?: number }) {
+export function WaQueue({
+  rows,
+  customerId,
+  code,
+  optedIn,
+  phone,
+  waiting,
+}: {
+  rows: WaRow[];
+  customerId: string;
+  code: string;
+  optedIn: boolean;
+  phone?: string;
+  waiting?: boolean;
+}) {
   const t = useMessages().admin.waQueue;
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -42,6 +55,15 @@ export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRo
         <WhatsAppIcon className="size-5" />
         {t.title}
       </h2>
+      {optedIn && waiting && phone && (
+        <div className="flex flex-col gap-2 rounded-card border-l-4 border-warning bg-warning-tint p-3">
+          <p className="text-sm font-medium text-warning">{t.blockNotYet}</p>
+          <Button variant="secondary" className="self-start" loading={busy} onClick={() => act(() => customerMessagedFirst(phone, code))}>
+            <Check aria-hidden className="size-5" />
+            {t.messagedUs}
+          </Button>
+        </div>
+      )}
       {!optedIn ? (
         <p className="text-muted">{t.notAgreed}</p>
       ) : todo.length === 0 ? (
@@ -57,9 +79,7 @@ export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRo
               <p className="rounded-card bg-off-white p-2 text-sm whitespace-pre-line break-words">{r.body}</p>
               {r.href && r.blocked ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-warning">
-                    {fill(r.blocked === "demo" ? t.blockDemo : r.blocked === "quiet" ? t.blockQuiet : r.blocked === "old" ? t.blockOld : t.blockLimit, { max: limit ?? 0 })}
-                  </span>
+                  <span className="text-sm font-medium text-warning">{t[WA_BLOCK_TEXT[r.blocked]]}</span>
                   <Button variant="ghost" onClick={() => act(() => skipWa(r.id))}>
                     {t.skip}
                   </Button>

@@ -20,15 +20,14 @@ export default function WhatsAppPreviewPage() {
           { id: "2", label: "Pickup reminder (day before)", status: "opened", error: null, href: "https://wa.me/94771234567?text=hi", when: "Sun 27 Dec 9:00am", body: "Hi Nimal, this is Camera For You. A reminder that your pickup…" },
           { id: "demo1", label: "Return reminder", status: "queued", error: null, href: "https://wa.me/94770000006?text=hi", when: "Mon 28 Dec 9:00am", body: "Hi Test, this is Camera For You…", blocked: "demo" },
           { id: "quiet1", label: "Overdue", status: "queued", error: null, href: "https://wa.me/94771234567?text=hi", when: "Mon 28 Dec 10:30pm", body: "Hi Nimal, this is Camera For You…", blocked: "quiet" },
+          { id: "wait1", label: "Booking confirmed", status: "queued", error: null, href: "https://wa.me/94771234567?text=hi", when: "Mon 28 Dec 11:00am", body: "Hi Nimal, this is Camera For You…", blocked: "notYet" },
           { id: "3", label: "Pay the advance (verified customer)", status: "queued", error: null, href: null, when: "Wed 16 Dec", body: "Hi Nimal, to confirm booking CFY-AB12, please pay …" },
           { id: "4", label: "Request received", status: "sent", error: null, href: null, when: "Tue 15 Dec 4:10pm", body: "" },
         ]}
       />
       <WaQueue customerId="x" code="CFY-AB13" optedIn={false} rows={[]} />
       <FreeAgainQueue
-        limit={8}
-          newToday={3}
-          rows={[
+        rows={[
           { id: "f1", phone: "+94770000009", opened: false, href: "https://wa.me/94770000009", body: "Hi, this is Camera For You. You asked us to tell you when Canon EOS R6 (DEMO) is free for Mon 28 Dec 9am to Wed 30 Dec 9am at Moratuwa. It's free now (not held for you). Reply here if you'd like to book it." },
           { id: "f2", phone: "+94770000010", opened: true, href: "https://wa.me/94770000010", body: "Hi, this is Camera For You. You asked us to tell you when Sony A7 III (DEMO) is free. It's free now (not held for you)." },
         ]}

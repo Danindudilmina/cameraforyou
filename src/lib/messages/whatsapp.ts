@@ -43,11 +43,17 @@ export function waLinkVars(url: string | number | undefined): { link: string; li
  * restricted for "spam, automated or bulk messaging"):
  * - never to demo or test numbers (they look like real Sri Lankan mobiles and may belong to strangers);
  * - automatic messages only 8:00 am to 9:00 pm Colombo time;
- * - at most WA_NEW_CHATS_PER_DAY new chats a day (people the shop has never messaged before);
+ * - the shop never starts a chat: the customer messages first (customer-started chats are not reported as spam);
  * - old message text never carries an unsafe link.
  */
-import { inSendingHours, isTestNumber, WA_NEW_CHATS_PER_DAY, type WaBlock } from "./wa-rules";
-export { inSendingHours, isTestNumber, WA_NEW_CHATS_PER_DAY, WA_FREE_AGAIN_HOURS, type WaBlock } from "./wa-rules";
+import { inSendingHours, isTestNumber, type WaBlock } from "./wa-rules";
+export { inSendingHours, isTestNumber, WA_FREE_AGAIN_HOURS, WA_CUSTOMER_FIRST, type WaBlock } from "./wa-rules";
+
+/** True once this number has messaged us first, or we already chat with it. */
+export async function waReady(phone: string): Promise<boolean> {
+  const { count } = await createAdminClient().from("message_log").select("id", { count: "exact", head: true }).eq("channel", "whatsapp").eq("recipient", phone).in("status", ["opened", "sent"]);
+  return (count ?? 0) > 0;
+}
 
 /** Takes unsafe links (home Wi-Fi, localhost, http) out of text saved before the link rule. */
 export function waCleanBody(body: string): string {
@@ -66,25 +72,15 @@ export function waCleanBody(body: string): string {
  */
 export async function waGuard(now = new Date()) {
   const db = createAdminClient();
-  const dayStart = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(now)}T00:00:00+05:30`);
-  const { data: rows } = await db.from("message_log").select("recipient, opened_at, status").eq("channel", "whatsapp").in("status", ["opened", "sent"]);
-  const before = new Set<string>();
-  const today = new Set<string>();
-  for (const r of rows ?? []) {
-    if (r.opened_at && new Date(r.opened_at) >= dayStart) today.add(r.recipient);
-    else before.add(r.recipient);
-  }
-  const newToday = [...today].filter((p) => !before.has(p)).length;
+  const { data: rows } = await db.from("message_log").select("recipient").eq("channel", "whatsapp").in("status", ["opened", "sent"]);
+  // We write only to numbers that wrote to us first ("They messaged us") or that we already chat with.
+  const known = new Set((rows ?? []).map((r) => r.recipient));
   const hours = inSendingHours(now);
-  const contacted = (p: string) => before.has(p) || today.has(p);
   return {
-    newToday,
-    limit: WA_NEW_CHATS_PER_DAY,
-    contacted,
     block(phone: string, o: { demo?: boolean; automatic?: boolean } = {}): WaBlock | null {
       if (o.demo || isTestNumber(phone)) return "demo";
       if (o.automatic && !hours) return "quiet";
-      if (!contacted(phone) && newToday >= WA_NEW_CHATS_PER_DAY) return "limit";
+      if (!known.has(phone)) return "notYet";
       return null;
     },
   };

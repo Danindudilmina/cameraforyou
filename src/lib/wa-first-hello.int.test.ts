@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 vi.mock("server-only", () => ({}));
 const { createAdminClient } = await import("@/lib/supabase/admin");
-const { queueWhatsApp, waGuard, WA_NEW_CHATS_PER_DAY } = await import("@/lib/messages/whatsapp");
+const { queueWhatsApp, waGuard, WA_CUSTOMER_FIRST } = await import("@/lib/messages/whatsapp");
 
 const db = createAdminClient();
 // +94 0… is not a real Sri Lankan number, so a leftover test row can never reach a stranger.
@@ -55,21 +55,13 @@ describe("first WhatsApp is a short hello", () => {
     expect(rows![1].body).not.toContain("192.168");
   });
 
-  it("stops new chats at the daily limit, but never blocks a customer already chatting", async () => {
-    const before = await waGuard();
+  it("never starts a chat: waits until the customer has messaged us first", async () => {
     const fresh = `+9401${String(Date.now()).slice(-7)}`;
-    expect(before.block(fresh)).toBeNull();
-    expect(before.block("+94770000006")).toBe("demo");
-    const need = Math.max(0, WA_NEW_CHATS_PER_DAY - before.newToday);
-    const rows = Array.from({ length: need }, (_, i) => {
-      const p = `+9402${String(Date.now() + i).slice(-7)}`;
-      others.push(p);
-      return { channel: "whatsapp", template: "free_again", recipient: p, status: "opened", opened_at: new Date().toISOString(), body: "test" };
-    });
-    if (rows.length) await db.from("message_log").insert(rows);
-    const after = await waGuard();
-    expect(after.newToday).toBeGreaterThanOrEqual(WA_NEW_CHATS_PER_DAY);
-    expect(after.block(fresh)).toBe("limit");
-    if (others[0]) expect(after.block(others[0])).toBeNull();
+    others.push(fresh);
+    expect((await waGuard()).block(fresh)).toBe("notYet");
+    expect((await waGuard()).block("+94770000006")).toBe("demo");
+    // Staff tap "They messaged us" once the customer's WhatsApp arrives.
+    await db.from("message_log").insert({ channel: "whatsapp", template: WA_CUSTOMER_FIRST, recipient: fresh, status: "sent", body: null });
+    expect((await waGuard()).block(fresh)).toBeNull();
   });
 });

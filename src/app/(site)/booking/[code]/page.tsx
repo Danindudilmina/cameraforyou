@@ -4,6 +4,7 @@ import { CalendarPlus, CircleAlert, MapPin, MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
+import { waReady } from "@/lib/messages/whatsapp";
 import { KeepLink, SaveToPhone } from "@/components/site/KeepLink";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -113,6 +114,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const charges = b.payments.filter((p) => p.status === "confirmed" && (p.kind === "late_fee" || p.kind === "damage_charge"));
   const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
+  // Customer-started chat first: we only send WhatsApp updates once their own message has reached us.
+  const waStart = who !== "staff" && !b.isDemo && b.customer.whatsappOptIn && !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) && !(await waReady(b.customer.phone));
   const counterQr = s === "confirmed" || s === "picked_up" ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }) : "";
 
   return (
@@ -136,6 +139,17 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
       {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
       {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
+
+      {waStart && (
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+          <h2 className="font-semibold">{bt.waStartTitle}</h2>
+          <p className="text-muted">{bt.waStartText}</p>
+          <ButtonLink href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))} variant="secondary" className="self-start">
+            <MessageCircle aria-hidden className="size-5" />
+            {bt.waStartButton}
+          </ButtonLink>
+        </section>
+      )}
 
       {s === "awaiting_payment" && sp.card === "1" && <PaymentWatch text={bt.card.checking} />}
       {s === "awaiting_payment" && cardReady && (

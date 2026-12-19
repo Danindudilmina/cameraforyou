@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { waGuard } from "@/lib/messages/whatsapp";
+import { waGuard, WA_CUSTOMER_FIRST } from "@/lib/messages/whatsapp";
 
 /*
  * One-tap WhatsApp (level 1). Staff open the message in WhatsApp and send it from the business
@@ -26,6 +26,20 @@ export async function logQuickWa(code: string, kind: string, label: string): Pro
   await db.from("message_log").insert({ channel: "whatsapp", template: `quick_${kind}`, subject: label.slice(0, 80), recipient: c.phone, booking_id: b.id, customer_id: c.id, status: "sent", sent_by: me.userId, opened_at: now, body: null });
   revalidatePath(`/admin/bookings/${code}`);
   return { ok: true };
+}
+
+/** Staff saw this number's own WhatsApp message arrive: from now on we may reply with updates. */
+export async function customerMessagedFirst(phone: string, code?: string): Promise<void> {
+  const me = await requireStaff();
+  const db = createAdminClient();
+  const { count } = await db.from("message_log").select("id", { count: "exact", head: true }).eq("channel", "whatsapp").eq("recipient", phone).eq("template", WA_CUSTOMER_FIRST);
+  if (!count) {
+    const { data: c } = await db.from("customers").select("id").eq("phone", phone).maybeSingle();
+    const { data: b } = code ? await db.from("bookings").select("id").eq("code", code).maybeSingle() : { data: null };
+    await db.from("message_log").insert({ channel: "whatsapp", template: WA_CUSTOMER_FIRST, recipient: phone, customer_id: c?.id ?? null, booking_id: b?.id ?? null, status: "sent", sent_by: me.userId, body: null, subject: "Customer messaged us first" });
+  }
+  revalidatePath("/admin/today");
+  if (code) revalidatePath(`/admin/bookings/${code}`);
 }
 
 async function whatsappRow(id: string) {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Bell, CircleCheck } from "lucide-react";
+import { Bell, CircleCheck, MessageCircle } from "lucide-react";
+import { whatsappLink } from "@/config/business";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
@@ -22,10 +23,21 @@ export function FreeAlert({ productId, item, from, to, place }: { productId: str
 
   if (done) {
     return (
-      <p role="status" className="flex items-start gap-2 font-medium text-success">
-        <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
-        {done}
-      </p>
+      <div className="flex flex-col gap-2">
+        <p role="status" className="flex items-start gap-2 font-medium text-success">
+          <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
+          {done}
+        </p>
+        {whatsapp && phone && (
+          <>
+            <p className="text-sm text-muted">{t.waStart}</p>
+            <a href={whatsappLink(fill(t.waStartMessage, { item }))} className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+              <MessageCircle aria-hidden className="size-5" />
+              {t.waStartButton}
+            </a>
+          </>
+        )}
+      </div>
     );
   }
 
