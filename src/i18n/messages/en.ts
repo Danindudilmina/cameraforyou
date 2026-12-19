@@ -481,7 +481,7 @@ export const en = {
       todayTitle: "WhatsApp to send",
       blockDemo: "Demo or test number: WhatsApp is off. These numbers may belong to real people.",
       blockQuiet: "Send between 8:00 am and 9:00 pm. Messages late at night get reported as spam.",
-      blockNotYet: "Waiting for the customer to message you first. They have a button for it on their booking page. When their WhatsApp arrives, tap “They messaged us”.",
+      blockNotYet: "Waiting for the customer to message you first. They have a button for it on their booking page. When a WhatsApp arrives from the phone number on this booking, tap “They messaged us”. A message from a different number does not count.",
       messagedUs: "They messaged us",
       blockOld: "Over a day old: the gear may be booked again. Check it is still free, then message them yourself.",
     },
