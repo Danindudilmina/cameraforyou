@@ -10,7 +10,8 @@ const { createAdminClient } = await import("@/lib/supabase/admin");
 const { queueWhatsApp, waGuard, WA_NEW_CHATS_PER_DAY } = await import("@/lib/messages/whatsapp");
 
 const db = createAdminClient();
-const phone = `+9470${String(Date.now()).slice(-7)}`;
+// +94 0… is not a real Sri Lankan number, so a leftover test row can never reach a stranger.
+const phone = `+9400${String(Date.now()).slice(-7)}`;
 let customerId = "";
 
 const others: string[] = [];
@@ -56,12 +57,12 @@ describe("first WhatsApp is a short hello", () => {
 
   it("stops new chats at the daily limit, but never blocks a customer already chatting", async () => {
     const before = await waGuard();
-    const fresh = `+9471${String(Date.now()).slice(-7)}`;
+    const fresh = `+9401${String(Date.now()).slice(-7)}`;
     expect(before.block(fresh)).toBeNull();
     expect(before.block("+94770000006")).toBe("demo");
     const need = Math.max(0, WA_NEW_CHATS_PER_DAY - before.newToday);
     const rows = Array.from({ length: need }, (_, i) => {
-      const p = `+9472${String(Date.now() + i).slice(-7)}`;
+      const p = `+9402${String(Date.now() + i).slice(-7)}`;
       others.push(p);
       return { channel: "whatsapp", template: "free_again", recipient: p, status: "opened", opened_at: new Date().toISOString(), body: "test" };
     });

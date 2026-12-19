@@ -3,11 +3,30 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { waGuard } from "@/lib/messages/whatsapp";
 
 /*
  * One-tap WhatsApp (level 1). Staff open the message in WhatsApp and send it from the business
  * phone. We can't know if they pressed send, so opening records "Opened in WhatsApp" and staff mark it "Sent".
  */
+
+/**
+ * A quick WhatsApp (Payment reminder, Pickup details…) opened from the booking page. Checked again on
+ * the server (consent, demo, daily new-chat limit) and saved as sent, so it counts and shows in history.
+ */
+export async function logQuickWa(code: string, kind: string, label: string): Promise<{ ok: boolean }> {
+  const me = await requireStaff();
+  const db = createAdminClient();
+  const { data: b } = await db.from("bookings").select("id, is_demo, customers (id, phone, whatsapp_opt_in)").eq("code", code).maybeSingle();
+  const c = (Array.isArray(b?.customers) ? b?.customers[0] : b?.customers) as { id: string; phone: string; whatsapp_opt_in: boolean } | null;
+  if (!b || !c?.whatsapp_opt_in || !c.phone) return { ok: false };
+  const guard = await waGuard();
+  if (guard.block(c.phone, { demo: b.is_demo })) return { ok: false };
+  const now = new Date().toISOString();
+  await db.from("message_log").insert({ channel: "whatsapp", template: `quick_${kind}`, subject: label.slice(0, 80), recipient: c.phone, booking_id: b.id, customer_id: c.id, status: "sent", sent_by: me.userId, opened_at: now, body: null });
+  revalidatePath(`/admin/bookings/${code}`);
+  return { ok: true };
+}
 
 async function whatsappRow(id: string) {
   const { data } = await createAdminClient().from("message_log").select("id, status, bookings (code)").eq("id", id).eq("channel", "whatsapp").maybeSingle();

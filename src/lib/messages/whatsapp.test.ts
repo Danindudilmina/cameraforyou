@@ -47,6 +47,12 @@ describe("one-tap WhatsApp links", () => {
     expect(isTestNumber("+94771234567")).toBe(false);
   });
 
+  it("the browser copy of the rules is the same as the server's", async () => {
+    const rules = await import("./wa-rules");
+    expect(rules.inSendingHours).toBe(inSendingHours);
+    expect(rules.isTestNumber).toBe(isTestNumber);
+  });
+
   it("automatic messages only between 8:00 am and 9:00 pm Colombo time", () => {
     expect(inSendingHours(new Date("2026-12-20T08:00:00+05:30"))).toBe(true);
     expect(inSendingHours(new Date("2026-12-20T20:59:00+05:30"))).toBe(true);

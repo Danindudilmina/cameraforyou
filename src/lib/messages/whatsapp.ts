@@ -46,19 +46,8 @@ export function waLinkVars(url: string | number | undefined): { link: string; li
  * - at most WA_NEW_CHATS_PER_DAY new chats a day (people the shop has never messaged before);
  * - old message text never carries an unsafe link.
  */
-export const WA_NEW_CHATS_PER_DAY = 8;
-export type WaBlock = "demo" | "quiet" | "limit";
-
-/** The +94 77 000 00xx series used by demo data and automatic tests. */
-export function isTestNumber(phone: string): boolean {
-  return /^\+947700000\d{2}$/.test(phone.replace(/\s/g, ""));
-}
-
-/** 8:00 am to 9:00 pm in Colombo. */
-export function inSendingHours(now = new Date()): boolean {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Colombo", hour: "2-digit", hourCycle: "h23" }).format(now));
-  return h >= 8 && h < 21;
-}
+import { inSendingHours, isTestNumber, WA_NEW_CHATS_PER_DAY, type WaBlock } from "./wa-rules";
+export { inSendingHours, isTestNumber, WA_NEW_CHATS_PER_DAY, WA_FREE_AGAIN_HOURS, type WaBlock } from "./wa-rules";
 
 /** Takes unsafe links (home Wi-Fi, localhost, http) out of text saved before the link rule. */
 export function waCleanBody(body: string): string {

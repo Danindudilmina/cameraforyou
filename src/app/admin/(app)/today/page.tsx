@@ -6,7 +6,7 @@ import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
-import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
+import { stillNeeded, waCleanBody, waGuard, waLink, WA_FREE_AGAIN_HOURS } from "@/lib/messages/whatsapp";
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
@@ -151,7 +151,7 @@ export default async function TodayPage() {
   // "Tell me when it's free": WhatsApp messages with no booking yet.
   const { data: freeAgain } = await db
     .from("message_log")
-    .select("id, recipient, body, status")
+    .select("id, recipient, body, status, created_at")
     .eq("channel", "whatsapp")
     .eq("template", "free_again")
     .in("status", ["queued", "opened"])
@@ -168,7 +168,7 @@ export default async function TodayPage() {
           newToday={guard.newToday}
           rows={(freeAgain ?? []).map((m) => {
             const body = waCleanBody(m.body ?? "");
-            return { id: m.id, phone: m.recipient, body, href: waLink(m.recipient, body), opened: m.status === "opened", blocked: guard.block(m.recipient, { automatic: true }) };
+            return { id: m.id, phone: m.recipient, body, href: waLink(m.recipient, body), opened: m.status === "opened", blocked: now.getTime() - new Date(m.created_at).getTime() > WA_FREE_AGAIN_HOURS * 3_600_000 ? ("old" as const) : guard.block(m.recipient, { automatic: true }) };
           })}
         />
       )}

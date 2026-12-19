@@ -483,6 +483,7 @@ export const en = {
       blockQuiet: "Send between 8:00 am and 9:00 pm. Messages late at night get reported as spam.",
       blockLimit: "Today's limit of {max} new WhatsApp chats is reached. Send tomorrow, or wait for the customer to message you first.",
       newChats: "New WhatsApp chats today: {n} of {max}",
+      blockOld: "Over a day old: the gear may be booked again. Check it is still free, then message them yourself.",
     },
     wa: {
       pay: "Hi {name}, this is Camera For You about booking {code}. The rental is {amount}, by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions. {linkLine}",

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, FileText, Phone } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
@@ -16,6 +16,7 @@ import { waChoices } from "@/lib/admin/whatsapp";
 import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { WaQueue, type WaRow } from "@/components/admin/WaQueue";
+import { WaQuickLinks } from "@/components/admin/WaQuickLinks";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ButtonLink } from "@/components/ui/Button";
@@ -126,7 +127,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     .filter((m) => m.channel === "whatsapp")
     .map((m) => ({
       id: m.id,
-      label: labels[m.template] ?? m.template,
+      label: labels[m.template] ?? (m.template.startsWith("quick_") ? (m.subject ?? t.admin.wa.choose[m.template.slice(6)] ?? m.template) : m.template),
       status: m.status,
       error: m.error,
       when: formatDayTime(new Date(m.created_at)),
@@ -198,14 +199,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             {wa.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="text-sm text-muted">{x.whatsappTitle}</span>
-                <div className="flex flex-wrap gap-2">
-                  {wa.map((w) => (
-                    <a key={w.kind} href={w.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
-                      <MessageCircle aria-hidden className="size-5" />
-                      {w.label}
-                    </a>
-                  ))}
-                </div>
+                <WaQuickLinks code={b.code} choices={wa} />
               </div>
             )}
             {extra?.purpose && (

@@ -8,6 +8,7 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
+import { inSendingHours, type WaBlock } from "@/lib/messages/wa-rules";
 import { markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type WaRow = {
@@ -18,7 +19,7 @@ export type WaRow = {
   href: string | null;
   when: string;
   body: string;
-  blocked?: "demo" | "quiet" | "limit" | null;
+  blocked?: WaBlock | null;
 };
 
 /** WhatsApp messages for this booking: open each in WhatsApp with one tap, then mark it sent. */
@@ -57,7 +58,7 @@ export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRo
               {r.href && r.blocked ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-warning">
-                    {fill(r.blocked === "demo" ? t.blockDemo : r.blocked === "quiet" ? t.blockQuiet : t.blockLimit, { max: limit ?? 0 })}
+                    {fill(r.blocked === "demo" ? t.blockDemo : r.blocked === "quiet" ? t.blockQuiet : r.blocked === "old" ? t.blockOld : t.blockLimit, { max: limit ?? 0 })}
                   </span>
                   <Button variant="ghost" onClick={() => act(() => skipWa(r.id))}>
                     {t.skip}
@@ -69,7 +70,15 @@ export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRo
                     href={r.href}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={() => act(() => markWaOpened(r.id))}
+                    onClick={(e) => {
+                      // The page may have been open a while: check the hours again now.
+                      if (!inSendingHours()) {
+                        e.preventDefault();
+                        router.refresh();
+                        return;
+                      }
+                      act(() => markWaOpened(r.id));
+                    }}
                     className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-off-white"
                   >
                     <WhatsAppIcon className="size-5" />
