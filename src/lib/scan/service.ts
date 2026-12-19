@@ -275,7 +275,13 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
     .not("condition", "in", "(retired,needs_repair)")
     .neq("id", u.id)
     .order("short_code");
-  const free = (same ?? []).filter((x) => !taken.has(x.id) && !onBooking.has(x.id)).map((x) => x.short_code as string);
+  // Also skip units out with a customer right now (picked up early, so not covered by their dates).
+  const ids = (same ?? []).map((x) => x.id);
+  const { data: outNow } = ids.length
+    ? await db.from("booking_items").select("unit_id, bookings!inner (status)").in("unit_id", ids).eq("item_status", "active").eq("bookings.status", "picked_up")
+    : { data: [] };
+  const out = new Set((outNow ?? []).map((x) => x.unit_id));
+  const free = (same ?? []).filter((x) => !taken.has(x.id) && !onBooking.has(x.id) && !out.has(x.id)).map((x) => x.short_code as string);
   const detail = free.length ? fill(free.length === 1 ? m.busyFreeOne : m.busyFreeMany, { units: free.slice(0, 4).join(", ") }) : fill(m.busyNoneFree, { name: unitName(u) });
   return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
 }
