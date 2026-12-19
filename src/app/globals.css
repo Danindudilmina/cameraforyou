@@ -192,6 +192,14 @@ dialog.cfy-sheet::backdrop {
   animation: cfy-panel-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: 0 -1px 0 rgb(0 0 0 / 0.04);
 }
+.cfy-scan-dim {
+  animation: cfy-dim-in 200ms ease-out;
+}
+@keyframes cfy-dim-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes cfy-panel-up {
   from {
     transform: translateY(16px);

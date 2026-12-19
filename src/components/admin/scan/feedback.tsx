@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, CloudOff, TriangleAlert, X } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  CloudOff,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -31,7 +37,10 @@ function beep(freq: number, at: number, ms: number) {
   o.type = "sine";
   g.gain.setValueAtTime(0.0001, audio.currentTime + at);
   g.gain.exponentialRampToValueAtTime(0.3, audio.currentTime + at + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + ms / 1000);
+  g.gain.exponentialRampToValueAtTime(
+    0.0001,
+    audio.currentTime + at + ms / 1000,
+  );
   o.connect(g).connect(audio.destination);
   o.start(audio.currentTime + at);
   o.stop(audio.currentTime + at + ms / 1000 + 0.02);
@@ -61,21 +70,26 @@ const TAP_EVENTS = ["pointerup", "touchend", "click", "keydown"] as const;
 export function useSoundUnlock() {
   useEffect(() => {
     const on = () => unlockSound();
-    for (const e of TAP_EVENTS) document.addEventListener(e, on, { capture: true, passive: true });
+    for (const e of TAP_EVENTS)
+      document.addEventListener(e, on, { capture: true, passive: true });
     return () => {
-      for (const e of TAP_EVENTS) document.removeEventListener(e, on, { capture: true });
+      for (const e of TAP_EVENTS)
+        document.removeEventListener(e, on, { capture: true });
     };
   }, []);
 }
 
 /** True once this page has had a tap, so sound and vibration are allowed. */
 export function hadTap(): boolean {
-  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  const ua = (
+    navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }
+  ).userActivation;
   return ua ? ua.hasBeenActive : true;
 }
 
 export function signal(tone: Tone | "waiting", sound = true) {
-  const pattern = tone === "good" ? 60 : tone === "bad" ? [90, 70, 90] : [40, 60, 40];
+  const pattern =
+    tone === "good" ? 60 : tone === "bad" ? [90, 70, 90] : [40, 60, 40];
   try {
     navigator.vibrate?.(pattern);
   } catch {}
@@ -90,14 +104,25 @@ export function signal(tone: Tone | "waiting", sound = true) {
   }
 }
 
-const look: Record<Tone | "waiting", { cls: string; Icon: typeof CircleCheck }> = {
-  good: { cls: "border-success bg-success-tint text-success", Icon: CircleCheck },
+const look: Record<
+  Tone | "waiting",
+  { cls: string; Icon: typeof CircleCheck }
+> = {
+  good: {
+    cls: "border-success bg-success-tint text-success",
+    Icon: CircleCheck,
+  },
   bad: { cls: "border-danger bg-danger-tint text-danger", Icon: CircleAlert },
   warn: { cls: "border-info bg-info-tint text-info", Icon: TriangleAlert },
   waiting: { cls: "border-line bg-off-white text-ink", Icon: CloudOff },
 };
 
-export type Shown = { tone: Tone | "waiting"; title: string; detail?: string; key: string };
+export type Shown = {
+  tone: Tone | "waiting";
+  title: string;
+  detail?: string;
+  key: string;
+};
 
 /**
  * The result of a scan appears at once in a panel fixed to the bottom of the screen, over the
@@ -107,7 +132,17 @@ export type Shown = { tone: Tone | "waiting"; title: string; detail?: string; ke
  * `autoClose` (counting items at pickup, return, prepare and stock check); problems stay until
  * "Scan next" or the X is tapped. Escape closes it on a keyboard.
  */
-export function ScanSheet({ shown, onClose, autoClose = false, children }: { shown: Shown | null; onClose: () => void; autoClose?: boolean; children?: React.ReactNode }) {
+export function ScanSheet({
+  shown,
+  onClose,
+  autoClose = false,
+  children,
+}: {
+  shown: Shown | null;
+  onClose: () => void;
+  autoClose?: boolean;
+  children?: React.ReactNode;
+}) {
   const m = useMessages().admin.scan;
   const common = useMessages().common;
   const closeRef = useRef(onClose);
@@ -130,36 +165,62 @@ export function ScanSheet({ shown, onClose, autoClose = false, children }: { sho
     return () => window.removeEventListener("keydown", onKey);
   }, [key]);
   if (!shown) return null;
+  // Phone: a sheet from the bottom. Bigger screens: a box in the centre. The page behind is dimmed either way.
   return (
-    <section
-      key={shown.key}
-      aria-label={m.resultTitle}
-      className="cfy-scan-panel fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-lg border-t border-line bg-surface md:inset-x-auto md:right-6 md:bottom-6 md:w-[420px] md:rounded-lg md:border"
-    >
-      <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-4">
-        <h2 className="text-lg font-semibold">{m.resultTitle}</h2>
-        <button type="button" onClick={onClose} className="flex size-11 items-center justify-center rounded-card" aria-label={common.close}>
-          <X aria-hidden className="size-6" />
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
-        <ScanResult shown={shown}>{children}</ScanResult>
-      </div>
-      <div className="px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-        <Button size="lg" className="w-full" onClick={onClose}>
-          {m.scanNext}
-        </Button>
-      </div>
-    </section>
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+      <div
+        aria-hidden
+        className="cfy-scan-dim absolute inset-0 bg-black/50"
+        onClick={onClose}
+      />
+      <section
+        key={shown.key}
+        role="dialog"
+        aria-modal="true"
+        aria-label={m.resultTitle}
+        className="cfy-scan-panel relative flex max-h-[80dvh] w-full flex-col rounded-t-lg border-t border-line bg-surface md:max-w-md md:rounded-lg md:border"
+      >
+        <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-4">
+          <h2 className="text-lg font-semibold">{m.resultTitle}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-11 items-center justify-center rounded-card"
+            aria-label={common.close}
+          >
+            <X aria-hidden className="size-6" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+          <ScanResult shown={shown}>{children}</ScanResult>
+        </div>
+        <div className="px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <Button size="lg" className="w-full" onClick={onClose}>
+            {m.scanNext}
+          </Button>
+        </div>
+      </section>
+    </div>
   );
 }
 
 /** The result of the latest scan, announced to screen readers. */
-export function ScanResult({ shown, children }: { shown: Shown | null; children?: React.ReactNode }) {
+export function ScanResult({
+  shown,
+  children,
+}: {
+  shown: Shown | null;
+  children?: React.ReactNode;
+}) {
   if (!shown) return null;
   const { cls, Icon } = look[shown.tone];
   return (
-    <div key={shown.key} role="status" aria-live="assertive" className={cn("flex flex-col gap-2 rounded-card border-2 p-4", cls)}>
+    <div
+      key={shown.key}
+      role="status"
+      aria-live="assertive"
+      className={cn("flex flex-col gap-2 rounded-card border-2 p-4", cls)}
+    >
       <p className="flex items-start gap-3 text-lg font-semibold">
         <Icon aria-hidden className="mt-0.5 size-7 shrink-0" />
         <span>{shown.title}</span>
@@ -170,13 +231,22 @@ export function ScanResult({ shown, children }: { shown: Shown | null; children?
   );
 }
 
-export type Pending = { clientId: string; raw: string; method: "camera" | "typed"; scannedAt: string };
+export type Pending = {
+  clientId: string;
+  raw: string;
+  method: "camera" | "typed";
+  scannedAt: string;
+};
 
 /**
  * Sends each scan to the server. Without a connection it keeps the scan on this phone and sends
  * it again when the connection is back. `pending` is how many are waiting to confirm.
  */
-export function useScanQueue(storageKey: string, send: (p: Pending) => Promise<ScanReply>, onReply: (r: ScanReply, p: Pending) => void) {
+export function useScanQueue(
+  storageKey: string,
+  send: (p: Pending) => Promise<ScanReply>,
+  onReply: (r: ScanReply, p: Pending) => void,
+) {
   const [pending, setPending] = useState<Pending[]>([]);
   const sendRef = useRef(send);
   const replyRef = useRef(onReply);
@@ -236,8 +306,16 @@ export function useScanQueue(storageKey: string, send: (p: Pending) => Promise<S
 
   /** Returns the server's reply, or null when the scan is waiting to confirm. */
   const submit = useCallback(
-    async (raw: string, method: "camera" | "typed"): Promise<ScanReply | null> => {
-      const p: Pending = { clientId: newId(), raw, method, scannedAt: new Date().toISOString() };
+    async (
+      raw: string,
+      method: "camera" | "typed",
+    ): Promise<ScanReply | null> => {
+      const p: Pending = {
+        clientId: newId(),
+        raw,
+        method,
+        scannedAt: new Date().toISOString(),
+      };
       const queue = () => {
         let list: Pending[] = [];
         try {
@@ -265,7 +343,10 @@ export function WaitingNote({ n }: { n: number }) {
   const m = useMessages().admin.scan;
   if (!n) return null;
   return (
-    <p role="status" className="flex items-start gap-2 rounded-card border border-line bg-off-white p-3">
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-card border border-line bg-off-white p-3"
+    >
       <CloudOff aria-hidden className="mt-0.5 size-5 shrink-0" />
       <span>
         <span className="font-semibold">{plural(m.waitingN, n)}</span>
