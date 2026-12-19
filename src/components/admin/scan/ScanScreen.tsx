@@ -13,6 +13,7 @@ import { markReady, scanLookup, scanMove, scanPrepare, scanStock, sendToMaintena
 import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
+import { newId } from "@/lib/new-id";
 
 type Mode = "lookup" | "prepare" | "stock" | "move";
 
@@ -25,7 +26,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
   const [reply, setReply] = useState<ScanReply | null>(null);
   const [lost, setLost] = useState<ScanReply | null>(null);
   const [list, setList] = useState<{ key: string; tone: Shown["tone"]; title: string }[]>([]);
-  const [session, setSession] = useState<string>(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""));
+  const [session, setSession] = useState<string>(() => (typeof crypto !== "undefined" ? newId() : ""));
   const [stock, setStock] = useState<Awaited<ReturnType<typeof stockSummary>>>(null);
   const [busy, setBusy] = useState(false);
   const [moveTo, setMoveTo] = useState("");
@@ -53,7 +54,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
   const queue = useScanQueue(`cfy_scan_${mode}`, send, (r, p) => show(r, p.clientId));
 
   const onCode = async (raw: string, method: "camera" | "typed") => {
-    const key = crypto.randomUUID();
+    const key = newId();
     const r = await queue.submit(raw, method);
     if (!r) {
       signal("waiting", soundRef.current);
@@ -79,7 +80,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
     setReply(null);
     setList([]);
     setStock(null);
-    if (next === "stock") setSession(crypto.randomUUID());
+    if (next === "stock") setSession(newId());
     router.replace(next === "lookup" ? "/admin/scan" : `/admin/scan?mode=${next}`, { scroll: false });
   };
 
@@ -131,7 +132,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
       <Checkbox label={m.sound} checked={sound} onChange={(e) => setSound(e.currentTarget.checked)} />
 
       <ScanSheet shown={lost ? null : shown} onClose={() => setShown(null)} autoClose={mode !== "lookup"}>
-        {mode === "lookup" && reply && <LookupActions r={reply} onDone={(text) => setShown({ tone: "good", title: text, key: crypto.randomUUID() })} />}
+        {mode === "lookup" && reply && <LookupActions r={reply} onDone={(text) => setShown({ tone: "good", title: text, key: newId() })} />}
       </ScanSheet>
 
       {mode === "stock" && (

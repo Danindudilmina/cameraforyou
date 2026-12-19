@@ -16,6 +16,7 @@ import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { WizardFrame, useOnline } from "./parts";
+import { newId } from "@/lib/new-id";
 
 /*
  * Return, step 1 (docs/addon-qr-whatsapp.md, Part B): scan each item back, tick accessories,
@@ -94,7 +95,7 @@ export function CheckInWizard(p: CheckInProps) {
   };
   const queue = useScanQueue(`cfy_return_scans_${p.code}`, (x) => scanForBooking(p.code, "return", x), (r, x) => onReply(r, x.clientId));
   const onCode = async (raw: string, method: "camera" | "typed") => {
-    const k = crypto.randomUUID();
+    const k = newId();
     const r = await queue.submit(raw, method);
     if (r) return onReply(r, k);
     signal("waiting");

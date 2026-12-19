@@ -9,6 +9,7 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
+import { newId } from "@/lib/new-id";
 
 /*
  * Photos and units inside the one gear form. Nothing is saved here: the form's single Save button
@@ -47,7 +48,7 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
   const add = (files: FileList | null) => {
     if (files) {
       const room = 12 - kept.length;
-      const added = [...files].slice(0, Math.max(0, room)).map((file) => ({ key: crypto.randomUUID(), file, url: URL.createObjectURL(file), alt: "" }));
+      const added = [...files].slice(0, Math.max(0, room)).map((file) => ({ key: newId(), file, url: URL.createObjectURL(file), alt: "" }));
       setPhotos((x) => [...x, ...added]);
     }
     if (camera.current) camera.current.value = "";
@@ -148,7 +149,7 @@ export function UnitsEditor({
   const t = useMessages().admin.gear;
   const u = t.unitsSection;
   const set = <K extends keyof UnitItem>(key: string, k: K, val: UnitItem[K]) => setUnits((x) => x.map((y) => (y.key === key ? { ...y, [k]: val } : y)));
-  const blank = (): UnitItem => ({ key: crypto.randomUUID(), serial: "", label: "", locationId: units[units.length - 1]?.locationId ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
+  const blank = (): UnitItem => ({ key: newId(), serial: "", label: "", locationId: units[units.length - 1]?.locationId ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
 
   return (
     <>

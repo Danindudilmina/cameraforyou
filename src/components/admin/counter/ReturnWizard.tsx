@@ -14,6 +14,7 @@ import { settleDeposit, type Charge } from "@/lib/booking/counter";
 import { clearState, photoStore, savedState, saveState } from "@/lib/client/photo-store";
 import { finishReturn } from "@/app/admin/(app)/bookings/counter-actions";
 import { PhotoTaker, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
+import { newId } from "@/lib/new-id";
 
 type Item = { id: string; name: string; serial: string | null; inBox: string[]; pickupPhotos: string[]; lost: boolean };
 type Method = "cash" | "bank_transfer";
@@ -224,7 +225,7 @@ export function ReturnWizard(p: ReturnProps) {
                 </Button>
               </div>
             ))}
-            <Button variant="secondary" className="self-start" onClick={() => set({ damages: [...s.damages, { key: crypto.randomUUID(), itemId: p.items[0]?.id ?? "", what: "", charge: "" }] })}>
+            <Button variant="secondary" className="self-start" onClick={() => set({ damages: [...s.damages, { key: newId(), itemId: p.items[0]?.id ?? "", what: "", charge: "" }] })}>
               <Plus aria-hidden className="size-5" />
               {c.addDamage}
             </Button>

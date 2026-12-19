@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/browser";
 import { photoStore, shrinkPhoto } from "@/lib/client/photo-store";
 import { counterUploadLink } from "@/app/admin/(app)/bookings/counter-actions";
+import { newId } from "@/lib/new-id";
 
 export type Shot = { key: string; itemId: string | null; path: string | null };
 
@@ -77,7 +78,7 @@ export function PhotoTaker({
 
   const add = async (files: FileList | null) => {
     for (const f of Array.from(files ?? [])) {
-      const key = `${code}-${kind}-${crypto.randomUUID()}`;
+      const key = `${code}-${kind}-${newId()}`;
       try {
         await photoStore.put(key, await shrinkPhoto(f));
       } catch {

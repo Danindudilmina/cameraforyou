@@ -7,6 +7,7 @@ import { plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import type { ScanReply, Tone } from "@/lib/scan/service";
+import { newId } from "@/lib/new-id";
 
 /*
  * What a scan feels like: a good scan gives a short buzz, a high beep and a green tick with the
@@ -236,7 +237,7 @@ export function useScanQueue(storageKey: string, send: (p: Pending) => Promise<S
   /** Returns the server's reply, or null when the scan is waiting to confirm. */
   const submit = useCallback(
     async (raw: string, method: "camera" | "typed"): Promise<ScanReply | null> => {
-      const p: Pending = { clientId: crypto.randomUUID(), raw, method, scannedAt: new Date().toISOString() };
+      const p: Pending = { clientId: newId(), raw, method, scannedAt: new Date().toISOString() };
       const queue = () => {
         let list: Pending[] = [];
         try {

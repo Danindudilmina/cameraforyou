@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanResult, ScanSheet, WaitingNote, signal, type Shown } from "@/components/admin/scan/feedback";
 import { parseScan } from "@/lib/labels/codes";
+import { newId } from "@/lib/new-id";
 
 export function ScannerPreview() {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -17,7 +18,7 @@ export function ScannerPreview() {
           const t = parseScan(raw);
           const tone = t ? "good" : "bad";
           signal(tone);
-          setShown({ key: crypto.randomUUID(), tone, title: t ? `Sony A7 III · ${t.code}` : "Not one of our labels", detail: t ? undefined : "Try again, or type the code printed beside the QR." });
+          setShown({ key: newId(), tone, title: t ? `Sony A7 III · ${t.code}` : "Not one of our labels", detail: t ? undefined : "Try again, or type the code printed beside the QR." });
         }}
       />
       <WaitingNote n={2} />

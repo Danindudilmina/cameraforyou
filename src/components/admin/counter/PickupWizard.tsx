@@ -18,6 +18,7 @@ import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
+import { newId } from "@/lib/new-id";
 
 type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
 type Method = "cash" | "bank_transfer";
@@ -117,7 +118,7 @@ export function PickupWizard(p: PickupProps) {
     (r, x) => onReply(r, x.clientId),
   );
   const onCode = async (raw: string, method: "camera" | "typed") => {
-    const key = crypto.randomUUID();
+    const key = newId();
     const r = await queue.submit(raw, method);
     if (r) return onReply(r, key);
     signal("waiting");
@@ -128,7 +129,7 @@ export function PickupWizard(p: PickupProps) {
     setBusy(true);
     try {
       const r = await swapScannedUnit(p.code, swap.itemId, swap.unitId);
-      onReply(r, crypto.randomUUID());
+      onReply(r, newId());
       if (r.result === "ok") router.refresh();
     } catch {
       setError(c.offline);

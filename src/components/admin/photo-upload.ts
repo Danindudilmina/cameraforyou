@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/browser";
 import { addProductImage } from "@/app/admin/(app)/gear/actions";
+import { newId } from "@/lib/new-id";
 
 /* Gear photos: the browser resizes them to WebP at three widths and uploads straight to storage. */
 
@@ -50,7 +51,7 @@ export async function uploadProductPhoto(productId: string, file: File, alt: str
     throw new Error("notImage");
   });
   const supabase = createClient();
-  const base = `products/${productId}/${crypto.randomUUID()}`;
+  const base = `products/${productId}/${newId()}`;
   const paths = [`${base}.webp`, `${base}-960.webp`, `${base}-480.webp`];
   for (let k = 0; k < paths.length; k++) {
     await withRetry(async () => {
