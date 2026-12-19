@@ -19,6 +19,7 @@ import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 import { newId } from "@/lib/new-id";
+import { PickupIdPhotos } from "./PickupIdPhotos";
 
 type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
 type Method = "cash" | "bank_transfer";
@@ -40,6 +41,8 @@ export type PickupProps = {
 type State = {
   step: number;
   idChecked: boolean;
+  /** ID photos taken and saved during this pickup. */
+  idSaved?: boolean;
   idNumber: string;
   ticks: Record<string, boolean>;
   scanned: Record<string, boolean>;
@@ -152,6 +155,7 @@ export function PickupWizard(p: PickupProps) {
 
   const next = async () => {
     setError(null);
+    if (s.step === 0 && !p.id && !s.idSaved) return setError(c.idPhotoFirst);
     if (s.step === 0 && !s.idChecked) return setError(c.idIntro);
     if (s.step === 1 && queue.pending) return setError(sc.waitConfirm);
     if (s.step === 1 && !allTicked) return setError(p.items.every(itemDone) ? c.allTicked : sc.allScanned);
@@ -216,6 +220,14 @@ export function PickupWizard(p: PickupProps) {
         <>
           <p className="text-lg">{c.idIntro}</p>
           <p className="font-semibold">{p.customerName}</p>
+          {!p.id && !s.idSaved && <PickupIdPhotos code={p.code} onSaved={() => set({ idSaved: true })} />}
+          {!p.id && s.idSaved && (
+            <p className="flex items-center gap-2 font-medium text-success">
+              <CircleCheck aria-hidden className="size-5" />
+              {c.idPhotoSaved}
+            </p>
+          )}
+          {p.id && !p.id.photos.length && <p className="text-muted">{c.idOnFileStaff}</p>}
           {p.id?.photos.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {p.id.photos.map((ph) => (
@@ -226,9 +238,7 @@ export function PickupWizard(p: PickupProps) {
                 </figure>
               ))}
             </div>
-          ) : (
-            <p className="text-muted">{c.idNotUploaded}</p>
-          )}
+          ) : null}
           <Checkbox label={fill(c.idOriginal, { type: p.id?.type ?? "ID" })} checked={s.idChecked} onChange={(e) => set({ idChecked: e.currentTarget.checked })} />
           <TextField label={c.idNumber} optional value={s.idNumber} onChange={(e) => set({ idNumber: e.currentTarget.value })} autoComplete="off" />
         </>

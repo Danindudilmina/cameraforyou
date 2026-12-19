@@ -203,6 +203,7 @@ async function Cart() {
             advancePercent={settings.advance.percent}
             depositTotal={quote.depositTotal}
             coupon={quote.coupon}
+            choosing
           />
           {features.coupons && (
             <CouponBox

@@ -4,10 +4,10 @@ import { ProgressLenses } from "@/components/booking/LensRing";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 
-/** Booking > Details > (ID check) > Review. The ID step shows only for customers who need it. */
-export function CheckoutSteps({ current, withId }: { current: "details" | "verify" | "review"; withId: boolean }) {
+/** Booking > Details > Review. ID is checked in person at pickup (owner decision, 19 Dec 2026). */
+export function CheckoutSteps({ current }: { current: "details" | "review" }) {
   const t = useMessages();
-  const keys = withId ? (["cart", "details", "verify", "review"] as const) : (["cart", "details", "review"] as const);
+  const keys = ["cart", "details", "review"] as const;
   const index = (keys as readonly string[]).indexOf(current);
   return (
     <ProgressLenses

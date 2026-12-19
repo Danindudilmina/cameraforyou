@@ -37,6 +37,12 @@ const toCustomer = (r: Row): Customer => ({
  * that a missing email is filled in and a ticked WhatsApp box switches WhatsApp on. A record found
  * this way keeps its ID check and any block the owner set.
  */
+/** The customer with this WhatsApp number (stored form, e.g. +94767003456), if we know them. */
+export async function findCustomerByPhone(phone: string): Promise<Customer | null> {
+  const { data } = await createAdminClient().from("customers").select(COLS).eq("phone", phone).order("created_at").limit(1).maybeSingle();
+  return data ? toCustomer(data as Row) : null;
+}
+
 export async function findOrCreateCustomer(v: { fullName: string; phone: string; email: string | null; whatsapp: boolean }): Promise<Customer> {
   const db = createAdminClient();
   const email = v.email?.toLowerCase() || null;

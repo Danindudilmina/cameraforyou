@@ -269,3 +269,16 @@ All six new features are built and **switched OFF**: Reports, Kits, Coupons, "Te
 **Blocked:** the admin browser tests at 360px. They need Docker, a local Supabase and Playwright, downloaded and installed with your OK. See questions-for-me.md, item 1.
 
 **Next step:** your OK to install the test tools, then the admin browser tests.
+
+## New booking flow (19 Dec 2026): done
+
+Your decisions: no online ID check, no advance, and the customer chooses when to pay.
+- **Details:** the customer enters the WhatsApp number first. A number we know goes straight to Review. A new number also gets name, email (optional) and the WhatsApp updates tick box.
+- **Review:** "Pay now by bank transfer" (the whole rental fee; confirmed when you approve the slip) or "Pay when I collect" (confirmed at once, nothing paid until pickup). The deposit is always at pickup. Settings → Advance is now 100%.
+- **Pickup, first step:** if there are no ID photos on file, staff take photos of the NIC (front and back) or the passport page. They're stored privately, and only the owner can view them. The customer then counts as checked, so the shorter notice applies next time.
+- Customers marked "approve each time" still send a request.
+- Also fixed: on the Wi-Fi test link, Check code and other admin buttons did nothing (an iPhone limit on plain http links).
+
+**Tested:** type check, lint, 191 unit tests, 35 database tests (one new one for pay at pickup), security, full rental and double-booking checks. In the browser at 390px: the cart, the number-first details (new and known number) and the Review pay choice.
+
+**Not tested:** sending a "pay at pickup" booking from the screen (it would email you), and the ID photos at pickup (I can't sign in to the admin). Please try both on your iPhone.

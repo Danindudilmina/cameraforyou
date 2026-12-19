@@ -23,7 +23,7 @@ Spec section 7 says none of these count as confirmed until you say so.
 ## Booking notice
 
 - [ ] **Customer we already know (ID checked before):** can book up to 3 hours before pickup
-- [ ] **New customer:** needs 24 hours' notice, so there is time to check their ID and get the advance. For sooner, the site says "Message us on WhatsApp".
+- [ ] **New customer (not yet seen at pickup):** needs 24 hours' notice. For sooner, the site says "Message us on WhatsApp". (Still 24 hours after the 19 Dec change; you can lower it in Settings.)
 - [ ] **Furthest ahead:** 90 days
 
 ## Prices
@@ -35,8 +35,9 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 ## Payment
 
-- [ ] **Advance to hold a booking:** 30% of the rental fee, rounded up to the next Rs 100
-- [ ] **Balance and deposit:** paid at pickup
+- [x] **No advance (confirmed 19 Dec 2026, for at least a year):** the customer chooses "Pay now by bank transfer" (the whole rental fee; confirmed when you approve the slip) or "Pay when I collect" (confirmed at once). Settings → Advance is 100%.
+- [x] **ID:** checked in person at pickup. Staff photograph the NIC (front and back) or passport; customers don't upload anything online (confirmed 19 Dec 2026).
+- [ ] **Deposit:** paid at pickup
 - [ ] **How customers pay:** cash or bank transfer only. Card payments (PayHere) are switched **off**.
 - [ ] **Bank account shown to customers:** the account saved in Settings → Bank details. Please check it is the right one. (Not repeated here for safety.)
 
@@ -45,7 +46,7 @@ Spec section 7 says none of these count as confirmed until you say so.
 - [ ] **Gear held while a customer fills in the checkout:** 20 minutes
 - [x] **Gear held while we check a new customer's ID:** 24 hours, or until 3 hours before pickup if that is sooner.
       If the 24 hours end while the branch is closed (a closed date, or closed hours if you change them later), we reply by 2 hours after it next opens, still never later than 3 hours before pickup. The customer sees this time. Confirmed by you on 17 Dec 2026.
-- [ ] **Time to pay the advance after we approve:** 12 hours, or until 2 hours before pickup if that is sooner
+- [ ] **Time to pay after choosing "Pay now":** 12 hours, or until 2 hours before pickup if that is sooner
 
 ## Deposit
 
@@ -56,9 +57,9 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 ## Cancellations
 
-- [ ] **Customer cancels more than 48 hours before pickup:** full advance back
-- [ ] **Customer cancels 24 to 48 hours before pickup:** half the advance back
-- [ ] **Customer cancels less than 24 hours before pickup:** advance not refunded
+- [ ] **Customer cancels more than 48 hours before pickup:** everything paid back
+- [ ] **Customer cancels 24 to 48 hours before pickup:** half of what was paid back
+- [ ] **Customer cancels less than 24 hours before pickup:** what was paid is not refunded
 - [ ] **We cancel:** full refund
 
 ## Privacy

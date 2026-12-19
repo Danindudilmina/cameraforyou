@@ -35,7 +35,7 @@ async function Details() {
         <ArrowLeft aria-hidden className="size-5" />
         {t.cart.title}
       </Link>
-      <CheckoutSteps current="details" withId />
+      <CheckoutSteps current="details" />
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.checkout.details.title}</h1>
         <p className="text-sm text-muted tabular">

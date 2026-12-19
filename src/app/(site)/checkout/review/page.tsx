@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Landmark } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { getPolicy } from "@/lib/policies";
 import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { kitGroups, needsIdUpload, needsReview } from "@/lib/booking/service";
+import { kitGroups, needsReview } from "@/lib/booking/service";
 import type { CancellationTier } from "@/lib/booking/rules";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
@@ -46,7 +46,6 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
   const groups = kitGroups(b);
   const review = needsReview(b.customer);
-  const showIdStep = review && (needsIdUpload(b.customer) || b.customer.verification === "pending");
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6 md:pt-8">
@@ -54,7 +53,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
         <ArrowLeft aria-hidden className="size-5" />
         {t.checkout.back}
       </Link>
-      <CheckoutSteps current="review" withId={showIdStep} />
+      <CheckoutSteps current="review" />
       <h1 className="text-3xl font-bold">{r.title}</h1>
       <HoldNotice until={b.holdExpiresAt} expired={expired} />
 
@@ -96,20 +95,10 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
               advancePercent={settings.advance.percent}
               depositTotal={b.depositTotal}
               coupon={b.coupon}
+              choosing
             />
             {review && <p className="mt-3 font-medium">{r.nothingYet}</p>}
           </section>
-
-          {!review && (
-            <section className="flex flex-col gap-1">
-              <h2 className="font-semibold">{r.method}</h2>
-              <p className="flex items-center gap-2">
-                <Landmark aria-hidden className="size-5" />
-                {r.bank}
-              </p>
-              <p className="text-sm text-muted">{r.bankNote}</p>
-            </section>
-          )}
 
           <section className="flex flex-col gap-1">
             <h2 className="font-semibold">{r.cancelTitle}</h2>
@@ -130,7 +119,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
             </details>
           )}
 
-          <ReviewSubmit code={b.code} label={review ? r.sendRequest : fill(r.payBank, { amount: formatRs(b.advance) })} />
+          <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={formatRs(b.depositTotal)} review={review} />
         </>
       )}
     </div>

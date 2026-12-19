@@ -126,6 +126,8 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   const { error: me2 } = await db.rpc("move_booking", { p_booking: b.id, p_to: "picked_up", p_by: me.userId, p_reason: "Picked up" });
   if (me2) return { ok: false, error: me2.message };
   await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length, skippedScans: skips });
+  // Staff saw the original NIC or passport: next time the shorter minimum notice applies.
+  if (b.customer.verification !== "verified") await db.from("customers").update({ verification: "verified", verified_at: new Date().toISOString() }).eq("id", b.customer.id);
 
   // Agreement PDF: built, stored privately, emailed. A failure here never undoes the pickup.
   try {

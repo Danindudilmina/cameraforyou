@@ -186,16 +186,20 @@ const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
 // ---------------------------------------------------------------------------
 
 export type StartResult =
-  | { ok: true; code: string; id: string; needsId: boolean }
+  | { ok: true; code: string; id: string }
   | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "couponGone" | "generic"; name?: string };
 
-/** Customers whose ID still has to be checked (or who the owner wants to approve each time). */
-export function needsReview(c: Pick<Customer, "verification" | "flag">): boolean {
-  return c.verification !== "verified" || c.flag === "needs_approval";
+/**
+ * Owner decision (19 Dec 2026): customers no longer upload ID online; staff check the original NIC
+ * or passport at pickup. Only customers the owner marked "approve each time" still wait for a yes.
+ */
+export function needsReview(c: Pick<Customer, "flag">): boolean {
+  return c.flag === "needs_approval";
 }
 
-export function needsIdUpload(c: Pick<Customer, "verification">): boolean {
-  return c.verification === "unverified" || c.verification === "rejected";
+/** Not yet seen in person: the longer minimum notice applies (Settings). */
+export function isNewCustomer(c: Pick<Customer, "verification">): boolean {
+  return c.verification !== "verified";
 }
 
 export async function startBooking(customer: Customer, extra: { purpose: string | null; note: string | null }): Promise<StartResult> {
@@ -207,7 +211,7 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const pickup = pickupAt(dates);
   const ret = returnAt(dates);
   const now = new Date();
-  const notice = needsReview(customer) ? settings.minNoticeNew : settings.minNoticeVerified;
+  const notice = isNewCustomer(customer) || needsReview(customer) ? settings.minNoticeNew : settings.minNoticeVerified;
   if (hoursBefore(now, pickup) < notice) return { ok: false, reason: "tooSoon" };
 
   const quote = await quoteCart(cart, dates, settings);
@@ -335,18 +339,22 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
     console.error("create_held_booking failed:", error.message);
     return { ok: false, reason: "generic" };
   }
-  return { ok: true, code: code as string, id, needsId: needsReview(customer) && needsIdUpload(customer) };
+  return { ok: true, code: code as string, id };
 }
 
 // ---------------------------------------------------------------------------
-// Sending the booking (held -> awaiting_review or awaiting_payment)
+// Sending the booking: held -> confirmed (pay at pickup), awaiting_payment (pay now by bank),
+// or awaiting_review (customers the owner approves each time).
 // ---------------------------------------------------------------------------
 
-export async function submitBooking(b: BookingView, settings: BookingSettings): Promise<{ ok: true } | { ok: false; reason: "expired" | "unavailable" | "generic" }> {
+export type PayChoice = "now" | "pickup";
+
+export async function submitBooking(b: BookingView, settings: BookingSettings, pay: PayChoice = "now"): Promise<{ ok: true } | { ok: false; reason: "expired" | "unavailable" | "generic" }> {
   const now = new Date();
   if (b.status !== "held") return { ok: false, reason: "expired" };
   if (b.holdExpiresAt && new Date(b.holdExpiresAt) <= now) return { ok: false, reason: "expired" };
   const review = needsReview(b.customer);
+  if (!review && pay === "pickup") return reserveForPickup(b);
   const pickup = new Date(b.pickupAt);
   // A reply is never promised while the branch is closed (see replyDeadline).
   const branch = rulesFor(await getPublicSettings(), b.location.slug);
@@ -377,6 +385,29 @@ export async function submitBooking(b: BookingView, settings: BookingSettings): 
           sendEmail({ ...ownerEmails.newBooking({ ...f, link: adminLink(b.code) }, { ...owner, advance: formatRs(b.advance) }), template: "owner_new_booking", to: ownerEmail(), bookingId: b.id }),
         ],
   );
+  return { ok: true };
+}
+
+/** Pay at pickup: confirmed at once with nothing paid; the whole rental is due at the counter. */
+async function reserveForPickup(b: BookingView): Promise<{ ok: true } | { ok: false; reason: "unavailable" | "generic" }> {
+  const db = createAdminClient();
+  // Nothing is paid before pickup, so no amount is due now (the counter collects the rental).
+  const { error: e1 } = await db.from("bookings").update({ advance_amount: 0 }).eq("id", b.id).eq("status", "held");
+  if (e1) return { ok: false, reason: "generic" };
+  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Pays at pickup" });
+  if (error) return { ok: false, reason: error.message === "unavailable" ? "unavailable" : "generic" };
+
+  const f = facts(b);
+  const money = { balance: formatRs(b.rentalFee), deposit: formatRs(b.depositTotal) };
+  await Promise.all([
+    sendEmail({ ...customerEmails.reserved(f, money), template: "reserved", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
+    sendEmail({
+      ...ownerEmails.newBookingPayLater({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, phone: displayPhone(b.customer.phone), rental: money.balance, deposit: money.deposit }),
+      template: "owner_new_booking_pay_later",
+      to: ownerEmail(),
+      bookingId: b.id,
+    }),
+  ]);
   return { ok: true };
 }
 

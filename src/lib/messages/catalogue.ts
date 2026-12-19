@@ -7,8 +7,9 @@ export function emailCatalogue() {
   const o = e.owner;
   const list: { id: string; label: string; to: "customer" | "owner"; subject: string; body: string }[] = [
     { id: "request_received", label: "Request received", to: "customer", ...e.requestReceived },
-    { id: "approved", label: "Approved: pay the advance", to: "customer", ...e.approved },
-    { id: "awaiting_payment", label: "Pay the advance (verified customer)", to: "customer", ...e.awaitingPayment },
+    { id: "reserved", label: "Booked, pays at pickup", to: "customer", ...e.reserved },
+    { id: "approved", label: "Approved: pay to confirm", to: "customer", ...e.approved },
+    { id: "awaiting_payment", label: "Pay now by bank", to: "customer", ...e.awaitingPayment },
     { id: "confirmed", label: "Booking confirmed", to: "customer", ...e.confirmed },
     { id: "slip_rejected", label: "Payment not found", to: "customer", ...e.slipRejected },
     { id: "rejected", label: "Not approved", to: "customer", ...e.rejected },
@@ -25,7 +26,8 @@ export function emailCatalogue() {
     { id: "extension_approved", label: "More time approved", to: "customer", ...e.extensionApproved },
     { id: "extension_declined", label: "More time declined", to: "customer", ...e.extensionDeclined },
     { id: "owner_new_request", label: "New request (to you)", to: "owner", ...o.newRequest },
-    { id: "owner_new_booking", label: "New booking (to you)", to: "owner", ...o.newBooking },
+    { id: "owner_new_booking", label: "New booking, paying now (to you)", to: "owner", ...o.newBooking },
+    { id: "owner_new_booking_pay_later", label: "New booking, pays at pickup (to you)", to: "owner", ...o.newBookingPayLater },
     { id: "owner_slip_uploaded", label: "Slip uploaded (to you)", to: "owner", ...o.slipUploaded },
     { id: "owner_cancelled", label: "Customer cancelled (to you)", to: "owner", ...o.cancelled },
     { id: "owner_overdue", label: "Overdue (to you)", to: "owner", ...o.overdue },

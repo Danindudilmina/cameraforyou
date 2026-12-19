@@ -359,29 +359,26 @@ A four-question gear finder: what are you shooting, photo or video, experience, 
 
 ## 6. Booking flow
 
-**Cart → Details → Verify → Review & pay → Done.** Show progress. The browser back button must work, and nothing typed may be lost.
+**Cart → Details → Review → Done.** (Owner decision, 19 Dec 2026: no online ID step; ID is checked in person at pickup.) Show progress. The browser back button must work, and nothing typed may be lost.
 
 1. **Cart.** One set of dates for the whole booking. Changing dates rechecks every item and names any conflict with a replacement suggestion. Suggest a memory card or spare battery only if it is missing.
-2. **Details.** Full name, WhatsApp number, email, pickup location, purpose of shoot (optional), note (optional). Accept `0767003456` and `+94767003456`, and store one format. No password: the customer gets a six-digit code by email to open their account.
-3. **Verify** (first booking only). Photo of NIC front and back, or passport for visitors, plus a selfie holding it. Say why it is needed, who sees it and when it is deleted. Compress images in the browser for slow connections. Verified customers skip this step.
-4. **Review & pay.** Full price summary, rental terms with a tick box, cancellation rules in two lines, then payment.
+2. **Details.** WhatsApp number first. A number we already know goes straight to Review. A new number also asks for full name, email (optional) and WhatsApp consent (unticked). Accept `0767003456` and `+94767003456`, and store one format. No password.
+3. **Review.** Full price summary, cancellation rules in two lines, rental terms with a tick box, and **when to pay**: "Pay now by bank transfer" (the whole rental fee; confirmed when the owner approves the slip) or "Pay when I collect" (confirmed at once, nothing paid until pickup). No advance for at least a year (owner, 19 Dec 2026): Settings → Advance is 100%.
 5. **Done.** Booking code such as `CFY-7K4M`, pickup date, map, what to bring (original ID, deposit), add-to-calendar, WhatsApp link.
 
-### Verify first, pay second
-- **New customer:** submits a booking request. Gear is held while the owner checks the ID. When approved, the customer gets a payment link. This avoids refunds to people who cannot be approved.
-- **Verified customer:** pays straight away, and the booking is confirmed automatically.
-
-Tell new customers this clearly before they start typing: "First booking? We check your ID before you pay."
+### ID at pickup (owner decision, 19 Dec 2026; replaces "verify first, pay second")
+- Customers never upload ID online. At pickup, staff photograph the original NIC (front and back) or passport photo page in the first pickup step; the photos go to private storage and only the owner can view them. The customer then counts as checked in person (shorter minimum notice next time).
+- Customers the owner marked "approve each time" still send a request and wait for approval.
 
 ### Booking statuses
 
 | Status | Meaning | Next |
 |---|---|---|
-| `held` | Checkout in progress, items held for a short time | awaiting review, awaiting payment, expired |
-| `awaiting_review` | Owner is checking ID | awaiting payment, rejected, cancelled, expired |
+| `held` | Checkout in progress, items held for a short time | confirmed (pay at pickup), awaiting payment (pay now), awaiting review (approve-each-time customers), expired |
+| `awaiting_review` | Owner is checking the booking (approve-each-time customers only) | awaiting payment, rejected, cancelled, expired |
 | `awaiting_payment` | Approved, payment due by a stated time | payment review, confirmed, expired, cancelled |
 | `payment_review` | Bank slip uploaded, owner is checking | confirmed, awaiting payment, cancelled |
-| `confirmed` | Advance received | picked up, cancelled, no show |
+| `confirmed` | Rental paid, or the customer chose to pay at pickup | picked up, cancelled, no show |
 | `picked_up` | Gear is with the customer | returned |
 | `returned` | Gear is back, being inspected | closed |
 | `closed` | Deposit settled, finished | none |

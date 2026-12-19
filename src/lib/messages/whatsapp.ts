@@ -22,6 +22,7 @@ const STILL_NEEDED: Record<string, string[]> = {
   awaiting_payment: ["awaiting_payment", "payment_review"],
   slip_rejected: ["awaiting_payment"],
   confirmed: ["confirmed"],
+  reserved: ["confirmed"],
   pickup_tomorrow: ["confirmed"],
   picked_up: ["picked_up"],
   return_soon: ["picked_up"],
