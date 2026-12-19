@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-const { waLink, fillWa, stillNeeded, waSafeLink, waLinkVars } = await import("./whatsapp");
+const { waLink, fillWa, stillNeeded, waSafeLink, waLinkVars, isTestNumber, inSendingHours, waCleanBody } = await import("./whatsapp");
 const { normalizePhone } = await import("@/lib/booking/rules");
 
 const number = (raw: string) => new URL(waLink(normalizePhone(raw)!, "hi")).pathname.slice(1);
@@ -39,6 +39,26 @@ describe("one-tap WhatsApp links", () => {
 
   it("leaves no gap where a link was left out", () => {
     expect(fillWa("Hi {name}, booking {code} is cancelled. {refund} {linkLine}", { name: "Nimal", code: "CFY-AB12", refund: "", linkLine: "" })).toBe("Hi Nimal, booking CFY-AB12 is cancelled.");
+  });
+
+  it("never opens WhatsApp to demo or test numbers", () => {
+    expect(isTestNumber("+94770000006")).toBe(true);
+    expect(isTestNumber("+94 77 000 0009")).toBe(true);
+    expect(isTestNumber("+94771234567")).toBe(false);
+  });
+
+  it("automatic messages only between 8:00 am and 9:00 pm Colombo time", () => {
+    expect(inSendingHours(new Date("2026-12-20T08:00:00+05:30"))).toBe(true);
+    expect(inSendingHours(new Date("2026-12-20T20:59:00+05:30"))).toBe(true);
+    expect(inSendingHours(new Date("2026-12-20T21:00:00+05:30"))).toBe(false);
+    expect(inSendingHours(new Date("2026-12-20T07:59:00+05:30"))).toBe(false);
+    expect(inSendingHours(new Date("2026-12-20T02:00:00+05:30"))).toBe(false);
+  });
+
+  it("takes old unsafe links out of saved messages, keeps safe ones", () => {
+    expect(waCleanBody("Hi Nimal, booking CFY-AB12 is confirmed. Details: http://192.168.8.112:3000/booking/CFY-AB12?k=abc")).toBe("Hi Nimal, booking CFY-AB12 is confirmed.");
+    expect(waCleanBody("Bank details and slip upload: http://localhost:3000/b/1 Thanks")).toBe("Thanks");
+    expect(waCleanBody("Booking page: https://cameraforyou.lk/booking/CFY-AB12")).toBe("Booking page: https://cameraforyou.lk/booking/CFY-AB12");
   });
 
   it("hides reminders once the booking has moved on", () => {

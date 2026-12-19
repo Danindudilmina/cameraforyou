@@ -38,6 +38,69 @@ export function waLinkVars(url: string | number | undefined): { link: string; li
   return { link, linkLine: link ? getMessages().emails.wa.linkLine.replace("{link}", link) : "" };
 }
 
+/*
+ * Safety rules before staff open a one-tap WhatsApp (audit 20 Dec 2026, after the shop number was
+ * restricted for "spam, automated or bulk messaging"):
+ * - never to demo or test numbers (they look like real Sri Lankan mobiles and may belong to strangers);
+ * - automatic messages only 8:00 am to 9:00 pm Colombo time;
+ * - at most WA_NEW_CHATS_PER_DAY new chats a day (people the shop has never messaged before);
+ * - old message text never carries an unsafe link.
+ */
+export const WA_NEW_CHATS_PER_DAY = 8;
+export type WaBlock = "demo" | "quiet" | "limit";
+
+/** The +94 77 000 00xx series used by demo data and automatic tests. */
+export function isTestNumber(phone: string): boolean {
+  return /^\+947700000\d{2}$/.test(phone.replace(/\s/g, ""));
+}
+
+/** 8:00 am to 9:00 pm in Colombo. */
+export function inSendingHours(now = new Date()): boolean {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Colombo", hour: "2-digit", hourCycle: "h23" }).format(now));
+  return h >= 8 && h < 21;
+}
+
+/** Takes unsafe links (home Wi-Fi, localhost, http) out of text saved before the link rule. */
+export function waCleanBody(body: string): string {
+  return body
+    .replace(/(?:\s*[A-Z][A-Za-z ]{0,30}:)?\s*https?:\/\/\S+/g, (m) => {
+      const url = m.match(/https?:\/\/\S+/)![0];
+      return waSafeLink(url) ? m : "";
+    })
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * Decides, for each phone, whether staff may open a WhatsApp to it now.
+ * `automatic` messages (reminders, alerts) also respect sending hours; a staff reply does not.
+ */
+export async function waGuard(now = new Date()) {
+  const db = createAdminClient();
+  const dayStart = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(now)}T00:00:00+05:30`);
+  const { data: rows } = await db.from("message_log").select("recipient, opened_at, status").eq("channel", "whatsapp").in("status", ["opened", "sent"]);
+  const before = new Set<string>();
+  const today = new Set<string>();
+  for (const r of rows ?? []) {
+    if (r.opened_at && new Date(r.opened_at) >= dayStart) today.add(r.recipient);
+    else before.add(r.recipient);
+  }
+  const newToday = [...today].filter((p) => !before.has(p)).length;
+  const hours = inSendingHours(now);
+  const contacted = (p: string) => before.has(p) || today.has(p);
+  return {
+    newToday,
+    limit: WA_NEW_CHATS_PER_DAY,
+    contacted,
+    block(phone: string, o: { demo?: boolean; automatic?: boolean } = {}): WaBlock | null {
+      if (o.demo || isTestNumber(phone)) return "demo";
+      if (o.automatic && !hours) return "quiet";
+      if (!contacted(phone) && newToday >= WA_NEW_CHATS_PER_DAY) return "limit";
+      return null;
+    },
+  };
+}
+
 /** Messages only worth sending while the booking is still at this step (checked again before opening). */
 const STILL_NEEDED: Record<string, string[]> = {
   request_received: ["awaiting_review"],
@@ -100,14 +163,17 @@ export async function queueWhatsApp(m: { template: string; bookingId?: string | 
       .in("status", ["queued", "opened", "sent"]);
     const first = !before;
     const vars = { ...Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, k === "link" ? v : flat(v)])), ...waLinkVars(m.vars.link), reviewWa: "" };
-    const body = fillWa(first ? getMessages().emails.wa.firstHello : tpl, vars);
+    const full = fillWa(tpl, vars);
+    const hello = fillWa(getMessages().emails.wa.firstHello, vars);
+    const body = first ? hello : full;
+    // One message per event: a step that runs twice must not add the full text after the hello.
     const { count } = await db
       .from("message_log")
       .select("id", { count: "exact", head: true })
       .eq("channel", "whatsapp")
       .eq("booking_id", m.bookingId)
       .eq("template", m.template)
-      .eq("body", body);
+      .in("body", [hello, full]);
     if (count) return;
     await db.from("message_log").insert({
       channel: "whatsapp",

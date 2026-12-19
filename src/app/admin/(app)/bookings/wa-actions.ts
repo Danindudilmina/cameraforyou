@@ -23,7 +23,7 @@ export async function markWaOpened(id: string): Promise<void> {
   const me = await requireStaff(["owner", "staff"]);
   const row = await whatsappRow(id);
   if (!row || row.status !== "queued") return;
-  await createAdminClient().from("message_log").update({ status: "opened", sent_by: me.userId }).eq("id", id).eq("status", "queued");
+  await createAdminClient().from("message_log").update({ status: "opened", sent_by: me.userId, opened_at: new Date().toISOString() }).eq("id", id).eq("status", "queued");
   revalidatePath(`/admin/bookings/${codeOf(row)}`);
   revalidatePath("/admin");
 }
@@ -32,7 +32,10 @@ export async function markWaSent(id: string): Promise<void> {
   const me = await requireStaff(["owner", "staff"]);
   const row = await whatsappRow(id);
   if (!row || (row.status !== "queued" && row.status !== "opened")) return;
-  await createAdminClient().from("message_log").update({ status: "sent", sent_by: me.userId, error: null }).eq("id", id);
+  const db = createAdminClient();
+  await db.from("message_log").update({ status: "sent", sent_by: me.userId, error: null }).eq("id", id);
+  // Sent without tapping Open (e.g. typed by hand): still counts as a chat opened today.
+  await db.from("message_log").update({ opened_at: new Date().toISOString() }).eq("id", id).is("opened_at", null);
   revalidatePath(`/admin/bookings/${codeOf(row)}`);
   revalidatePath("/admin");
 }

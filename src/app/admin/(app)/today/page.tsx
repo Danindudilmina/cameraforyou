@@ -6,7 +6,7 @@ import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
-import { stillNeeded, waLink } from "@/lib/messages/whatsapp";
+import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
@@ -157,13 +157,19 @@ export default async function TodayPage() {
     .in("status", ["queued", "opened"])
     .order("created_at")
     .limit(50);
+  const guard = await waGuard(now);
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-3xl font-bold">{a.title}</h1>
       {(freeAgain ?? []).length > 0 && (
         <FreeAgainQueue
-          rows={(freeAgain ?? []).map((m) => ({ id: m.id, phone: m.recipient, body: m.body ?? "", href: waLink(m.recipient, m.body ?? ""), opened: m.status === "opened" }))}
+          limit={guard.limit}
+          newToday={guard.newToday}
+          rows={(freeAgain ?? []).map((m) => {
+            const body = waCleanBody(m.body ?? "");
+            return { id: m.id, phone: m.recipient, body, href: waLink(m.recipient, body), opened: m.status === "opened", blocked: guard.block(m.recipient, { automatic: true }) };
+          })}
         />
       )}
       {sections.map((s) => (

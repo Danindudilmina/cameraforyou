@@ -479,6 +479,10 @@ export const en = {
       stop: "Customer said STOP: turn WhatsApp off",
       stopConfirm: "Yes, turn WhatsApp off for this customer",
       todayTitle: "WhatsApp to send",
+      blockDemo: "Demo or test number: WhatsApp is off. These numbers may belong to real people.",
+      blockQuiet: "Send between 8:00 am and 9:00 pm. Messages late at night get reported as spam.",
+      blockLimit: "Today's limit of {max} new WhatsApp chats is reached. Send tomorrow, or wait for the customer to message you first.",
+      newChats: "New WhatsApp chats today: {n} of {max}",
     },
     wa: {
       pay: "Hi {name}, this is Camera For You about booking {code}. The rental is {amount}, by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions. {linkLine}",

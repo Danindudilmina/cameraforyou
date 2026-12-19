@@ -13,7 +13,7 @@ import { moneyState } from "@/lib/booking/counter";
 import { itemLines, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
-import { stillNeeded, waLink } from "@/lib/messages/whatsapp";
+import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { WaQueue, type WaRow } from "@/components/admin/WaQueue";
 import { MoneySummary } from "@/components/booking/MoneySummary";
@@ -116,7 +116,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
-  const wa = b.customer.whatsappOptIn ? waChoices(b, now, money.owedBack) : [];
+  const guard = await waGuard(now);
+  // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or past the daily new-chat limit.
+  const quickBlock = guard.block(b.customer.phone, { demo: b.isDemo });
+  const wa = b.customer.whatsappOptIn && !quickBlock ? waChoices(b, now, money.owedBack) : [];
   const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
   const emails = (msgs ?? []).filter((m) => m.channel === "email");
   const waRows: WaRow[] = (msgs ?? [])
@@ -127,8 +130,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       status: m.status,
       error: m.error,
       when: formatDayTime(new Date(m.created_at)),
-      body: m.body ?? "",
-      href: stillNeeded(m.template, b.status) ? waLink(m.recipient, m.body ?? "") : null,
+      body: waCleanBody(m.body ?? ""),
+      href: stillNeeded(m.template, b.status) ? waLink(m.recipient, waCleanBody(m.body ?? "")) : null,
+      blocked: guard.block(m.recipient, { demo: b.isDemo, automatic: true }),
     }));
   const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : sp.done === "part" ? t.admin.counter.partDone : null;
 
@@ -188,6 +192,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 {a.call} {displayPhone(b.customer.phone)}
               </a>
             </div>
+            {b.customer.whatsappOptIn && quickBlock && (
+              <p className="text-sm font-medium text-warning">{fill(quickBlock === "demo" ? t.admin.waQueue.blockDemo : t.admin.waQueue.blockLimit, { max: guard.limit })}</p>
+            )}
             {wa.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="text-sm text-muted">{x.whatsappTitle}</span>
@@ -212,7 +219,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               </p>
             )}
           </section>
-          <WaQueue rows={waRows} customerId={b.customer.id} code={b.code} optedIn={b.customer.whatsappOptIn} />
+          <WaQueue rows={waRows} customerId={b.customer.id} code={b.code} optedIn={b.customer.whatsappOptIn} limit={guard.limit} />
 
           <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
             <ul className="font-semibold">

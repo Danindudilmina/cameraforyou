@@ -7,20 +7,31 @@ import { Button } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
+import { fill } from "@/i18n/fill";
 import { markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
 
-export type WaRow = { id: string; label: string; status: "queued" | "opened" | "sent" | "failed"; error: string | null; href: string | null; when: string; body: string };
+export type WaRow = {
+  id: string;
+  label: string;
+  status: "queued" | "opened" | "sent" | "failed";
+  error: string | null;
+  href: string | null;
+  when: string;
+  body: string;
+  blocked?: "demo" | "quiet" | "limit" | null;
+};
 
 /** WhatsApp messages for this booking: open each in WhatsApp with one tap, then mark it sent. */
-export function WaQueue({ rows, customerId, code, optedIn }: { rows: WaRow[]; customerId: string; code: string; optedIn: boolean }) {
+export function WaQueue({ rows, customerId, code, optedIn, limit }: { rows: WaRow[]; customerId: string; code: string; optedIn: boolean; limit?: number }) {
   const t = useMessages().admin.waQueue;
   const router = useRouter();
   const [busy, start] = useTransition();
   const [stopSure, setStopSure] = useState(false);
-  const act = (fn: () => Promise<void>) => start(async () => {
-    await fn();
-    router.refresh();
-  });
+  const act = (fn: () => Promise<void>) =>
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
   const todo = rows.filter((r) => r.status === "queued" || r.status === "opened");
   const done = rows.filter((r) => r.status === "sent" || r.status === "failed");
 
@@ -43,7 +54,16 @@ export function WaQueue({ rows, customerId, code, optedIn }: { rows: WaRow[]; cu
                 {r.href && <StatusLabel tone={r.status === "opened" ? "info" : "neutral"}>{r.status === "opened" ? t.opened : t.toSend}</StatusLabel>}
               </div>
               <p className="rounded-card bg-off-white p-2 text-sm whitespace-pre-line break-words">{r.body}</p>
-              {r.href ? (
+              {r.href && r.blocked ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-warning">
+                    {fill(r.blocked === "demo" ? t.blockDemo : r.blocked === "quiet" ? t.blockQuiet : t.blockLimit, { max: limit ?? 0 })}
+                  </span>
+                  <Button variant="ghost" onClick={() => act(() => skipWa(r.id))}>
+                    {t.skip}
+                  </Button>
+                </div>
+              ) : r.href ? (
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <a
                     href={r.href}
@@ -84,7 +104,7 @@ export function WaQueue({ rows, customerId, code, optedIn }: { rows: WaRow[]; cu
                 <span>{r.label}</span>
                 <span className="flex items-center gap-1 text-muted tabular">
                   {r.status === "sent" && <CircleCheck aria-hidden className="size-4 text-success" />}
-                  {r.when} · {r.status === "sent" ? t.sent : r.error ?? t.notSent}
+                  {r.when} · {r.status === "sent" ? t.sent : (r.error ?? t.notSent)}
                 </span>
               </li>
             ))}
