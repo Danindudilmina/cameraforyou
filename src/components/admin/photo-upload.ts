@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/browser";
 import { addProductImage } from "@/app/admin/(app)/gear/actions";
 import { newId } from "@/lib/new-id";
+import { FRAME, findSubject, placeInFrame, rgbCss } from "@/lib/photo-frame";
 
 /* Gear photos: the browser resizes them to WebP at three widths and uploads straight to storage. */
 
@@ -30,6 +31,43 @@ async function resize(file: File): Promise<{ blobs: Blob[]; width: number; heigh
   }
   bitmap.close();
   return { blobs, width, height };
+}
+
+/**
+ * Auto-framing (see lib/photo-frame.ts): finds the gear on a plain background and redraws the photo
+ * so the gear is centred and the same size in a 4:3 frame. Returns the photo unchanged when it can't.
+ */
+export async function autoFrame(file: File): Promise<{ file: File; framed: boolean; reason?: "busy" | "empty" | "full" }> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    // Look at a small copy: quick, and dust or texture matters less.
+    const k = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+    const sw = Math.max(1, Math.round(bitmap.width * k));
+    const sh = Math.max(1, Math.round(bitmap.height * k));
+    const small = document.createElement("canvas");
+    small.width = sw;
+    small.height = sh;
+    const sctx = small.getContext("2d", { willReadFrequently: true })!;
+    sctx.drawImage(bitmap, 0, 0, sw, sh);
+    const found = findSubject(sctx.getImageData(0, 0, sw, sh).data, sw, sh);
+    if (!found.ok) return { file, framed: false, reason: found.reason };
+
+    const box = { x: found.box.x / k, y: found.box.y / k, w: found.box.w / k, h: found.box.h / k };
+    const { scale, dx, dy } = placeInFrame(box);
+    const out = document.createElement("canvas");
+    out.width = FRAME.width;
+    out.height = FRAME.height;
+    const ctx = out.getContext("2d")!;
+    ctx.fillStyle = rgbCss(found.bg); // the photo's own background colour, so the edges blend
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, dx, dy, bitmap.width * scale, bitmap.height * scale);
+    const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/webp", 0.92));
+    if (!blob) return { file, framed: false };
+    return { file: new File([blob], file.name.replace(/\.\w+$/, "") + "-framed.webp", { type: "image/webp" }), framed: true };
+  } finally {
+    bitmap.close();
+  }
 }
 
 async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {

@@ -989,7 +989,17 @@ export const en = {
         generic: "Couldn't save: {reason}",
       },
       photos: {
-        intro: "Gear centred on a plain light background, 4:3 if you can. Never use photos from camera makers or other shops.",
+        intro: "For photos that match: put the gear on plain white paper by a window (no flash), phone at the same height and angle every time, front-left view. The site then centres each photo and makes the gear the same size. Never use photos from camera makers or other shops.",
+        frame: {
+          working: "Framing the photo…",
+          framed: "Auto-framed: centred, same size as the other photos.",
+          asTaken: "Using the photo as taken.",
+          busy: "Kept as taken: the background isn't plain enough to frame. Use plain paper or a sheet behind the gear.",
+          notPossible: "Kept as taken: couldn't find the gear on the background.",
+          useOriginal: "Use the photo as taken",
+          useFramed: "Use the auto-framed photo",
+          wait: "Photos are still being framed. Wait a moment, then save again.",
+        },
         take: "Take photo",
         choose: "Choose from gallery",
         uploading: "Uploading {n} of {total}",

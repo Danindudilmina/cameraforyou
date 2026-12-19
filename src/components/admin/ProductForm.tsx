@@ -96,6 +96,11 @@ export function ProductForm({ value, categories, brands, otherProducts, location
   const submit = () => {
     setMessage(null);
     setUnitError(null);
+    // Wait for auto-framing to finish, so the framed photo is the one uploaded.
+    if (photos.some((p) => !p.remove && p.frame?.state === "working")) {
+      setMessage({ ok: false, text: t.photos.frame.wait });
+      return;
+    }
     start(async () => {
       const g = t.newGear;
       // Unit problems show by the units and again by the Save button, where the eye is.

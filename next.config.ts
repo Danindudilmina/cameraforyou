@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
   // Test version only (npm run dev:wifi): lets phones on the owner's home Wi-Fi open the site.
   // Has no effect on the published site.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
+  // The online ID step was removed (19 Dec 2026): old links go to Review (the ?b= booking code is kept).
+  async redirects() {
+    return [{ source: "/checkout/verify", destination: "/checkout/review", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

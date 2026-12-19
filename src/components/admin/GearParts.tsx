@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Camera, ImagePlus, Plus, QrCode, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -13,13 +13,24 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { newId } from "@/lib/new-id";
+import { autoFrame } from "@/components/admin/photo-upload";
 
 /*
  * Photos and units inside the one gear form. Nothing is saved here: the form's single Save button
  * saves the gear, then these changes (see ProductForm).
  */
 
-export type PhotoItem = { key: string; id?: string; url: string; alt: string; originalAlt?: string; file?: File; remove?: boolean };
+export type PhotoItem = {
+  key: string;
+  id?: string;
+  url: string;
+  alt: string;
+  originalAlt?: string;
+  file?: File;
+  remove?: boolean;
+  /** New photos: auto-framing state. "framed": file is the framed copy; "asTaken": the original. */
+  frame?: { state: "working" | "framed" | "asTaken" | "notPossible"; original: File; originalUrl: string; framed?: File; framedUrl?: string; reason?: "busy" | "empty" | "full" };
+};
 
 export const CONDITIONS = ["excellent", "good", "fair", "needs_repair", "retired"] as const;
 export type UnitItem = {
@@ -37,6 +48,12 @@ export type UnitItem = {
   remove?: boolean;
 };
 
+const noSubscribe = () => () => {};
+/** Today in Colombo, read in the browser only (not while the page is prepared on the server). */
+function useToday(): string | undefined {
+  return useSyncExternalStore(noSubscribe, () => colomboDateKey(new Date()), () => undefined);
+}
+
 export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoItem[]; setPhotos: (fn: (x: PhotoItem[]) => PhotoItem[]) => void; disabled: boolean }) {
   const t = useMessages().admin.gear;
   const camera = useRef<HTMLInputElement>(null);
@@ -45,14 +62,46 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
   useEffect(() => {
     latest.current = photos;
   }, [photos]);
-  useEffect(() => () => latest.current.forEach((p) => p.file && URL.revokeObjectURL(p.url)), []);
+  useEffect(
+    () => () =>
+      latest.current.forEach((p) => {
+        if (p.frame) [p.frame.originalUrl, p.frame.framedUrl].forEach((u) => u && URL.revokeObjectURL(u));
+        else if (p.file) URL.revokeObjectURL(p.url);
+      }),
+    [],
+  );
+  const chooseFramed = (key: string, on: boolean) =>
+    setPhotos((x) =>
+      x.map((y) =>
+        y.key === key && y.frame?.framed
+          ? { ...y, file: on ? y.frame.framed : y.frame.original, url: on ? y.frame.framedUrl! : y.frame.originalUrl, frame: { ...y.frame, state: on ? "framed" : "asTaken" } }
+          : y,
+      ),
+    );
   const kept = photos.filter((p) => !p.remove);
 
   const add = (files: FileList | null) => {
     if (files) {
       const room = 12 - kept.length;
-      const added = [...files].slice(0, Math.max(0, room)).map((file) => ({ key: newId(), file, url: URL.createObjectURL(file), alt: "" }));
+      const added: PhotoItem[] = [...files].slice(0, Math.max(0, room)).map((file) => {
+        const url = URL.createObjectURL(file);
+        return { key: newId(), file, url, alt: "", frame: { state: "working", original: file, originalUrl: url } };
+      });
       setPhotos((x) => [...x, ...added]);
+      // Auto-frame each new photo (same size and position on every card); one at a time to spare the phone.
+      void (async () => {
+        for (const p of added) {
+          const r = await autoFrame(p.file!).catch(() => ({ file: p.file!, framed: false as const, reason: undefined }));
+          setPhotos((x) =>
+            x.map((y) => {
+              if (y.key !== p.key || !y.frame) return y;
+              if (!r.framed) return { ...y, frame: { ...y.frame, state: "notPossible", reason: r.reason } };
+              const framedUrl = URL.createObjectURL(r.file);
+              return { ...y, file: r.file, url: framedUrl, frame: { ...y.frame, state: "framed", framed: r.file, framedUrl } };
+            }),
+          );
+        }
+      })();
     }
     if (camera.current) camera.current.value = "";
     if (gallery.current) gallery.current.value = "";
@@ -71,7 +120,7 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
     setPhotos((x) =>
       p.id
         ? x.map((y) => (y.key === p.key ? { ...y, remove: true } : y))
-        : (URL.revokeObjectURL(p.url), x.filter((y) => y.key !== p.key)),
+        : ([p.url, p.frame?.originalUrl, p.frame?.framedUrl].forEach((u) => u && URL.revokeObjectURL(u)), x.filter((y) => y.key !== p.key)),
     );
   const removed = photos.filter((p) => p.remove);
 
@@ -103,6 +152,26 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
                   {i === 0 && <span className="text-sm text-muted">{t.newGear.firstPhoto}</span>}
                   {!p.id && <StatusLabel tone="info">{t.newGear.newPhoto}</StatusLabel>}
                 </div>
+                {p.frame && (
+                  <div className="flex flex-col items-start gap-0.5 text-sm">
+                    <span className={cn("font-medium", p.frame.state === "notPossible" ? "text-warning" : "text-muted")}>
+                      {p.frame.state === "working"
+                        ? t.photos.frame.working
+                        : p.frame.state === "framed"
+                          ? t.photos.frame.framed
+                          : p.frame.state === "asTaken"
+                            ? t.photos.frame.asTaken
+                            : p.frame.reason === "busy"
+                              ? t.photos.frame.busy
+                              : t.photos.frame.notPossible}
+                    </span>
+                    {(p.frame.state === "framed" || p.frame.state === "asTaken") && (
+                      <button type="button" disabled={disabled} onClick={() => chooseFramed(p.key, p.frame!.state === "asTaken")} className="flex min-h-11 items-center font-medium underline underline-offset-4">
+                        {p.frame.state === "framed" ? t.photos.frame.useOriginal : t.photos.frame.useFramed}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <label className="flex flex-col gap-1">
                   <span className="text-sm font-medium">{t.photos.alt}</span>
                   <input className={inputClass} value={p.alt} placeholder={t.newGear.altPlaceholder} onChange={(e) => setPhotos((x) => x.map((y) => (y.key === p.key ? { ...y, alt: e.target.value } : y)))} />
@@ -151,6 +220,7 @@ export function UnitsEditor({
 }) {
   const t = useMessages().admin.gear;
   const u = t.unitsSection;
+  const today = useToday();
   const set = <K extends keyof UnitItem>(key: string, k: K, val: UnitItem[K]) => setUnits((x) => x.map((y) => (y.key === key ? { ...y, [k]: val } : y)));
   const blank = (): UnitItem => ({ key: newId(), serial: "", label: "", locationId: units[units.length - 1]?.locationId ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
 
@@ -214,7 +284,7 @@ export function UnitsEditor({
                         ))}
                       </select>
                     </label>
-                    <DateField label={u.purchaseDate} optional value={x.purchaseDate} onChange={(d) => set(x.key, "purchaseDate", d)} min={addDays(colomboDateKey(new Date()), -365 * 5)} max={colomboDateKey(new Date())} />
+                    <DateField label={u.purchaseDate} optional value={x.purchaseDate} onChange={(d) => set(x.key, "purchaseDate", d)} min={today && addDays(today, -365 * 5)} max={today} />
                     <label className="flex flex-col gap-1">
                       <span className="font-medium">{u.purchaseCost}</span>
                       <input inputMode="numeric" className={inputClass} value={x.purchaseCost} onChange={(e) => set(x.key, "purchaseCost", e.target.value.replace(/[^\d]/g, ""))} />

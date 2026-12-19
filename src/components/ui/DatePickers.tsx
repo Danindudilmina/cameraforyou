@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Check, Search, X } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +20,14 @@ import { addDays, daysBetween, shortDayLabel, type DateKey } from "@/lib/dates";
  * Values stay in the same shape as before: "2026-12-20" and "2026-12-20T09:00".
  */
 
-const todayKey = () => colomboDateKey(new Date());
+const noSubscribe = () => () => {};
+/**
+ * Today in Colombo, read in the browser only: Next.js must not bake "now" into a page prepared ahead.
+ * While the page is being prepared, a stand-in day is used; it only sets the calendar's range.
+ */
+function useTodayKey(fallback?: string): string {
+  return useSyncExternalStore(noSubscribe, () => colomboDateKey(new Date()), () => fallback || "2026-01-01");
+}
 const fieldButton = cn(inputClass, "flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60");
 
 /** "9:00 am", "12:30 pm". */
@@ -73,7 +80,7 @@ export function DateField({ label, hint, optional, error, value, onChange, min, 
   const p = useMessages().pickers;
   const id = useId();
   const [open, setOpen] = useState(false);
-  const today = todayKey();
+  const today = useTodayKey(value || min);
   const lo = min ?? addDays(today, -365);
   const hi = max ?? addDays(today, 365);
   return (
@@ -162,7 +169,7 @@ export function DateTimeRangeField({
 }) {
   const p = useMessages().pickers;
   const id = useId();
-  const today = todayKey();
+  const today = useTodayKey(from.slice(0, 10));
   const [open, setOpen] = useState(false);
   const a = from.slice(0, 10);
   const b = to.slice(0, 10);
