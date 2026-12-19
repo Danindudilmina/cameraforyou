@@ -36,7 +36,7 @@ export async function saveWaText(id: string, body: string): Promise<Result> {
   const def = emailCatalogue().find((t) => t.id === id);
   if (!def || !getMessages().emails.wa[id]) return { ok: false, error: "Unknown message." };
   const b = body.trim().slice(0, 1000);
-  const unknown = [...b.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((p) => !def.placeholders.includes(p));
+  const unknown = [...b.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((p) => p !== "linkLine" && !def.placeholders.includes(p));
   if (unknown.length) return { ok: false, error: `These can't be filled in: ${[...new Set(unknown)].map((p) => `{${p}}`).join(", ")}` };
   const db = createAdminClient();
   const { data } = await db.from("settings").select("value").eq("key", "message_templates").single();

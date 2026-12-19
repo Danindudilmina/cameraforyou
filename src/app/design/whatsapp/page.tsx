@@ -25,8 +25,8 @@ export default function WhatsAppPreviewPage() {
       <WaQueue customerId="x" code="CFY-AB13" optedIn={false} rows={[]} />
       <FreeAgainQueue
         rows={[
-          { id: "f1", phone: "+94770000009", opened: false, href: "https://wa.me/94770000009", body: "Hi, this is Camera For You. Good news: Canon EOS R6 (DEMO) is now free for Mon 28 Dec 9am to Wed 30 Dec 9am at Moratuwa. It isn't held, so book soon if you still need it: https://cameraforyou.lk/gear/cameras/demo-canon-eos-r6" },
-          { id: "f2", phone: "+94770000010", opened: true, href: "https://wa.me/94770000010", body: "Hi, this is Camera For You. Good news: Sony A7 III (DEMO) is now free." },
+          { id: "f1", phone: "+94770000009", opened: false, href: "https://wa.me/94770000009", body: "Hi, this is Camera For You. You asked us to tell you when Canon EOS R6 (DEMO) is free for Mon 28 Dec 9am to Wed 30 Dec 9am at Moratuwa. It's free now (not held for you). Reply here if you'd like to book it." },
+          { id: "f2", phone: "+94770000010", opened: true, href: "https://wa.me/94770000010", body: "Hi, this is Camera For You. You asked us to tell you when Sony A7 III (DEMO) is free. It's free now (not held for you)." },
         ]}
       />
     </main>

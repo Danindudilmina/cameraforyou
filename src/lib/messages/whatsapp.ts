@@ -15,6 +15,29 @@ export function waLink(phoneE164: string, text: string): string {
   return `https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * A link is only put in a WhatsApp message when it is a proper secure web address (https on a real
+ * domain). Before launch the site runs on http://192.168.x.x or localhost: links like that look like
+ * phishing to WhatsApp's spam checks and don't open for customers anyway, so they are left out.
+ */
+export function waSafeLink(url: string | number | undefined): string {
+  if (typeof url !== "string") return "";
+  try {
+    const u = new URL(url);
+    const host = u.hostname;
+    if (u.protocol !== "https:" || host === "localhost" || !host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":")) return "";
+    return url;
+  } catch {
+    return "";
+  }
+}
+
+/** "Booking page: https://…", or nothing when there is no safe link. */
+export function waLinkVars(url: string | number | undefined): { link: string; linkLine: string } {
+  const link = waSafeLink(url);
+  return { link, linkLine: link ? getMessages().emails.wa.linkLine.replace("{link}", link) : "" };
+}
+
 /** Messages only worth sending while the booking is still at this step (checked again before opening). */
 const STILL_NEEDED: Record<string, string[]> = {
   request_received: ["awaiting_review"],
@@ -48,7 +71,9 @@ export async function waTemplate(template: string): Promise<string | null> {
 export function fillWa(text: string, vars: Record<string, string | number>): string {
   return text
     .replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
-    .replace(/\{(\w+)\}/g, "");
+    .replace(/\{(\w+)\}/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
 
 const flat = (v: string | number) => (typeof v === "string" ? v.replace(/\s*\n\s*/g, ", ") : v);
@@ -65,7 +90,7 @@ export async function queueWhatsApp(m: { template: string; bookingId?: string | 
     const db = createAdminClient();
     const { data: c } = await db.from("customers").select("phone, whatsapp_opt_in").eq("id", m.customerId).maybeSingle();
     if (!c?.whatsapp_opt_in || !c.phone) return;
-    const vars = Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, k === "link" ? v : flat(v)]));
+    const vars = { ...Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, k === "link" ? v : flat(v)])), ...waLinkVars(m.vars.link), reviewWa: "" };
     const body = fillWa(tpl, vars);
     const { count } = await db
       .from("message_log")

@@ -1,10 +1,9 @@
 import "server-only";
 import { getMessages } from "@/i18n";
-import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { bookingUrl } from "@/lib/booking/token";
 import { itemLines, type BookingView } from "@/lib/booking/service";
-import { waLink } from "@/lib/messages/whatsapp";
+import { fillWa, waLink, waLinkVars } from "@/lib/messages/whatsapp";
 
 export { waLink };
 
@@ -29,10 +28,10 @@ export function waMessage(kind: WaKind, b: BookingView, extra: { amount?: number
     deposit: formatRs(b.depositTotal),
     amount: formatRs(extra.amount ?? b.advance),
     deadline: b.paymentDueAt ? formatDayTime(new Date(b.paymentDueAt)) : "",
-    link: bookingUrl(b.code, b.id),
+    ...waLinkVars(bookingUrl(b.code, b.id)),
     when: formatDayTime(new Date(kind === "pickup" ? b.pickupAt : b.returnAt)),
   };
-  return fill(t[kind], vars);
+  return fillWa(t[kind], vars);
 }
 
 /** The WhatsApp messages that make sense for this booking right now. */
