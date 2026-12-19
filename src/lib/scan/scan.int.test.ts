@@ -52,7 +52,10 @@ beforeAll(async () => {
     .is("archived_at", null)
     .is("lost_at", null)
     .order("short_code");
-  const usable = (units ?? []).filter((u) => !["retired", "needs_repair"].includes(u.condition)) as unknown as Unit[];
+  // Skip gear that is out with a customer right now (e.g. the owner's own test pickups).
+  const { data: out } = await db.from("booking_items").select("unit_id, bookings!inner (status)").eq("bookings.status", "picked_up").eq("item_status", "active");
+  const busy = new Set((out ?? []).map((x) => x.unit_id));
+  const usable = (units ?? []).filter((u) => !["retired", "needs_repair"].includes(u.condition) && !busy.has(u.id)) as unknown as Unit[];
   const byProduct = new Map<string, Unit[]>();
   for (const u of usable) byProduct.set(u.product_id, [...(byProduct.get(u.product_id) ?? []), u]);
   const two = [...byProduct.values()].find((l) => l.length >= 2);

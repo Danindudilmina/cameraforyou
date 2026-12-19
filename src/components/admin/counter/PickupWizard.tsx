@@ -12,7 +12,7 @@ import { fill } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { clearState, photoStore, savedState, saveState } from "@/lib/client/photo-store";
-import { finishPickup } from "@/app/admin/(app)/bookings/counter-actions";
+import { finishPickup, removePickupGear } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking, swapScannedUnit } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
@@ -20,8 +20,9 @@ import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/comp
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
 import { newId } from "@/lib/new-id";
 import { PickupIdPhotos } from "./PickupIdPhotos";
+import { ExtraGear } from "./ExtraGear";
 
-type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[] };
+type Item = { id: string; name: string; serial: string | null; shortCode: string | null; unitId: string | null; inBox: string[]; added?: boolean };
 type Method = "cash" | "bank_transfer";
 
 export type PickupProps = {
@@ -48,6 +49,8 @@ type State = {
   scanned: Record<string, boolean>;
   skips: Record<string, string>;
   box: Record<string, boolean>;
+  /** Item id -> the customer isn't taking the unticked accessories. */
+  notTaking?: Record<string, boolean>;
   shots: Shot[];
   marks: string;
   balanceMethod: Method;
@@ -150,7 +153,22 @@ export function PickupWizard(p: PickupProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the saved steps are back
   }, [loaded]);
   const scannedCount = p.items.filter(itemDone).length;
-  const allTicked = p.items.every((i) => itemDone(i) && i.inBox.every((b, n) => s.box[`${i.id}-${n}`]));
+  const unticked = (i: Item) => i.inBox.filter((_, n) => !s.box[`${i.id}-${n}`]);
+  const boxOk = (i: Item) => unticked(i).length === 0 || Boolean(s.notTaking?.[i.id]);
+  const allTicked = p.items.every((i) => itemDone(i) && boxOk(i));
+  const removeAdded = async (i: Item) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await removePickupGear(p.code, i.id);
+      if (!r.ok) return setError(r.error);
+      router.refresh();
+    } catch {
+      setError(c.offline);
+    } finally {
+      setBusy(false);
+    }
+  };
   const depositToTake = s.lower.on && s.lower.amount !== "" ? Math.max(0, p.money.deposit - (p.money.depositTotal - Number(s.lower.amount))) : p.money.deposit;
 
   const next = async () => {
@@ -158,7 +176,7 @@ export function PickupWizard(p: PickupProps) {
     if (s.step === 0 && !p.id && !s.idSaved) return setError(c.idPhotoFirst);
     if (s.step === 0 && !s.idChecked) return setError(c.idIntro);
     if (s.step === 1 && queue.pending) return setError(sc.waitConfirm);
-    if (s.step === 1 && !allTicked) return setError(p.items.every(itemDone) ? c.allTicked : sc.allScanned);
+    if (s.step === 1 && !allTicked) return setError(p.items.every(itemDone) ? c.boxConfirm : sc.allScanned);
     if (s.step === 3 && s.lower.on && (s.lower.amount === "" || Number(s.lower.amount) >= p.money.depositTotal || s.lower.reason.trim().length < 3)) return setError(c.reasonNeeded);
     if (s.step < STEPS.length - 1) return go(s.step + 1);
     if (!s.signed) return setError(c.mustSign);
@@ -181,6 +199,7 @@ export function PickupWizard(p: PickupProps) {
         depositMethod: s.depositMethod,
         lowerDeposit: s.lower.on ? { amount: Number(s.lower.amount), reason: s.lower.reason } : null,
         signaturePath: sig,
+        notGiven: Object.fromEntries(p.items.filter((i) => s.notTaking?.[i.id] && unticked(i).length).map((i) => [i.id, unticked(i)])),
         skips: p.isOwner ? Object.fromEntries(p.items.filter((i) => i.unitId && !s.scanned[i.id] && (s.skips[i.id]?.trim().length ?? 0) >= 3).map((i) => [i.id, s.skips[i.id].trim()])) : {},
       });
       if (!r.ok) return setError(r.error);
@@ -268,6 +287,7 @@ export function PickupWizard(p: PickupProps) {
                     {i.shortCode ? `${i.shortCode} · ` : ""}
                     {fill(c.serial, { serial: i.serial ?? "—" })}
                   </span>
+                  {i.added && <span className="text-sm font-medium text-info">{c.extraAddedHere}</span>}
                 </span>
                 {i.unitId &&
                   (s.scanned[i.id] ? (
@@ -292,10 +312,26 @@ export function PickupWizard(p: PickupProps) {
                   {i.inBox.map((b, n) => (
                     <Checkbox key={n} label={b} checked={Boolean(s.box[`${i.id}-${n}`])} onChange={(e) => set({ box: { ...s.box, [`${i.id}-${n}`]: e.currentTarget.checked } })} />
                   ))}
+                  {unticked(i).length > 0 && itemDone(i) && (
+                    <div className="mt-2 rounded-card border border-line bg-off-white p-2">
+                      <Checkbox
+                        label={fill(c.notTaking, { list: unticked(i).join(", ") })}
+                        checked={Boolean(s.notTaking?.[i.id])}
+                        onChange={(e) => set({ notTaking: { ...(s.notTaking ?? {}), [i.id]: e.currentTarget.checked } })}
+                      />
+                      <p className="pl-9 text-sm text-muted">{c.notTakingHelp}</p>
+                    </div>
+                  )}
                 </div>
+              )}
+              {i.added && !s.scanned[i.id] && (
+                <Button variant="ghost" className="self-start" disabled={busy} onClick={() => void removeAdded(i)}>
+                  {c.extraRemove}
+                </Button>
               )}
             </section>
           ))}
+          <ExtraGear code={p.code} onError={setError} />
         </div>
       )}
 

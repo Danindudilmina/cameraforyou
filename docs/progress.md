@@ -282,3 +282,8 @@ Your decisions: no online ID check, no advance, and the customer chooses when to
 **Tested:** type check, lint, 191 unit tests, 35 database tests (one new one for pay at pickup), security, full rental and double-booking checks. In the browser at 390px: the cart, the number-first details (new and known number) and the Review pay choice.
 
 **Not tested:** sending a "pay at pickup" booking from the screen (it would email you), and the ID photos at pickup (I can't sign in to the admin). Please try both on your iPhone.
+
+## Pickup changes at the counter (20 Dec 2026)
+- **Accessories not taken:** if the customer doesn't want something from the box (e.g. the strap), leave it unticked and tick "Customer isn't taking: …". It's saved with the pickup, left off the agreement, and the return check doesn't ask for it.
+- **Add gear at pickup:** on the Gear step, "Add gear" lists what's free at this branch for the whole booking, with the extra rental and deposit. Adding it reserves a unit (the database still blocks double booking); the Money step then shows the new amounts. Scan the new item like the rest. An item added by mistake can be removed until it's scanned.
+- Database change `20261228000100_pickup_changes` (adds only; backup taken first).

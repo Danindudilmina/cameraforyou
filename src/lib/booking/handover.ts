@@ -57,7 +57,16 @@ export const pickupInput = z.object({
   signaturePath: z.string().max(300),
   /** Owner only: a unit handed over without a scan, with the reason. */
   skips: z.record(z.string(), z.string().trim().min(3).max(300)).default({}),
+  /** Accessories the customer did not take (item id -> names from its "in the box" list). */
+  notGiven: z.record(z.string(), z.array(z.string().max(120)).max(30)).default({}),
 });
+
+/** What went out in each box at pickup: the "in the box" list minus what the customer didn't take. */
+export async function givenInBox(b: BookingView): Promise<Record<string, string[]>> {
+  const { data } = await createAdminClient().from("handovers").select("checklist").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle();
+  const notGiven = ((data?.checklist as { notGiven?: Record<string, string[]> } | null)?.notGiven ?? {}) as Record<string, string[]>;
+  return Object.fromEntries(b.items.map((i) => [i.id, i.inBox.filter((x) => !(notGiven[i.id] ?? []).includes(x))]));
+}
 
 async function audit(actor: string, action: string, code: string, details: Record<string, unknown>) {
   await createAdminClient().from("audit_log").insert({ actor_id: actor, action, entity: "bookings", entity_id: code, details });
@@ -71,6 +80,10 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   const p = pickupInput.safeParse(raw);
   if (!p.success) return { ok: false, error: c.mustSign };
   const v = p.data;
+  // Only names from the item's own list are kept.
+  const notGiven = Object.fromEntries(
+    b.items.map((i) => [i.id, [...new Set((v.notGiven[i.id] ?? []).filter((x) => i.inBox.includes(x)))]]).filter(([, l]) => l.length),
+  ) as Record<string, string[]>;
   // Every unit must have been scanned for this booking (or skipped by the owner with a reason).
   const scans = await confirmedScans(b.id, "pickup");
   const skips = me.role === "owner" ? v.skips : {};
@@ -96,7 +109,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
         booking_id: b.id,
         kind: "pickup",
         performed_by: me.userId,
-        checklist: { ticks: v.ticks, idNumber: v.idNumber ?? null, scanned: scans.map((x) => x.booking_item_id), skips },
+        checklist: { ticks: v.ticks, idNumber: v.idNumber ?? null, scanned: scans.map((x) => x.booking_item_id), skips, notGiven },
         id_checked: true,
         signature_path: v.signaturePath,
         notes: v.marks || null,
@@ -125,7 +138,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
 
   const { error: me2 } = await db.rpc("move_booking", { p_booking: b.id, p_to: "picked_up", p_by: me.userId, p_reason: "Picked up" });
   if (me2) return { ok: false, error: me2.message };
-  await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length, skippedScans: skips });
+  await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length, skippedScans: skips, notGiven });
   // Staff saw the original NIC or passport: next time the shorter minimum notice applies.
   if (b.customer.verification !== "verified") await db.from("customers").update({ verification: "verified", verified_at: new Date().toISOString() }).eq("id", b.customer.id);
 
@@ -142,7 +155,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
       pickupAt: new Date(),
       returnAt: new Date(b.returnAt),
       place: b.location.name,
-      items: b.items.map((i) => ({ name: i.name, serial: i.serial, inBox: i.inBox })),
+      items: b.items.map((i) => ({ name: i.name, serial: i.serial, inBox: i.inBox.filter((x) => !(notGiven[i.id] ?? []).includes(x)) })),
       money: {
         rentalFee: b.rentalFee,
         paidBefore: due.paidBefore,

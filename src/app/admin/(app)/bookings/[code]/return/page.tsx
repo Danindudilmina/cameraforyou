@@ -5,7 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
-import { returnQuote } from "@/lib/booking/handover";
+import { givenInBox, returnQuote } from "@/lib/booking/handover";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
 import { CheckInWizard } from "@/components/admin/counter/CheckInWizard";
 import { confirmedScans } from "@/lib/scan/service";
@@ -21,6 +21,8 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   const b = await loadBooking(code.toUpperCase());
   if (!b) notFound();
   const t = getMessages();
+  // Accessories the customer didn't take at pickup aren't asked for back.
+  const given = await givenInBox(b);
   if (b.status === "picked_up") {
     // Step 1: items back by scanning.
     const scans = await confirmedScans(b.id, "return");
@@ -28,7 +30,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
     return (
       <CheckInWizard
         code={b.code}
-        items={b.items.filter((i) => i.itemStatus !== "missing").map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: i.inBox, backAt: i.itemStatus === "returned" ? i.returnedAt : null }))}
+        items={b.items.filter((i) => i.itemStatus !== "missing").map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: given[i.id] ?? i.inBox, backAt: i.itemStatus === "returned" ? i.returnedAt : null }))}
         scanned={b.items
           .filter((i) => i.itemStatus === "active")
           .flatMap((i) => {
@@ -65,7 +67,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
         id: i.id,
         name: i.name,
         serial: i.serial,
-        inBox: i.inBox,
+        inBox: given[i.id] ?? i.inBox,
         pickupPhotos: shots.map((x, n) => (x.unit_id === i.unitId ? (signed?.[n]?.signedUrl ?? "") : "")).filter(Boolean),
         lost: i.itemStatus === "missing",
       }))}

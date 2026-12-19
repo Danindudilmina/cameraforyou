@@ -65,7 +65,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
     <PickupWizard
       code={b.code}
       customerName={b.customer.fullName}
-      items={b.items.map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: i.inBox }))}
+      items={b.items.map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: i.inBox, added: i.addedAtPickup }))}
       scannedIds={b.items.filter((i) => scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId)).map((i) => i.id)}
       initialScan={typeof scan === "string" && scan.length <= 40 ? scan : null}
       id={doc ? { type: t.admin.bookings.idType[doc.doc_type as "nic" | "passport"], photos } : null}
