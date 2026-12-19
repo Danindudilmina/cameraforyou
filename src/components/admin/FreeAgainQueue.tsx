@@ -6,7 +6,7 @@ import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
-import { inSendingHours, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type FreeAgainRow = { id: string; phone: string; body: string; href: string; opened: boolean; blocked?: WaBlock | null };
@@ -60,7 +60,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
                   rel="noreferrer"
                   onClick={(e) => {
                     // The page may have been open a while: check the hours again now.
-                    if (!inSendingHours()) {
+                    if (!waHoursOk()) {
                       e.preventDefault();
                       router.refresh();
                       return;

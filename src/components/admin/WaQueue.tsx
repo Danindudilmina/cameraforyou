@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
-import { inSendingHours, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type WaRow = {
@@ -92,7 +92,7 @@ export function WaQueue({
                     rel="noreferrer"
                     onClick={(e) => {
                       // The page may have been open a while: check the hours again now.
-                      if (!inSendingHours()) {
+                      if (!waHoursOk()) {
                         e.preventDefault();
                         router.refresh();
                         return;

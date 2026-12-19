@@ -1,4 +1,5 @@
 import "server-only";
+import { isPublicUrl, isTestNumber, SITE_URL, waHoursOk, WA_TEST_SITE, type WaBlock } from "./wa-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 
@@ -22,14 +23,9 @@ export function waLink(phoneE164: string, text: string): string {
  */
 export function waSafeLink(url: string | number | undefined): string {
   if (typeof url !== "string") return "";
-  try {
-    const u = new URL(url);
-    const host = u.hostname;
-    if (u.protocol !== "https:" || host === "localhost" || !host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":")) return "";
-    return url;
-  } catch {
-    return "";
-  }
+  if (isPublicUrl(url)) return url;
+  // Test site only: keep links to this same test site so the owner can tap them on the Wi-Fi.
+  return WA_TEST_SITE && url.startsWith(`${SITE_URL}/`) ? url : "";
 }
 
 /** "Booking page: https://…", or nothing when there is no safe link. */
@@ -46,8 +42,7 @@ export function waLinkVars(url: string | number | undefined): { link: string; li
  * - the shop never starts a chat: the customer messages first (customer-started chats are not reported as spam);
  * - old message text never carries an unsafe link.
  */
-import { inSendingHours, isTestNumber, type WaBlock } from "./wa-rules";
-export { inSendingHours, isTestNumber, WA_FREE_AGAIN_HOURS, WA_CUSTOMER_FIRST, type WaBlock } from "./wa-rules";
+export { inSendingHours, isTestNumber, waHoursOk, WA_TEST_SITE, WA_FREE_AGAIN_HOURS, WA_CUSTOMER_FIRST, type WaBlock } from "./wa-rules";
 
 /** True once this number has messaged us first, or we already chat with it. */
 export async function waReady(phone: string): Promise<boolean> {
@@ -75,7 +70,7 @@ export async function waGuard(now = new Date()) {
   const { data: rows } = await db.from("message_log").select("recipient").eq("channel", "whatsapp").in("status", ["opened", "sent"]);
   // We write only to numbers that wrote to us first ("They messaged us") or that we already chat with.
   const known = new Set((rows ?? []).map((r) => r.recipient));
-  const hours = inSendingHours(now);
+  const hours = waHoursOk(now);
   return {
     block(phone: string, o: { demo?: boolean; automatic?: boolean } = {}): WaBlock | null {
       if (o.demo || isTestNumber(phone)) return "demo";

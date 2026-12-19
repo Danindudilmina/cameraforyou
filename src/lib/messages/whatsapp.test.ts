@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+// These tests run as the live site; the test-site rules are checked at the end.
+vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://cameraforyou.lk");
 
 const { waLink, fillWa, stillNeeded, waSafeLink, waLinkVars, isTestNumber, inSendingHours, waCleanBody } = await import("./whatsapp");
 const { normalizePhone } = await import("@/lib/booking/rules");
@@ -72,5 +74,27 @@ describe("one-tap WhatsApp links", () => {
     expect(stillNeeded("pickup_tomorrow", "cancelled")).toBe(false);
     expect(stillNeeded("return_soon", "returned")).toBe(false);
     expect(stillNeeded("deposit_sent", "closed")).toBe(true);
+  });
+});
+
+describe("test site (home Wi-Fi, before launch)", () => {
+  it("allows any hour and keeps links to the test site, but never other unsafe links", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://192.168.8.112:3000");
+    const w = await import("./whatsapp");
+    expect(w.WA_TEST_SITE).toBe(true);
+    expect(w.waHoursOk(new Date("2026-12-20T23:30:00+05:30"))).toBe(true);
+    expect(w.waSafeLink("http://192.168.8.112:3000/booking/CFY-AB12")).toBe("http://192.168.8.112:3000/booking/CFY-AB12");
+    expect(w.waSafeLink("http://192.168.1.5:3000/booking/CFY-AB12")).toBe("");
+    expect(w.isTestNumber("+94770000006")).toBe(true);
+  });
+
+  it("the live site keeps the night rule", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://cameraforyou.lk");
+    const w = await import("./whatsapp");
+    expect(w.WA_TEST_SITE).toBe(false);
+    expect(w.waHoursOk(new Date("2026-12-20T23:30:00+05:30"))).toBe(false);
+    expect(w.waHoursOk(new Date("2026-12-20T10:00:00+05:30"))).toBe(true);
   });
 });
