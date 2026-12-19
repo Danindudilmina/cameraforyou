@@ -90,8 +90,17 @@ export async function queueWhatsApp(m: { template: string; bookingId?: string | 
     const db = createAdminClient();
     const { data: c } = await db.from("customers").select("phone, whatsapp_opt_in").eq("id", m.customerId).maybeSingle();
     if (!c?.whatsapp_opt_in || !c.phone) return;
+    // First contact: a short hello instead of the full message (it reads less like bulk messaging,
+    // and the customer learns our number). Every later message carries the details.
+    const { count: before } = await db
+      .from("message_log")
+      .select("id", { count: "exact", head: true })
+      .eq("channel", "whatsapp")
+      .eq("recipient", c.phone)
+      .in("status", ["queued", "opened", "sent"]);
+    const first = !before;
     const vars = { ...Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, k === "link" ? v : flat(v)])), ...waLinkVars(m.vars.link), reviewWa: "" };
-    const body = fillWa(tpl, vars);
+    const body = fillWa(first ? getMessages().emails.wa.firstHello : tpl, vars);
     const { count } = await db
       .from("message_log")
       .select("id", { count: "exact", head: true })

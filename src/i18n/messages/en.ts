@@ -1855,6 +1855,8 @@ export const en = {
       extension_approved: "Hi {name}, this is Camera For You. You can keep the gear longer (booking {code}). New return time: {return}. Extra fee: {fee}. {linkLine}",
       extension_declined: "Hi {name}, this is Camera For You. Sorry, we can't extend booking {code}: {reason}. Please return the gear by {return}.",
       linkLine: "Booking page: {link}",
+      /** The first WhatsApp a customer ever gets from us: short and friendly. Details are in their email and booking page. */
+      firstHello: "Hi {name}, this is Camera For You. Thank you for your booking {code}. We'll send your booking updates here. Reply here with any questions, or STOP for email only.",
     } as Record<string, string>,
     loginCode: {
       subject: "Your Camera For You code: {code}",

@@ -1,0 +1,52 @@
+/*
+ * The first WhatsApp a customer ever gets is a short hello; later ones carry the details.
+ * Uses a DEMO customer on the DEMO booking CFY-6SUK and removes its own messages afterwards.
+ */
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+
+vi.mock("server-only", () => ({}));
+const { createAdminClient } = await import("@/lib/supabase/admin");
+const { queueWhatsApp } = await import("@/lib/messages/whatsapp");
+
+const db = createAdminClient();
+const phone = `+9470${String(Date.now()).slice(-7)}`;
+let customerId = "";
+
+afterAll(async () => {
+  await db.from("message_log").delete().eq("channel", "whatsapp").eq("recipient", phone);
+  if (customerId) await db.from("customers").delete().eq("id", customerId);
+});
+
+describe("first WhatsApp is a short hello", () => {
+  it("first message is the hello, the next one is the full message", async () => {
+    const { data: b } = await db.from("bookings").select("id").eq("code", "CFY-6SUK").eq("is_demo", true).single();
+    const { data: c, error } = await db
+      .from("customers")
+      .insert({ full_name: "Hello Test (DEMO)", phone, email: `hello-${randomUUID()}@example.invalid`, whatsapp_opt_in: true, is_demo: true })
+      .select("id")
+      .single();
+    if (error) throw error;
+    customerId = c.id;
+    const vars = {
+      name: "Hello",
+      code: "CFY-6SUK",
+      items: "Sony A7 III",
+      pickup: "Fri 1 Jan 8:30pm",
+      place: "Moratuwa",
+      balance: "Rs 8,000",
+      deposit: "Rs 50,000",
+      link: "http://192.168.8.112:3000/booking/CFY-6SUK",
+    };
+    await queueWhatsApp({ template: "reserved", bookingId: b!.id, customerId, vars });
+    await queueWhatsApp({ template: "pickup_tomorrow", bookingId: b!.id, customerId, vars });
+    const { data: rows } = await db.from("message_log").select("template, body").eq("channel", "whatsapp").eq("recipient", phone).order("created_at");
+    expect(rows).toHaveLength(2);
+    expect(rows![0].template).toBe("reserved");
+    expect(rows![0].body).toBe(
+      "Hi Hello, this is Camera For You. Thank you for your booking CFY-6SUK. We'll send your booking updates here. Reply here with any questions, or STOP for email only.",
+    );
+    expect(rows![1].body).toContain("your pickup for booking CFY-6SUK is Fri 1 Jan 8:30pm at Moratuwa");
+    expect(rows![1].body).not.toContain("192.168");
+  });
+});
