@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
+import { afterDialogClosed } from "@/components/ui/useModalDialog";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
@@ -76,7 +77,7 @@ export function CatalogueButtons(props: Props) {
               size="lg"
               onClick={() => {
                 setOpen(null);
-                apply(draft, props.sort);
+                afterDialogClosed(() => apply(draft, props.sort));
               }}
             >
               {plural(t.catalogue.showResults, results)}
@@ -92,7 +93,7 @@ export function CatalogueButtons(props: Props) {
           value={props.sort}
           onChange={(s) => {
             setOpen(null);
-            apply(props.filters, s);
+            afterDialogClosed(() => apply(props.filters, s));
           }}
         />
       </Sheet>
@@ -174,9 +175,9 @@ function FilterFields({ facets, value, onChange, hasDates }: { facets: Facets; v
       <div className="flex flex-col gap-1">
         <Checkbox
           label={t.catalogue.freeOnly}
-          checked={Boolean(value.freeOnly) && hasDates}
+          checked={value.freeOnly !== false && hasDates}
           disabled={!hasDates}
-          onChange={() => onChange({ ...value, freeOnly: !value.freeOnly })}
+          onChange={() => onChange({ ...value, freeOnly: value.freeOnly === false ? undefined : false })}
         />
         {!hasDates && <p className="pl-9 text-sm text-muted">{t.catalogue.freeOnlyNeedsDates}</p>}
       </div>

@@ -34,7 +34,10 @@ export type Filters = {
   shoot?: string[];
   minPrice?: number;
   maxPrice?: number;
-  /** only gear free on the chosen dates */
+  /**
+   * Only gear free on the chosen dates. Owner decision (20 Dec 2026): this is the default once
+   * dates are chosen, so leaving it out means "on"; only `false` shows gear that is not free.
+   */
   freeOnly?: boolean;
 };
 
@@ -160,7 +163,7 @@ export function applyFilters(
     if (f.shoot?.length && !f.shoot.some((s) => p.shootTypes.includes(s))) continue;
     if (f.minPrice != null && p.dailyPrice < f.minPrice) continue;
     if (f.maxPrice != null && p.dailyPrice > f.maxPrice) continue;
-    if (f.freeOnly && availability && !((availability.get(p.id)?.freeUnits ?? 0) > 0)) continue;
+    if (f.freeOnly !== false && availability && !((availability.get(p.id)?.freeUnits ?? 0) > 0)) continue;
     const score = f.q ? matchScore(p, f.q) : 1;
     if (score > 0) out.push({ product: p, score });
   }
@@ -208,7 +211,7 @@ export function parseFilters(params: Params): { filters: Filters; sort: SortKey 
       shoot: list(params.shoot),
       minPrice: int(params.min),
       maxPrice: int(params.max),
-      freeOnly: params.free === "1",
+      freeOnly: params.free === "0" ? false : undefined,
     },
   };
 }
@@ -222,7 +225,7 @@ export function filtersToSearch(f: Filters, sort: SortKey): string {
   if (f.shoot?.length) s.set("shoot", f.shoot.join(","));
   if (f.minPrice != null) s.set("min", String(f.minPrice));
   if (f.maxPrice != null) s.set("max", String(f.maxPrice));
-  if (f.freeOnly) s.set("free", "1");
+  if (f.freeOnly === false) s.set("free", "0");
   if (sort !== "recommended") s.set("sort", sort);
   const str = s.toString();
   return str ? `?${str}` : "";
@@ -236,6 +239,6 @@ export function activeFilterCount(f: Filters): number {
     (f.sensors?.length ?? 0) +
     (f.shoot?.length ?? 0) +
     (f.minPrice != null || f.maxPrice != null ? 1 : 0) +
-    (f.freeOnly ? 1 : 0)
+    (f.freeOnly === false ? 1 : 0)
   );
 }

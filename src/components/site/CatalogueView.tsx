@@ -68,6 +68,8 @@ async function Results({ category, searchParams }: { category: string | null; se
   const inCategory = here.filter((p) => !category || p.categorySlug === category);
   const noneHere = here.length === 0 && catalogue.products.length > 0;
   const matched = applyFilters(inCategory, filters, availability);
+  // With dates chosen only free gear shows (owner, 20 Dec 2026); say how much is hidden, never hide silently.
+  const hiddenNotFree = availability && filters.freeOnly !== false ? applyFilters(inCategory, { ...filters, freeOnly: false }, availability).length - matched.length : 0;
   const sorted = sortProducts(matched, sort, availability);
   const show = Math.min(Math.max(PAGE, Number(params.show) || PAGE), 600);
   const shown = sorted.slice(0, show);
@@ -116,6 +118,22 @@ async function Results({ category, searchParams }: { category: string | null; se
           )}
         </div>
 
+        {hiddenNotFree > 0 && (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {plural(t.catalogue.hiddenNotFree, hiddenNotFree)}
+            <Link href={`${base}${filtersToSearch({ ...filters, freeOnly: false }, sort)}`} scroll={false} className="flex min-h-11 items-center font-medium text-ink underline underline-offset-4">
+              {t.catalogue.showNotFree}
+            </Link>
+          </p>
+        )}
+        {availability && filters.freeOnly === false && (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {t.catalogue.showingAll}
+            <Link href={`${base}${filtersToSearch({ ...filters, freeOnly: undefined }, sort)}`} scroll={false} className="flex min-h-11 items-center font-medium text-ink underline underline-offset-4">
+              {t.catalogue.onlyFreeLink}
+            </Link>
+          </p>
+        )}
         {sorted.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-5">
             <h2 className="text-xl font-bold">{inCategory.length ? t.catalogue.emptyTitle : noneHere ? fill(t.catalogue.emptyPlace, { place: place.name }) : t.catalogue.emptyCatalogue}</h2>

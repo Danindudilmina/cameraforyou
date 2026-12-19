@@ -6,6 +6,7 @@ import { CalendarDays, Search } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Sheet } from "@/components/ui/Sheet";
+import { afterDialogClosed } from "@/components/ui/useModalDialog";
 import { Button } from "@/components/ui/Button";
 import { inputClass } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
@@ -72,7 +73,7 @@ function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   const submit = () => {
     const query = q.trim();
     onClose();
-    router.push(query ? `/gear?q=${encodeURIComponent(query)}` : "/gear");
+    afterDialogClosed(() => router.push(query ? `/gear?q=${encodeURIComponent(query)}` : "/gear"));
   };
   return (
     <Sheet

@@ -52,6 +52,12 @@ describe("filters and sort", () => {
   it("free-only uses availability", () => {
     const av = new Map([["a7", { freeUnits: 0, nextFree: "2026-12-22" }], ["r6", { freeUnits: 1, nextFree: null }], ["50", { freeUnits: 2, nextFree: null }]]);
     expect(applyFilters(all, { freeOnly: true }, av).map((r) => r.product.id).sort()).toEqual(["50", "r6"]);
+    // The default once dates are chosen: only free gear (owner, 20 Dec 2026).
+    expect(applyFilters(all, {}, av).map((r) => r.product.id).sort()).toEqual(["50", "r6"]);
+    // "Show gear that isn't free too".
+    expect(applyFilters(all, { freeOnly: false }, av).map((r) => r.product.id).sort()).toEqual(["50", "a7", "r6"]);
+    // Without dates nothing is hidden.
+    expect(applyFilters(all, {}, null)).toHaveLength(3);
   });
 
   it("unavailable gear moves to the end, whatever the sort", () => {
@@ -63,10 +69,12 @@ describe("filters and sort", () => {
   });
 
   it("URL round trip", () => {
-    const { filters, sort } = parseFilters({ q: "sony", brand: "sony,canon", min: "1000", free: "1", sort: "price-desc", junk: "x" });
-    expect(filters).toMatchObject({ q: "sony", brands: ["sony", "canon"], minPrice: 1000, freeOnly: true });
+    const { filters, sort } = parseFilters({ q: "sony", brand: "sony,canon", min: "1000", free: "0", sort: "price-desc", junk: "x" });
+    expect(filters).toMatchObject({ q: "sony", brands: ["sony", "canon"], minPrice: 1000, freeOnly: false });
     expect(sort).toBe("price-desc");
-    expect(filtersToSearch(filters, sort)).toBe("?q=sony&brand=sony%2Ccanon&min=1000&free=1&sort=price-desc");
+    expect(filtersToSearch(filters, sort)).toBe("?q=sony&brand=sony%2Ccanon&min=1000&free=0&sort=price-desc");
+    // Old links with free=1 still mean "only free" (now the default, so it drops out of the link).
+    expect(parseFilters({ free: "1" }).filters.freeOnly).toBeUndefined();
     expect(parseFilters({ sort: "evil", min: "-5" })).toMatchObject({ sort: "recommended", filters: { minPrice: undefined } });
   });
 });

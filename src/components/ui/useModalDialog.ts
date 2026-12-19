@@ -7,7 +7,8 @@ import { useEffect, useRef } from "react";
  * (instead of leaving the page) by adding one history entry while it is open.
  *
  * Note: if an action inside the dialog navigates to another page, close the dialog first
- * and navigate after it has closed.
+ * and navigate after it has closed: use afterDialogClosed. Navigating at the same moment lets the
+ * dialog's own history.back() undo the navigation (this is why Filters and Sort did nothing).
  */
 export function useModalDialog(
   ref: React.RefObject<HTMLDialogElement | null>,
@@ -64,4 +65,22 @@ export function useModalDialog(
       }, 0);
     };
   }, []);
+}
+
+/**
+ * Runs `fn` once an open dialog has removed its history entry (call it in the same click that
+ * closes the dialog). If no dialog entry is there, runs it straight away.
+ */
+export function afterDialogClosed(fn: () => void) {
+  if (typeof window === "undefined" || !(window.history.state as { cfyDialog?: boolean } | null)?.cfyDialog) return fn();
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", run);
+    fn();
+  };
+  window.addEventListener("popstate", run);
+  // Safety net in case the browser never reports the step back.
+  setTimeout(run, 800);
 }
