@@ -32,7 +32,8 @@ export type CalProduct = { name: string; units: CalUnit[] };
 export type CalParams = {
   from: string;
   day: string;
-  span: 7 | 14 | 28;
+  /** Days shown across (1 to MAX_SPAN). */
+  span: number;
   place: string | null;
   busyOnly: boolean;
 };
@@ -53,13 +54,15 @@ export type CalendarData = {
   allUnits: { id: string; label: string }[];
 };
 
+export const MAX_SPAN = 42;
+
 const isKey = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export function parseCalParams(sp: Record<string, string | string[] | undefined>, todayKey: string): CalParams {
   return {
     from: isKey(sp.from) ? sp.from : todayKey,
     day: isKey(sp.day) ? sp.day : todayKey,
-    span: sp.span === "14" ? 14 : sp.span === "28" ? 28 : 7,
+    span: typeof sp.span === "string" && /^\d{1,2}$/.test(sp.span) && Number(sp.span) >= 1 && Number(sp.span) <= MAX_SPAN ? Number(sp.span) : 7,
     place: typeof sp.place === "string" && /^[a-z-]{1,40}$/.test(sp.place) ? sp.place : null,
     busyOnly: sp.busy === "1",
   };

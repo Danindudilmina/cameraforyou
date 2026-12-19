@@ -32,6 +32,10 @@ type Props = {
   productName?: string;
   /** Visible guidance and reasons ("Now choose your return day", "Sony A7 III is already booked..."). */
   onMessage?: (message: string, tone: "guide" | "problem") => void;
+  /** Earliest day that can be chosen (default today). Admin uses past days too. */
+  minDay?: DateKey;
+  /** Other words for the two ends (admin: "first day" / "last day"). */
+  words?: { start: string; end: string; chooseStart: string; chooseEnd: string };
 };
 
 const WEEKDAYS = [
@@ -50,8 +54,12 @@ const WEEKDAYS = [
  * Past, closed and too-far days are disabled. Days the item is not free are struck through,
  * and tapping one says why. Full keyboard use: arrows, Home/End, Page Up/Down, Enter/Space.
  */
-export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, unavailableDays, productName, onMessage }: Props) {
-  const t = useMessages().calendar;
+export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, unavailableDays, productName, onMessage, minDay, words }: Props) {
+  const base = useMessages().calendar;
+  const t = words
+    ? { ...base, selectedPickup: words.start, selectedReturn: words.end, choosePickup: words.chooseStart, chooseReturn: words.chooseEnd, pickup: words.start, return: words.end }
+    : base;
+  const first = minDay ?? today;
   const [focusKey, setFocusKey] = useState<DateKey>(value.start ?? today);
   const [message, setMessageState] = useState<string>(value.start && !value.end ? t.chooseReturn : t.choosePickup);
   const setMessage = (m: string, tone: "guide" | "problem" = "guide") => {
@@ -63,11 +71,21 @@ export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, 
 
   const months = useMemo(() => {
     const list: DateKey[] = [];
-    for (let m = firstOfMonth(today); compareKeys(m, maxDay) <= 0; m = addMonths(m, 1)) list.push(m);
+    for (let m = firstOfMonth(first); compareKeys(m, maxDay) <= 0; m = addMonths(m, 1)) list.push(m);
     return list;
-  }, [today, maxDay]);
+  }, [first, maxDay]);
 
-  const isOutOfRange = (d: DateKey) => compareKeys(d, today) < 0 || compareKeys(d, maxDay) > 0;
+  const isOutOfRange = (d: DateKey) => compareKeys(d, first) < 0 || compareKeys(d, maxDay) > 0;
+
+  // When earlier months are shown, open at the chosen month. Scroll only the list the calendar sits in.
+  useEffect(() => {
+    if (!minDay) return;
+    const section = rootRef.current?.querySelector(`button[data-day="${value.start ?? today}"]`)?.closest("section");
+    let box = rootRef.current?.parentElement ?? null;
+    while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (section && box) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the calendar opens
+  }, []);
   const isClosed = (d: DateKey) => closedDays?.has(d) ?? false;
   const isUnavailable = (d: DateKey) => unavailableDays?.has(d) ?? false;
   const name = productName ?? "";
@@ -140,7 +158,7 @@ export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, 
         return;
     }
     e.preventDefault();
-    if (compareKeys(next, firstOfMonth(today)) < 0) next = today;
+    if (compareKeys(next, first) < 0) next = first;
     if (compareKeys(next, maxDay) > 0) next = maxDay;
     keyboardMoved.current = true;
     setFocusKey(next);

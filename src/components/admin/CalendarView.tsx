@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Ban, Camera, Check, ChevronLeft, ChevronRight, Clock, TriangleAlert, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AutoSubmitDate } from "@/components/admin/AutoSubmit";
-import { inputClass } from "@/components/ui/styles";
+import { CalendarDatePicker } from "@/components/admin/CalendarDatePicker";
 import { cn } from "@/lib/cn";
 import { formatDayTime, formatTime } from "@/lib/format";
 import { addDays, longDayLabel, weekdayMonFirst } from "@/lib/dates";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { BlockForm, EndBlockButton } from "@/components/admin/BlockForm";
-import type { CalBar, CalKind, CalParams, CalendarData } from "@/lib/calendar-data";
+import { MAX_SPAN, type CalBar, type CalKind, type CalParams, type CalendarData } from "@/lib/calendar-data";
 
 const DAY_MS = 86_400_000;
 const LANE_PX = 48;
@@ -26,7 +25,8 @@ const barStyle: Record<CalKind, string> = {
 const kindIcon: Record<CalKind, LucideIcon> = { rental: Camera, hold: Clock, maintenance: Wrench, block: Ban, overdue: TriangleAlert };
 
 const SPANS = [7, 14, 28] as const;
-const minWidth: Record<number, string> = { 7: "min-w-[700px]", 14: "min-w-[1320px]", 28: "min-w-[1880px]" };
+/** Wide enough to read each day; more days scroll sideways inside the box (the unit names stay). */
+const gridMinWidth = (span: number) => (span <= 7 ? 700 : 200 + span * (span <= 14 ? 80 : 60));
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -81,7 +81,11 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
   const unitCount = products.reduce((n, g) => n + g.units.length, 0);
   const blocks = bars.filter((b) => b.blockId && b.to > d.now).sort((x, y) => x.from.getTime() - y.from.getTime());
   const unitLabel = (id: string) => d.allUnits.find((u) => u.id === id)?.label ?? "";
-  const rangeLabel = `${dayNum(days[0])} ${monthOf(days[0])} – ${dayNum(days[span - 1])} ${monthOf(days[span - 1])}`;
+  const rangeLabel = span === 1 ? `${dayNum(days[0])} ${monthOf(days[0])}` : `${dayNum(days[0])} ${monthOf(days[0])} – ${dayNum(days[span - 1])} ${monthOf(days[span - 1])}`;
+  const keepQ = new URLSearchParams();
+  if (p.place) keepQ.set("place", p.place);
+  if (p.busyOnly) keepQ.set("busy", "1");
+  const keep = keepQ.toString();
   const barTitle = (b: CalBar) => `${c.kinds[b.kind]}: ${b.who}${b.code ? ` (${b.code})` : ""}, ${formatDayTime(b.from)} – ${formatDayTime(b.to)}`;
 
   return (
@@ -149,16 +153,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
             <ChevronRight aria-hidden className="size-5" />
           </Link>
         </div>
-        <form action={base} className="flex flex-col gap-1">
-          <label htmlFor="cal-day" className="text-sm text-muted">
-            {c.pickDay}
-          </label>
-          <AutoSubmitDate id="cal-day" name="day" defaultValue={p.day} key={p.day} required className={inputClass} />
-          <input type="hidden" name="from" value={p.from} />
-          {span !== 7 && <input type="hidden" name="span" value={span} />}
-          {p.place && <input type="hidden" name="place" value={p.place} />}
-          {p.busyOnly && <input type="hidden" name="busy" value="1" />}
-        </form>
+        <CalendarDatePicker mode="day" base={base} query={keep} today={todayKey} from={p.from} span={span} day={p.day} maxSpan={MAX_SPAN} label={c.pickDay} />
         {products.map((g) => (
           <div key={g.name} className="flex flex-col rounded-card border border-line bg-surface">
             <h2 className="border-b border-line px-3 py-2 font-semibold">{g.name}</h2>
@@ -223,21 +218,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
             {c.later}
             <ChevronRight aria-hidden className="size-5" />
           </Link>
-          <form action={base} className="flex items-center gap-2">
-            <label htmlFor="cal-from" className="text-sm text-muted">
-              {c.startFrom}
-            </label>
-            <AutoSubmitDate id="cal-from" name="from" defaultValue={p.from} key={p.from} required className={cn(inputClass, "w-auto")} />
-            {span !== 7 && <input type="hidden" name="span" value={span} />}
-            {p.place && <input type="hidden" name="place" value={p.place} />}
-            {p.busyOnly && <input type="hidden" name="busy" value="1" />}
-            <noscript>
-              <button type="submit" className="min-h-11 rounded-card border border-line px-3 font-medium">
-                {c.go}
-              </button>
-            </noscript>
-          </form>
-          <span className="px-2 font-semibold tabular">{rangeLabel}</span>
+          <CalendarDatePicker mode="range" base={base} query={keep} today={todayKey} from={p.from} span={span} day={p.day} maxSpan={MAX_SPAN} label={rangeLabel} />
           <div className="ml-auto flex gap-1 rounded-card border border-line p-1" role="group" aria-label={c.show}>
             {SPANS.map((n) => (
               <Link
@@ -254,7 +235,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
 
         {unitCount > 0 && (
           <div className="overflow-x-auto rounded-card border border-line bg-surface">
-            <div className={cn("-mb-px", minWidth[span])}>
+            <div className="-mb-px" style={{ minWidth: gridMinWidth(span) }}>
               {/* Day header */}
               <div className="sticky top-0 z-10 grid grid-cols-[200px_1fr] border-b border-line bg-surface">
                 <div className="sticky left-0 z-10 flex items-end border-r border-line bg-surface p-2 text-sm font-semibold">{c.unit}</div>
