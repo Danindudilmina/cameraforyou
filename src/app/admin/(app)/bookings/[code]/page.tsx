@@ -119,7 +119,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   const guard = await waGuard(now);
   // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or someone who hasn't written to us.
-  const quickBlock = guard.block(b.customer.phone, { demo: b.isDemo });
+  const quickBlock = guard.block(b.customer.phone, { demo: b.customer.isDemo });
   const wa = b.customer.whatsappOptIn && !quickBlock ? waChoices(b, now, money.owedBack) : [];
   const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
   const emails = (msgs ?? []).filter((m) => m.channel === "email");
@@ -133,7 +133,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       when: formatDayTime(new Date(m.created_at)),
       body: waCleanBody(m.body ?? ""),
       href: stillNeeded(m.template, b.status) ? waLink(m.recipient, waCleanBody(m.body ?? "")) : null,
-      blocked: guard.block(m.recipient, { demo: b.isDemo, automatic: true }),
+      blocked: guard.block(m.recipient, { demo: b.customer.isDemo, automatic: true }),
     }));
   const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : sp.done === "part" ? t.admin.counter.partDone : null;
 
@@ -219,7 +219,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             code={b.code}
             optedIn={b.customer.whatsappOptIn}
             phone={b.customer.phone}
-            waiting={!b.isDemo && quickBlock === "notYet"}
+            waiting={!b.customer.isDemo && quickBlock === "notYet"}
           />
 
           <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">

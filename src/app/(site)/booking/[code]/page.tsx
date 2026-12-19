@@ -115,7 +115,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
   // Customer-started chat first: we only send WhatsApp updates once their own message has reached us.
-  const waStart = who !== "staff" && !b.isDemo && b.customer.whatsappOptIn && !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) && !(await waReady(b.customer.phone));
+  const waStart = who !== "staff" && !b.customer.isDemo && b.customer.whatsappOptIn && !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) && !(await waReady(b.customer.phone));
   const counterQr = s === "confirmed" || s === "picked_up" ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }) : "";
 
   return (

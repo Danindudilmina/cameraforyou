@@ -17,11 +17,11 @@ import { waGuard, WA_CUSTOMER_FIRST } from "@/lib/messages/whatsapp";
 export async function logQuickWa(code: string, kind: string, label: string): Promise<{ ok: boolean }> {
   const me = await requireStaff();
   const db = createAdminClient();
-  const { data: b } = await db.from("bookings").select("id, is_demo, customers (id, phone, whatsapp_opt_in)").eq("code", code).maybeSingle();
-  const c = (Array.isArray(b?.customers) ? b?.customers[0] : b?.customers) as { id: string; phone: string; whatsapp_opt_in: boolean } | null;
+  const { data: b } = await db.from("bookings").select("id, customers (id, phone, whatsapp_opt_in, is_demo)").eq("code", code).maybeSingle();
+  const c = (Array.isArray(b?.customers) ? b?.customers[0] : b?.customers) as { id: string; phone: string; whatsapp_opt_in: boolean; is_demo: boolean } | null;
   if (!b || !c?.whatsapp_opt_in || !c.phone) return { ok: false };
   const guard = await waGuard();
-  if (guard.block(c.phone, { demo: b.is_demo })) return { ok: false };
+  if (guard.block(c.phone, { demo: c.is_demo })) return { ok: false };
   const now = new Date().toISOString();
   await db.from("message_log").insert({ channel: "whatsapp", template: `quick_${kind}`, subject: label.slice(0, 80), recipient: c.phone, booking_id: b.id, customer_id: c.id, status: "sent", sent_by: me.userId, opened_at: now, body: null });
   revalidatePath(`/admin/bookings/${code}`);

@@ -39,7 +39,7 @@ export type BookingView = {
   accessTokenHash: string;
   isDemo: boolean;
   location: { name: string; slug: string; mapUrl: string | null };
-  customer: { id: string; fullName: string; phone: string; email: string | null; whatsappOptIn: boolean; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null };
+  customer: { id: string; fullName: string; phone: string; email: string | null; whatsappOptIn: boolean; verification: Customer["verification"]; flag: Customer["flag"]; authUserId: string | null; isDemo?: boolean };
   items: { id: string; productId: string; name: string; dailyPrice: number; deposit: number; lineTotal: number; unitId: string | null; serial: string | null; unitLabel: string | null; shortCode: string | null; inBox: string[]; itemStatus: string; returnedAt: string | null; inspectedAt: string | null; addedAtPickup: boolean }[];
   privateNotes: string | null;
   priceSnapshot: { discounts?: { min_days: number; percent: number }[]; grace_hours?: number } & Record<string, unknown>;
@@ -50,7 +50,7 @@ export type BookingView = {
 const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, coupon_discount, advance_amount,
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug, map_url),
-  customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id),
+  customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id, is_demo),
   booking_items (id, product_id, daily_price, deposit, line_total, unit_id, item_status, returned_at, inspected_at, created_at, added_at_pickup_by, products (name, in_box), units (serial_number, label, short_code)),
   booking_events (to_status, created_at, reason),
   payments (id, kind, method, amount, status, slip_path, created_at, note)`;
@@ -88,7 +88,7 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     accessTokenHash: b.access_token_hash,
     isDemo: b.is_demo,
     location: { name: loc.name, slug: loc.slug, mapUrl: loc.map_url ?? null },
-    customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, whatsappOptIn: Boolean(c.whatsapp_opt_in), verification: c.verification, flag: c.flag, authUserId: c.auth_user_id },
+    customer: { id: c.id, fullName: c.full_name, phone: c.phone, email: c.email, whatsappOptIn: Boolean(c.whatsapp_opt_in), verification: c.verification, flag: c.flag, authUserId: c.auth_user_id, isDemo: Boolean(c.is_demo) },
     items: [...(b.booking_items ?? [])]
       .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
       .map((i) => ({
