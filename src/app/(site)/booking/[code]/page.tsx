@@ -174,6 +174,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
           <h2 className="font-semibold">{bt.counterQr}</h2>
           <div className="w-40 bg-white p-2" dangerouslySetInnerHTML={{ __html: counterQr }} />
+          <p className="text-sm text-muted">{bt.counterCodeLabel}</p>
+          <p className="font-heading text-3xl font-bold tracking-widest tabular">{b.code}</p>
           <p className="text-sm text-muted">{bt.counterQrHint}</p>
         </section>
       )}
