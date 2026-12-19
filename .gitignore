@@ -45,3 +45,4 @@ supabase/.temp
 # Database copies (personal data)
 /backups
 /public/vendor
+test-labels/
