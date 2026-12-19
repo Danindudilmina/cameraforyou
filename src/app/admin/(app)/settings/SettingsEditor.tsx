@@ -4,7 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { Check, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
-import { DateField } from "@/components/ui/DatePickers";
+import { DateField, TimeSelect } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -257,6 +257,7 @@ function FieldInput({ field, value, onChange }: { field: FieldDef; value: unknow
   const id = useId();
   const label = t.fields[field.label as keyof typeof t.fields];
   if (field.kind === "number") return <NumberInput id={id} label={label} unit={field.unit ? t.units[field.unit] : undefined} value={value} onChange={onChange} />;
+  if (field.kind === "time") return <TimeSelect label={label} value={String(value ?? "").slice(0, 5)} onChange={onChange} />;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -264,7 +265,7 @@ function FieldInput({ field, value, onChange }: { field: FieldDef; value: unknow
       </label>
       <input
         id={id}
-        type={field.kind === "time" ? "time" : "text"}
+        type="text"
         inputMode={field.kind === "text" ? field.inputMode : undefined}
         className={inputClass}
         value={String(value ?? "")}
