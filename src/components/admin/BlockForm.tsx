@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { RadioCard, SelectField, TextField } from "@/components/ui/Field";
+import { RadioCard, TextField } from "@/components/ui/Field";
+import { DateTimeRangeField, SearchList } from "@/components/ui/DatePickers";
 import { Sheet } from "@/components/ui/Sheet";
 import { useMessages } from "@/i18n/client";
 import { addBlock, endBlock } from "@/app/admin/(app)/calendar/actions";
@@ -46,21 +47,14 @@ export function BlockForm({ units, today }: { units: { id: string; label: string
       >
         <div className="flex flex-col gap-4">
           <p className="text-muted">{c.blockIntro}</p>
-          <SelectField label={c.unitField} value={f.unitId} onChange={set("unitId")}>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.label}
-              </option>
-            ))}
-          </SelectField>
+          <SearchList label={c.unitField} options={units} value={f.unitId} onChange={(unitId) => setF({ ...f, unitId })} />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 font-medium">{c.kindField}</legend>
             {(["maintenance", "block"] as const).map((k) => (
               <RadioCard key={k} name="kind" label={c.blockKinds[k]} checked={f.kind === k} onChange={() => setF({ ...f, kind: k })} />
             ))}
           </fieldset>
-          <TextField label={c.from} type="datetime-local" value={f.from} onChange={set("from")} />
-          <TextField label={c.until} type="datetime-local" value={f.to} onChange={set("to")} />
+          <DateTimeRangeField label={c.blockDays} from={f.from} to={f.to} onChange={(from, to) => setF({ ...f, from, to })} fromTimeLabel={c.from} untilTimeLabel={c.until} />
           <TextField label={c.reason} hint={c.reasonHint} optional value={f.reason} onChange={set("reason")} maxLength={200} />
           {error && (
             <p role="alert" className="font-medium text-danger">

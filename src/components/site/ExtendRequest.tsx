@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { DateTimeField } from "@/components/ui/DatePickers";
 import { useMessages } from "@/i18n/client";
 import { fill, plural } from "@/i18n/fill";
 import { extensionQuote, requestExtension } from "@/app/(site)/booking/actions";
@@ -41,17 +42,14 @@ export function ExtendRequest({ code, k, current, currentLabel }: { code: string
     <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
       <h2 className="font-semibold">{e.title}</h2>
       <p className="text-muted">{e.intro}</p>
-      <TextField
+      <DateTimeField
         label={e.newReturn}
-        type="datetime-local"
         value={when}
-        min={current}
-        onChange={(ev) => {
-          const v = ev.currentTarget.value;
+        min={current.slice(0, 10)}
+        onChange={(v) => {
           setWhen(v);
           setQuote(null);
-          // Phone date pickers close without leaving the field, so check as soon as a full time is picked.
-          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) check(v);
+          check(v);
         }}
       />
       {quote && (

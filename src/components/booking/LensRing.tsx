@@ -24,7 +24,7 @@ export function ProgressLenses({
   labels: { nav: string; done: string; current: string; stepOf: string };
 }) {
   return (
-    <nav aria-label={labels.nav} className="w-full max-w-2xl">
+    <nav aria-label={labels.nav} className="w-full">
       <p className="sr-only">{labels.stepOf}</p>
       <ol className="flex items-start">
         {steps.map((s, i) => {

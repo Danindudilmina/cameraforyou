@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { Check, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
+import { DateField } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -314,7 +315,6 @@ function NumberInput({
 
 function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unknown) => void }) {
   const t = useMessages().admin.settings;
-  const id = useId();
   const [draft, setDraft] = useState("");
   return (
     <div className="flex flex-col gap-3">
@@ -337,10 +337,7 @@ function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unkno
       )}
       <div className="flex items-end gap-2">
         <div className="flex flex-1 flex-col gap-1.5">
-          <label htmlFor={id} className="text-sm font-medium">
-            {t.fields.date}
-          </label>
-          <input id={id} type="date" className={inputClass} value={draft} onChange={(e) => setDraft(e.currentTarget.value)} />
+          <DateField label={t.fields.date} value={draft} onChange={setDraft} />
         </div>
         <Button
           variant="secondary"

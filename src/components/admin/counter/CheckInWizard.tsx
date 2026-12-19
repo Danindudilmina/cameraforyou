@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, CircleCheck, ScanLine } from "lucide-react";
 import { Checkbox, TextField } from "@/components/ui/Field";
+import { DateTimeField } from "@/components/ui/DatePickers";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
@@ -218,7 +219,7 @@ export function CheckInWizard(p: CheckInProps) {
           <Checkbox label={sc.changeTime} checked={s.time.on} onChange={(e) => set({ time: { ...s.time, on: e.currentTarget.checked, at: s.time.at || localValue(firstScan ?? new Date()) } })} />
           {s.time.on && (
             <div className="flex flex-col gap-3">
-              <TextField label={sc.returnTime} type="datetime-local" value={s.time.at} onChange={(e) => set({ time: { ...s.time, at: e.currentTarget.value } })} />
+              <DateTimeField label={sc.returnTime} value={s.time.at} onChange={(at) => set({ time: { ...s.time, at } })} />
               <TextField label={sc.timeReason} value={s.time.reason} onChange={(e) => set({ time: { ...s.time, reason: e.currentTarget.value } })} />
             </div>
           )}

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, Camera, ImagePlus, Plus, QrCode, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
+import { DateField } from "@/components/ui/DatePickers";
+import { addDays } from "@/lib/dates";
+import { colomboDateKey } from "@/lib/format";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
@@ -211,10 +214,7 @@ export function UnitsEditor({
                         ))}
                       </select>
                     </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="font-medium">{u.purchaseDate}</span>
-                      <input type="date" className={inputClass} value={x.purchaseDate} onChange={(e) => set(x.key, "purchaseDate", e.target.value)} />
-                    </label>
+                    <DateField label={u.purchaseDate} optional value={x.purchaseDate} onChange={(d) => set(x.key, "purchaseDate", d)} min={addDays(colomboDateKey(new Date()), -365 * 5)} max={colomboDateKey(new Date())} />
                     <label className="flex flex-col gap-1">
                       <span className="font-medium">{u.purchaseCost}</span>
                       <input inputMode="numeric" className={inputClass} value={x.purchaseCost} onChange={(e) => set(x.key, "purchaseCost", e.target.value.replace(/[^\d]/g, ""))} />

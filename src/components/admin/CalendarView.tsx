@@ -15,9 +15,9 @@ const LANE_PX = 48;
 
 /** Each status: a tinted bar with a strong left edge and its own icon (never colour alone). */
 const barStyle: Record<CalKind, string> = {
-  rental: "border-l-4 border-ink bg-ink/10 text-ink",
-  hold: "border border-l-4 border-dashed border-ink/60 bg-surface text-ink",
-  maintenance: "border-l-4 border-info bg-info-tint text-info",
+  rental: "border-l-4 border-success bg-success-tint text-success",
+  hold: "border border-l-4 border-dashed border-warning bg-warning-tint text-warning",
+  maintenance: "border-l-4 border-warning bg-warning-tint text-warning",
   block: "border-l-4 border-muted bg-off-white text-muted",
   overdue: "border-l-4 border-danger bg-danger-tint text-danger",
 };

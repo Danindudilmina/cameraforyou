@@ -21,6 +21,9 @@
   --color-danger-tint: #fbedec;
   --color-danger-tint-strong: #f6dad8;
   --color-info-tint: #eaf0f8;
+  /* Amber for "waiting / not ready" in traffic-light keys (owner decision, 20 Dec 2026). */
+  --color-warning: #8a5300;
+  --color-warning-tint: #fdf1dc;
   /* The "camera" part of the logo on the page background (black on light, white on dark). */
   --color-logo-ink: #000000;
   --color-transparent: transparent;
@@ -60,6 +63,8 @@
   --color-danger-tint: #3a1d1b;
   --color-danger-tint-strong: #4b2421;
   --color-info-tint: #172638;
+  --color-warning: #f0b54a;
+  --color-warning-tint: #382a12;
   --color-logo-ink: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
@@ -78,6 +83,10 @@
     --color-danger-tint: #3a1d1b;
     --color-danger-tint-strong: #4b2421;
     --color-info-tint: #172638;
+    --color-warning: #f0b54a;
+    --color-warning-tint: #382a12;
+  --color-warning: #f0b54a;
+  --color-warning-tint: #382a12;
     --color-logo-ink: #ffffff;
 }
 }

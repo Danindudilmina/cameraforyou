@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, TextField } from "@/components/ui/Field";
+import { DateField } from "@/components/ui/DatePickers";
 import { ActionBar } from "@/components/layout/BottomNav";
 import { useMessages } from "@/i18n/client";
 import { saveCoupon, type CouponInput } from "@/app/admin/(app)/coupons/actions";
@@ -67,7 +68,7 @@ export function CouponForm({ value }: { value: CouponFormValue }) {
       </section>
 
       <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
-        <TextField label={t.validTo} hint={t.validToHint} type="date" optional value={v.validTo} onChange={(e) => set({ validTo: e.currentTarget.value })} error={fieldError("validTo")} />
+        <DateField label={t.validTo} hint={t.validToHint} optional value={v.validTo} onChange={(validTo) => set({ validTo })} error={fieldError("validTo")} />
         <TextField label={t.maxUses} hint={t.maxUsesHint} inputMode="numeric" optional value={v.maxUses} onChange={(e) => set({ maxUses: digits(e.currentTarget.value) })} error={fieldError("maxUses")} />
         <TextField label={t.minSpend} hint={t.minSpendHint} inputMode="numeric" optional value={v.minSpend} onChange={(e) => set({ minSpend: digits(e.currentTarget.value) })} error={fieldError("minSpend")} />
         <Checkbox label={t.canCombine} checked={v.canCombine} onChange={(e) => set({ canCombine: e.currentTarget.checked })} />

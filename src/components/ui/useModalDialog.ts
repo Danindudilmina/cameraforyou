@@ -10,45 +10,66 @@ import { useEffect, useRef } from "react";
  * and navigate after it has closed: use afterDialogClosed. Navigating at the same moment lets the
  * dialog's own history.back() undo the navigation (this is why Filters and Sort did nothing).
  */
+// Open dialogs, newest last. A sheet can open on top of another (a date picker inside a form):
+// the back button, or a sheet closing itself, must only affect the top one.
+type Entry = { pushed: boolean; close: () => void };
+const stack: Entry[] = [];
+/** Steps back we made ourselves (a sheet closing); their popstate must not close another sheet. */
+let ownBacks = 0;
+let listening = false;
+function onPop() {
+  if (ownBacks > 0) {
+    ownBacks--;
+    return;
+  }
+  // Back button: close the top sheet only. Its history entry is already gone.
+  const top = stack.pop();
+  if (top) {
+    top.pushed = false;
+    top.close();
+  }
+}
+function release(entry: Entry) {
+  const i = stack.indexOf(entry);
+  if (i >= 0) stack.splice(i, 1);
+  if (entry.pushed) {
+    entry.pushed = false;
+    ownBacks++;
+    window.history.back();
+  }
+}
+
 export function useModalDialog(
   ref: React.RefObject<HTMLDialogElement | null>,
   open: boolean,
   onClose: () => void,
   initialFocus?: React.RefObject<HTMLElement | null>,
 ) {
-  const pushedHistory = useRef(false);
+  const entry = useRef<Entry | null>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
 
   useEffect(() => {
+    if (!listening) {
+      listening = true;
+      window.addEventListener("popstate", onPop);
+    }
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
       initialFocus?.current?.focus({ preventScroll: true });
       window.history.pushState({ ...window.history.state, cfyDialog: true }, "");
-      pushedHistory.current = true;
+      entry.current = { pushed: true, close: () => onCloseRef.current() };
+      stack.push(entry.current);
     } else if (!open && dialog.open) {
       dialog.close();
-      if (pushedHistory.current) {
-        pushedHistory.current = false;
-        window.history.back();
-      }
+      if (entry.current) release(entry.current);
+      entry.current = null;
     }
   }, [open, ref, initialFocus]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPop = () => {
-      // Back button pressed: the extra history entry is already gone.
-      pushedHistory.current = false;
-      onCloseRef.current();
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [open]);
 
   // Unmounting while open: remove our history entry. Wait one tick first: in development React
   // unmounts and remounts every component once, and the dialog must survive that.
@@ -58,9 +79,9 @@ export function useModalDialog(
     return () => {
       alive.current = false;
       setTimeout(() => {
-        if (!alive.current && pushedHistory.current) {
-          pushedHistory.current = false;
-          window.history.back();
+        if (!alive.current && entry.current) {
+          release(entry.current);
+          entry.current = null;
         }
       }, 0);
     };

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField, inputClass } from "@/components/ui/Field";
+import { DateTimeField, DateTimeRangeField } from "@/components/ui/DatePickers";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -143,8 +144,11 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
     );
   return (
     <div className="flex flex-col gap-3 rounded-card border border-ink p-3">
-      <TextField label={x.newPickup} type="datetime-local" value={p} disabled={pickupLocked} onChange={(e) => { setP(e.currentTarget.value); check(e.currentTarget.value, r); }} />
-      <TextField label={x.newReturn} type="datetime-local" value={r} onChange={(e) => { setR(e.currentTarget.value); check(p, e.currentTarget.value); }} />
+      {pickupLocked ? (
+        <DateTimeField label={x.newReturn} value={r} min={p.slice(0, 10)} onChange={(v) => { setR(v); check(p, v); }} />
+      ) : (
+        <DateTimeRangeField label={x.changeDates} from={p} to={r} fromTimeLabel={x.newPickup} untilTimeLabel={x.newReturn} onChange={(np, nr) => { setP(np); setR(nr); check(np, nr); }} />
+      )}
       {preview && <p className="font-medium">{preview}</p>}
       <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
       <div className="flex flex-wrap gap-2">
