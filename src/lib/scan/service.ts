@@ -249,6 +249,12 @@ export async function confirmedScans(bookingId: string, purpose: "pickup" | "ret
  * which booking), and which unit of the same item is free for the whole booking instead.
  * Returns null when the unit is free.
  */
+/** "Maintenance or repair" / "Personal use or other" (a block's own reason, not the calendar's status name). */
+function blockWhy(kind: string) {
+  const c = getMessages().admin.calendar;
+  return (c.blockKinds as Record<string, string>)[kind] ?? c.kinds[kind] ?? kind;
+}
+
 async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date): Promise<ScanReply | null> {
   const m = t();
   const { data: rows } = await db.from("unit_reservations").select("unit_id, kind, period, bookings (code)").eq("active", true).overlaps("period", `[${from.toISOString()},${to.toISOString()})`);
@@ -259,7 +265,7 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
   const when = first.range && first.range.from > from ? formatDayTime(first.range.from) : m.busyAlready;
   const title = code
     ? fill(m.busyBooked, { unit: u.short_code, when, code })
-    : fill(m.busyBlocked, { unit: u.short_code, when, what: getMessages().admin.calendar.kinds[first.kind as "maintenance"] ?? first.kind });
+    : fill(m.busyBlocked, { unit: u.short_code, when, what: blockWhy(first.kind as string) });
 
   // Same item, same place, rentable, not on this booking and free for the whole time.
   const taken = new Set((rows ?? []).map((r) => r.unit_id));

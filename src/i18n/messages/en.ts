@@ -266,7 +266,7 @@ export const en = {
       prevDay: "Previous day",
       nextDay: "Next day",
       unit: "Unit",
-      kinds: { rental: "Rented", hold: "Held", maintenance: "Maintenance", block: "Blocked", overdue: "Overdue" } as Record<string, string>,
+      kinds: { rental: "Booked", hold: "Pending payment", maintenance: "Maintenance", block: "Out of use", overdue: "Overdue" } as Record<string, string>,
       freeAllDay: "Free all day",
       busy: "Busy",
       noUnits: "No units yet. Add units in Gear.",
