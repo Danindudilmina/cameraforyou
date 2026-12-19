@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
-import { CalendarPlus, CircleAlert, MapPin, MessageCircle } from "lucide-react";
+import { CalendarPlus, CircleAlert, MapPin } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -16,7 +17,7 @@ import { bookingUrl, siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
-import {
+import { pendingSlip,
   CUSTOMER_CANCELLABLE,
   canViewBooking,
   itemLines,
@@ -68,7 +69,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           {bt.notFound}
         </p>
         <a href={whatsappLink()} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
-          <MessageCircle aria-hidden className="size-5" />
+          <WhatsAppIcon className="size-5" />
           {bt.whatsapp}
         </a>
       </div>
@@ -133,6 +134,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           </StatusLabel>
         )}
         {nextText && <p className="text-lg">{nextText}</p>}
+        {s === "confirmed" && pendingSlip(b) && <p className="text-muted">{bt.slipChecking}</p>}
         {(s === "rejected" || s === "cancelled") && b.statusReason && <p className="text-muted">{fill(bt.reason, { reason: b.statusReason })}</p>}
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>
@@ -145,7 +147,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <h2 className="font-semibold">{bt.waStartTitle}</h2>
           <p className="text-muted">{bt.waStartText}</p>
           <ButtonLink href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))} variant="secondary" className="self-start">
-            <MessageCircle aria-hidden className="size-5" />
+            <WhatsAppIcon className="size-5" />
             {bt.waStartButton}
           </ButtonLink>
         </section>
@@ -296,7 +298,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       </section>
 
       <ButtonLink href={whatsappLink(fill(bt.whatsappMessage, { code: b.code }))} variant="secondary">
-        <MessageCircle aria-hidden className="size-5" />
+        <WhatsAppIcon className="size-5" />
         {bt.whatsapp}
       </ButtonLink>
       {canCancel && <CancelBooking code={b.code} k={k} refundText={refundText} />}

@@ -94,11 +94,12 @@ export async function approveSlip(code: string): Promise<Result> {
   const me = await requireStaff(["owner", "staff"]);
   const b = await loadBooking(code);
   const slip = b && pendingSlip(b);
-  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
+  if (!b || !["payment_review", "confirmed"].includes(b.status) || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
   const db = createAdminClient();
   const { error: pe } = await db.from("payments").update({ status: "confirmed", reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", slip.id).eq("status", "pending");
   if (pe) return { ok: false, error: pe.message };
-  const { error } = await move(b.id, "confirmed", me.userId, "Advance received");
+  // Booked straight away on upload (owner, 20 Dec 2026): then only the money is confirmed here.
+  const { error } = b.status === "confirmed" ? { error: null } : await move(b.id, "confirmed", me.userId, "Advance received");
   if (error) {
     // Money is in but the gear could not be reserved again: never lose the payment silently.
     await audit(me.userId, "payment.unreservable", code, { payment: slip.id });
@@ -122,9 +123,21 @@ export async function rejectSlip(code: string, why: string): Promise<Result> {
   if (!r.success) return { ok: false, error: "Write a short reason for the customer." };
   const b = await loadBooking(code);
   const slip = b && pendingSlip(b);
-  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
+  if (!b || !["payment_review", "confirmed"].includes(b.status) || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
   const db = createAdminClient();
   await db.from("payments").update({ status: "rejected", reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", slip.id).eq("status", "pending");
+  if (b.status === "confirmed") {
+    // Already booked on upload: the booking stays, and the whole rental is due at pickup instead.
+    await audit(me.userId, "payment.reject", code, { payment: slip.id, reason: r.data, booking: "stays confirmed" });
+    await sendEmail({
+      ...customerEmails.slipNotMatched(facts(b), { reason: r.data, balance: formatRs(b.rentalFee) }),
+      template: "slip_not_matched",
+      to: b.customer.email,
+      bookingId: b.id,
+      customerId: b.customer.id,
+    });
+    return done(code);
+  }
   const settings = await getBookingSettings();
   const deadline = windowDeadline(new Date(), new Date(b.pickupAt), settings.paymentWindow);
   const { error } = await move(b.id, "awaiting_payment", me.userId, r.data, deadline);

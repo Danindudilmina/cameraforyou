@@ -11,6 +11,8 @@ export function emailCatalogue() {
     { id: "approved", label: "Approved: pay to confirm", to: "customer", ...e.approved },
     { id: "awaiting_payment", label: "Pay now by bank", to: "customer", ...e.awaitingPayment },
     { id: "confirmed", label: "Booking confirmed", to: "customer", ...e.confirmed },
+    { id: "slip_received", label: "Slip received, booking confirmed", to: "customer", ...e.slipReceived },
+    { id: "slip_not_matched", label: "Payment not found, pay at pickup", to: "customer", ...e.slipNotMatched },
     { id: "slip_rejected", label: "Payment not found", to: "customer", ...e.slipRejected },
     { id: "rejected", label: "Not approved", to: "customer", ...e.rejected },
     { id: "cancelled", label: "Cancelled", to: "customer", ...e.cancelled },

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
-import { loadBooking } from "@/lib/booking/service";
+import { loadBooking, pendingSlip } from "@/lib/booking/service";
 import { pickupDue } from "@/lib/booking/handover";
 import { confirmedScans } from "@/lib/scan/service";
 import { PickupWizard } from "@/components/admin/counter/PickupWizard";
@@ -31,6 +31,19 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       </div>
     );
   }
+  if (pendingSlip(b)) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h1 className="text-3xl font-bold">{t.admin.counter.pickupTitle}</h1>
+        <p role="alert" className="rounded-card border-l-4 border-warning bg-warning-tint p-3 font-medium text-warning">
+          {t.admin.counter.slipFirst}
+        </p>
+        <Link href={`/admin/bookings/${b.code}`} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+          {t.admin.counter.checkSlipLink}
+        </Link>
+      </div>
+    );
+  }
   const db = createAdminClient();
   const { data: doc } = await db
     .from("identity_documents")
@@ -50,7 +63,10 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       { label: a.back_, path: doc.back_path },
       { label: a.selfie, path: doc.selfie_path },
     ].filter((x): x is { label: string; path: string } => Boolean(x.path));
-    const { data: signed } = await db.storage.from("identity").createSignedUrls(parts.map((x) => x.path), FIVE_MIN);
+    const { data: signed } = await db.storage.from("identity").createSignedUrls(
+      parts.map((x) => x.path),
+      FIVE_MIN,
+    );
     photos = parts.map((x, i) => ({ label: x.label, url: signed?.[i]?.signedUrl ?? "" })).filter((x) => x.url);
     await db.from("audit_log").insert({ actor_id: me.userId, action: "id.view", entity: "identity_documents", entity_id: doc.id, details: { booking: b.code, at: "pickup" } });
   }

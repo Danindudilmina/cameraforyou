@@ -11,7 +11,7 @@ import { applyFilters, filtersToSearch, parseFilters, sortProducts } from "@/lib
 import { inputClass } from "@/components/ui/styles";
 import { ButtonLink } from "@/components/ui/Button";
 import { DateBar } from "./DateBar";
-import { CatalogueButtons, CatalogueSidebar, type Facets } from "./CatalogueControls";
+import { CatalogueButtons, CatalogueSidebar, CatalogueSortSelect, type Facets } from "./CatalogueControls";
 import { GearGrid, GearGridSkeleton } from "./GearGrid";
 import { logSearch } from "@/lib/search-log";
 
@@ -116,6 +116,7 @@ async function Results({ category, searchParams }: { category: string | null; se
               {t.catalogue.clearSearch}
             </Link>
           )}
+          <CatalogueSortSelect {...controls} />
         </div>
 
         {hiddenNotFree > 0 && (

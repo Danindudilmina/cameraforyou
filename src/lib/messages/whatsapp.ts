@@ -87,6 +87,8 @@ const STILL_NEEDED: Record<string, string[]> = {
   approved: ["awaiting_payment", "payment_review"],
   awaiting_payment: ["awaiting_payment", "payment_review"],
   slip_rejected: ["awaiting_payment"],
+  slip_received: ["confirmed"],
+  slip_not_matched: ["confirmed"],
   confirmed: ["confirmed"],
   reserved: ["confirmed"],
   pickup_tomorrow: ["confirmed"],

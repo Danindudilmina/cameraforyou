@@ -1,8 +1,8 @@
 import { Suspense } from "react";
+import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MessageCircle } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -75,7 +75,7 @@ async function FinderBody({ searchParams }: { searchParams: PageProps<"/finder">
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted">
             {f.notSure}
             <a href={whatsappLink(fill(f.whatsapp, { shoot: t.shootTypes[shoot] }))} className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink underline underline-offset-4">
-              <MessageCircle aria-hidden className="size-5" />
+              <WhatsAppIcon className="size-5" />
               {f.ask}
             </a>
             <Link href={`/gear?shoot=${shoot}`} className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">

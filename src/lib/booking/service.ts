@@ -413,7 +413,10 @@ async function reserveForPickup(b: BookingView): Promise<{ ok: true } | { ok: fa
 }
 
 // ---------------------------------------------------------------------------
-// Bank slip (awaiting_payment -> payment_review)
+// Bank slip (owner decision 20 Dec 2026): uploading a slip confirms the booking at once and reserves
+// the gear. The money is NOT counted as paid until staff check the slip against the bank account
+// (approveSlip); pickup can't be finished before that. If the gear can't be reserved, the slip waits
+// for a check as before (payment_review).
 // ---------------------------------------------------------------------------
 
 export function slipFolder(b: Pick<BookingView, "id">) {
@@ -434,15 +437,28 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
     slip_path: path,
   });
   if (error) return { ok: false };
-  const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
-  if (moved.error) return { ok: false };
+  const confirmed = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Slip uploaded, not checked yet" });
+  if (confirmed.error) {
+    const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
+    if (moved.error) return { ok: false };
+  }
   const f = facts(b);
-  await sendEmail({
-    ...ownerEmails.slipUploaded({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, amount: formatRs(b.advance) }),
-    template: "owner_slip_uploaded",
-    to: ownerEmail(),
-    bookingId: b.id,
-  });
+  await Promise.all([
+    !confirmed.error &&
+      sendEmail({
+        ...customerEmails.slipReceived(f, { paid: formatRs(b.advance), deposit: formatRs(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
+        template: "slip_received",
+        to: b.customer.email,
+        bookingId: b.id,
+        customerId: b.customer.id,
+      }),
+    sendEmail({
+      ...ownerEmails.slipUploaded({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, amount: formatRs(b.advance) }),
+      template: "owner_slip_uploaded",
+      to: ownerEmail(),
+      bookingId: b.id,
+    }),
+  ]);
   return { ok: true };
 }
 

@@ -212,6 +212,7 @@ export const en = {
       rejectConfirm: "Send rejection",
       slipTitle: "Payment slip",
       slipFor: "Slip for {amount}",
+      slipBooked: "The booking is already confirmed and the gear reserved. Check the money is in the bank account before pickup: pickup can't be finished until you approve or reject this slip. If you reject it, the booking stays and the full rental is due at pickup.",
       openSlip: "Open slip",
       approveSlip: "Money arrived: confirm booking",
       rejectSlip: "Money not found",
@@ -320,6 +321,8 @@ export const en = {
       unitsShown: "{n} units shown",
     },
     counter: {
+      slipFirst: "Check the payment slip first. The customer uploaded a bank slip that nobody has checked yet. Approve it if the money is in the bank, or reject it and collect the full rental at the counter.",
+      checkSlipLink: "Check the slip on the booking page",
       steps: { id: "ID", items: "Gear", checkIn: "Gear back", photos: "Photos", money: "Money", sign: "Sign", finish: "Finish", charges: "Charges", deposit: "Deposit", units: "Units" } as Record<string, string>,
       pickupTitle: "Pickup",
       returnTitle: "Return",
@@ -1807,6 +1810,7 @@ export const en = {
     addCalendar: "Add to calendar",
     whatsapp: "Message us on WhatsApp",
     whatsappMessage: "Hi! About my booking {code}.",
+    slipChecking: "We got your payment slip and are checking it with our bank. Until then it shows as still to pay.",
     waStartTitle: "Turn on WhatsApp updates",
     waStartText: "Tap below and press send in WhatsApp. Once your message reaches us, we'll send your updates there. Until then you get them by email.",
     waStartButton: "Send us a WhatsApp",
@@ -1886,6 +1890,8 @@ export const en = {
       reserved: "Hi {name}, this is Camera For You. Booking {code} is confirmed: {items}, pickup {pickup} at {place}. Please bring your original NIC or passport, the {balance} rental and the {deposit} refundable deposit. Reply here with any questions, or STOP for email only. {linkLine}",
       confirmed: "Hi {name}, this is Camera For You. We received your payment and booking {code} is confirmed: {items}, pickup {pickup} at {place}. Please bring your original NIC or passport, {balance} still to pay and the {deposit} refundable deposit. Reply here with any questions, or STOP for email only. {linkLine}",
       slip_rejected: "Hi {name}, this is Camera For You about booking {code}. We couldn't match your payment: {reason}. Please check it and upload the slip again by {deadline}, or reply here. {linkLine}",
+      slip_received: "Hi {name}, this is Camera For You. We got your payment slip for booking {code}, and the booking is confirmed: {items}, pickup {pickup} at {place}. We'll check the payment with our bank. Reply here with any questions, or STOP for email only. {linkLine}",
+      slip_not_matched: "Hi {name}, this is Camera For You about booking {code}. We couldn't match your payment: {reason}. Your booking is still confirmed; please bring the full {balance} rental to pickup, or reply here. {linkLine}",
       rejected: "Hi {name}, this is Camera For You. Sorry, we can't accept booking {code}: {reason}. Reply here if you have any questions.",
       cancelled: "Hi {name}, this is Camera For You. Booking {code} is cancelled. {refund} {linkLine}",
       pickup_tomorrow: "Hi {name}, this is Camera For You. A reminder that your pickup for booking {code} is {pickup} at {place}: {items}. Please bring your original NIC or passport, {balance} still to pay and the {deposit} refundable deposit. {linkLine}",
@@ -1927,6 +1933,14 @@ export const en = {
     confirmed: {
       subject: "Booked: {code}",
       body: "Hi {name},\n\nWe received your payment of {paid}. Your booking is confirmed.\n\nCollect it on {pickup} from {place}. Bring your original NIC or passport, the {deposit} refundable deposit and the {balance} balance.\n\n{summary}\n\nButton: See your booking | {link}",
+    },
+    slipReceived: {
+      subject: "Booked: {code}",
+      body: "Hi {name},\n\nThanks, we got your payment slip for {paid}. Your booking is confirmed and the gear is reserved for you. We'll check the payment with our bank.\n\nCollect it on {pickup} from {place}. Bring your original NIC or passport, the {deposit} refundable deposit and the {balance} balance.\n\n{summary}\n\nButton: See your booking | {link}",
+    },
+    slipNotMatched: {
+      subject: "About your payment for {code}",
+      body: "Hi {name},\n\nWe couldn't match your payment slip to money in our account. {reason}\n\nYour booking is still confirmed. Please bring the full {balance} rental when you collect the gear, or message us on WhatsApp if you think this is a mistake.\n\nButton: Open your booking | {link}",
     },
     slipRejected: {
       subject: "We couldn't match your payment for {code}",
@@ -2024,8 +2038,8 @@ export const en = {
         body: "{customer} ({phone}) booked and will pay at pickup:\n\n{summary}\n\nDue at pickup: rental {rental} and deposit {deposit}.\n\nButton: Open | {link}",
       },
       slipUploaded: {
-        subject: "Payment slip for {code}: check it",
-        body: "{customer} uploaded a slip for {amount}.\n\nButton: Check it | {link}",
+        subject: "Payment slip for {code}: check it before pickup",
+        body: "{customer} uploaded a slip for {amount}. The booking is already confirmed and the gear reserved. Check the slip against the bank account before pickup; pickup can't be finished until you do.\n\nButton: Check it | {link}",
       },
       overdue: {
         subject: "Overdue: {code} ({customer})",

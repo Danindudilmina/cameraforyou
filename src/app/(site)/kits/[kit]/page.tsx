@@ -1,8 +1,9 @@
 import { Suspense } from "react";
+import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, CircleX, MessageCircle } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleX } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -97,7 +98,7 @@ async function KitBookingPanel({ kit }: { kit: Kit }) {
   const deposit = { label: t.product.deposit, amount: kit.deposit };
   const ask = (
     <a href={whatsappLink(fill(t.product.whatsappMessage, { name: kit.name }))} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
-      <MessageCircle aria-hidden className="size-5" />
+      <WhatsAppIcon className="size-5" />
       {t.product.askWhatsApp}
     </a>
   );

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/site/JsonLd";
 import { siteUrl } from "@/lib/booking/token";
 import { notFound } from "next/navigation";
-import { CircleCheck, CircleX, MessageCircle } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -227,7 +228,7 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
           <ProductDatesButton productName={p.name} busyDays={busyDays} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
         <a href={whatsappLink(fill(t.product.whatsappMessage, { name: p.name }))} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
-          <MessageCircle aria-hidden className="size-5" />
+          <WhatsAppIcon className="size-5" />
           {t.product.askWhatsApp}
         </a>
         <ActionBar>
@@ -300,7 +301,7 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
         </div>
       )}
       <a href={whatsappLink(free ? message : fill(t.product.whatsappMessage, { name: p.name }))} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
-        <MessageCircle aria-hidden className="size-5" />
+        <WhatsAppIcon className="size-5" />
         {t.product.askWhatsApp}
       </a>
       <ActionBar>

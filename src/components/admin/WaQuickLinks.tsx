@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/layout/icons";
 import { logQuickWa } from "@/app/admin/(app)/bookings/wa-actions";
 import { openWhatsApp } from "@/lib/client/wa-open";
 
@@ -20,7 +20,7 @@ export function WaQuickLinks({ code, choices }: { code: string; choices: { kind:
           }}
           className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white"
         >
-          <MessageCircle aria-hidden className="size-5" />
+          <WhatsAppIcon className="size-5" />
           {w.label}
         </a>
       ))}

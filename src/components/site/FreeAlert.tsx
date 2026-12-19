@@ -1,7 +1,8 @@
 "use client";
 
+import { WhatsAppIcon } from "@/components/layout/icons";
 import { useState, useTransition } from "react";
-import { Bell, CircleCheck, MessageCircle } from "lucide-react";
+import { Bell, CircleCheck } from "lucide-react";
 import { whatsappLink } from "@/config/business";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
@@ -32,7 +33,7 @@ export function FreeAlert({ productId, item, from, to, place }: { productId: str
           <>
             <p className="text-sm text-muted">{t.waStart}</p>
             <a href={whatsappLink(fill(t.waStartMessage, { item }))} className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-              <MessageCircle aria-hidden className="size-5" />
+              <WhatsAppIcon className="size-5" />
               {t.waStartButton}
             </a>
           </>

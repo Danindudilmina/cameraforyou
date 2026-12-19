@@ -101,25 +101,33 @@ export function CatalogueButtons(props: Props) {
   );
 }
 
-/** Desktop: filters on the left, applied straight away. */
-export function CatalogueSidebar(props: Props) {
+/** Desktop: sort beside the item count, above the results (phones use the Sort sheet). */
+export function CatalogueSortSelect(props: Props) {
   const t = useMessages();
   const apply = useApply();
   const id = useId();
   return (
+    <div className="hidden items-center gap-2 md:flex">
+      <label htmlFor={id} className="whitespace-nowrap text-muted">
+        {t.catalogue.sortTitle}
+      </label>
+      <select id={id} className={cn(inputClass, "w-auto min-w-52")} value={props.sort} onChange={(e) => apply(props.filters, e.target.value as SortKey)}>
+        {sortKeys.map((k) => (
+          <option key={k} value={k}>
+            {t.catalogue.sortOptions[k]}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Desktop: filters on the left, applied straight away. */
+export function CatalogueSidebar(props: Props) {
+  const t = useMessages();
+  const apply = useApply();
+  return (
     <aside className="hidden flex-col gap-6 md:flex" aria-label={t.catalogue.filters}>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={id} className="font-semibold">
-          {t.catalogue.sortTitle}
-        </label>
-        <select id={id} className={inputClass} value={props.sort} onChange={(e) => apply(props.filters, e.target.value as SortKey)}>
-          {sortKeys.map((k) => (
-            <option key={k} value={k}>
-              {t.catalogue.sortOptions[k]}
-            </option>
-          ))}
-        </select>
-      </div>
       <FilterFields facets={props.facets} value={props.filters} onChange={(f) => apply(f, props.sort)} hasDates={props.free !== null} />
       {activeFilterCount(props.filters) > 0 && (
         <Button variant="secondary" onClick={() => apply({ q: props.filters.q }, props.sort)}>
@@ -181,9 +189,21 @@ function FilterFields({ facets, value, onChange, hasDates }: { facets: Facets; v
         />
         {!hasDates && <p className="pl-9 text-sm text-muted">{t.catalogue.freeOnlyNeedsDates}</p>}
       </div>
-      {group(t.catalogue.brand, facets.brands.map((b) => ({ value: b.slug, label: b.name })), "brands")}
-      {group(t.catalogue.mount, facets.mounts.map((m) => ({ value: m, label: m })), "mounts")}
-      {group(t.catalogue.sensor, facets.sensors.map((m) => ({ value: m, label: m })), "sensors")}
+      {group(
+        t.catalogue.brand,
+        facets.brands.map((b) => ({ value: b.slug, label: b.name })),
+        "brands",
+      )}
+      {group(
+        t.catalogue.mount,
+        facets.mounts.map((m) => ({ value: m, label: m })),
+        "mounts",
+      )}
+      {group(
+        t.catalogue.sensor,
+        facets.sensors.map((m) => ({ value: m, label: m })),
+        "sensors",
+      )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-semibold">{t.catalogue.price}</legend>
         <div className="grid grid-cols-2 gap-3">
@@ -216,7 +236,11 @@ function FilterFields({ facets, value, onChange, hasDates }: { facets: Facets; v
         </div>
       </fieldset>
       {/* Shoot type is a hint, not a spec: last in the list (owner, 20 Dec 2026). */}
-      {group(t.catalogue.shoot, shootTypeKeys.map((k) => ({ value: k, label: t.shootTypes[k] })), "shoot")}
+      {group(
+        t.catalogue.shoot,
+        shootTypeKeys.map((k) => ({ value: k, label: t.shootTypes[k] })),
+        "shoot",
+      )}
     </div>
   );
 }

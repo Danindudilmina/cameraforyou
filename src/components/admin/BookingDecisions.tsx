@@ -95,10 +95,11 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
         </section>
       )}
 
-      {status === "payment_review" && slip && (
+      {(status === "payment_review" || status === "confirmed") && slip && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
           <h2 className="text-xl font-bold">{a.slipTitle}</h2>
           <p>{fill(a.slipFor, { amount: slip.amount })}</p>
+          {status === "confirmed" && <p className="rounded-card border-l-4 border-warning bg-warning-tint p-3 text-sm font-medium text-warning">{a.slipBooked}</p>}
           {slip.url &&
             (slip.isPdf ? (
               <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center font-medium underline underline-offset-4">

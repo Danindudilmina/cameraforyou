@@ -11,7 +11,7 @@ import { customerEmails, reviewInvite } from "@/lib/messages/templates";
 import { getFeatures } from "@/lib/features";
 import { displayPhone } from "./rules";
 import { getBookingSettings } from "./quote";
-import { facts, type BookingView } from "./service";
+import { facts, pendingSlip, type BookingView } from "./service";
 import { lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
 import { confirmedScans } from "@/lib/scan/service";
@@ -77,6 +77,8 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   const db = createAdminClient();
   if (b.status === "picked_up") return { ok: true };
   if (b.status !== "confirmed") return { ok: false, error: "This booking isn't ready for pickup." };
+  // Booked on slip upload: the slip must be checked against the bank before the gear goes out.
+  if (pendingSlip(b)) return { ok: false, error: c.slipFirst };
   const p = pickupInput.safeParse(raw);
   if (!p.success) return { ok: false, error: c.mustSign };
   const v = p.data;
