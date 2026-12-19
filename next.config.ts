@@ -15,6 +15,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Test version only (npm run dev:wifi): lets phones on the owner's home Wi-Fi open the site.
+  // Has no effect on the published site.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

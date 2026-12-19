@@ -1,0 +1,18 @@
+// Starts the test version of the site for phones on the same Wi-Fi only (not the internet).
+// Usage: npm run dev:wifi   then open the printed address on the phone.
+import { networkInterfaces } from "node:os";
+import { spawn } from "node:child_process";
+
+const ip = Object.values(networkInterfaces())
+  .flat()
+  .find((n) => n && n.family === "IPv4" && !n.internal && /^(192\.168|10)\./.test(n.address))?.address;
+if (!ip) {
+  console.error("No home Wi-Fi address found. Is this Mac connected to Wi-Fi?");
+  process.exit(1);
+}
+const url = `http://${ip}:3000`;
+console.log(`\nOn your phone (same Wi-Fi), open:  ${url}\n`);
+spawn("npx", ["next", "dev", "-H", "0.0.0.0", "-p", "3000"], {
+  stdio: "inherit",
+  env: { ...process.env, NEXT_PUBLIC_SITE_URL: url },
+}).on("exit", (code) => process.exit(code ?? 0));

@@ -245,7 +245,7 @@ Work list from the owner (17 Dec 2026). Each task: done, tested, not tested, nex
 
 **All tests:** type check, lint 0, 163 unit tests, 21 database tests, security, full rental, double-booking race, all pass. `demo:check` correctly says DEMO data is still present (launch stays blocked until you remove it).
 
-**Test site:** the free temporary links stopped working twice today (Cloudflare drops them). New link: https://document-daisy-recognize-furthermore.trycloudflare.com. It changes whenever my computer restarts the link.
+**Test site:** the temporary internet test link was switched off and removed on 19 Dec 2026 (owner's request). Testing now uses home Wi-Fi only: `npm run dev:wifi`.
 
 ## Phase 6: where things stand
 All six new features are built and **switched OFF**: Reports, Kits, Coupons, "Tell me when it's free", Gear finder, Reviews. Turn each on in **Admin → Settings → New features**. Customers see nothing of a feature until you do.
