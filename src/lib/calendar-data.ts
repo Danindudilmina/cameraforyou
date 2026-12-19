@@ -32,7 +32,7 @@ export type CalProduct = { name: string; units: CalUnit[] };
 export type CalParams = {
   from: string;
   day: string;
-  span: 7 | 14;
+  span: 7 | 14 | 28;
   place: string | null;
   busyOnly: boolean;
 };
@@ -59,7 +59,7 @@ export function parseCalParams(sp: Record<string, string | string[] | undefined>
   return {
     from: isKey(sp.from) ? sp.from : todayKey,
     day: isKey(sp.day) ? sp.day : todayKey,
-    span: sp.span === "14" ? 14 : 7,
+    span: sp.span === "14" ? 14 : sp.span === "28" ? 28 : 7,
     place: typeof sp.place === "string" && /^[a-z-]{1,40}$/.test(sp.place) ? sp.place : null,
     busyOnly: sp.busy === "1",
   };

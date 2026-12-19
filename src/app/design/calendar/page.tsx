@@ -13,7 +13,7 @@ export default async function CalendarPreviewPage({ searchParams }: PageProps<"/
   await connection();
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col px-4 py-6">
-      <CalendarView d={await loadCalendar(await searchParams)} />
+      <CalendarView d={await loadCalendar(await searchParams)} base="/design/calendar" />
     </main>
   );
 }
