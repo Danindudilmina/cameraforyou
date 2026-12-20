@@ -8,7 +8,7 @@ const ip = Object.values(networkInterfaces())
   .flat()
   .find((n) => n && n.family === "IPv4" && !n.internal && /^(192\.168|10)\./.test(n.address))?.address;
 if (!ip) {
-  console.error("No home Wi-Fi address found. Is this Mac connected to Wi-Fi?");
+  console.error("No home Wi-Fi address found. Is this computer connected to Wi-Fi?");
   process.exit(1);
 }
 const url = `http://${ip}:3000`;
@@ -23,5 +23,6 @@ if (busy) {
 console.log(`\nOn your phone (same Wi-Fi), open:  ${url}\n`);
 spawn("npx", ["next", "dev", "-H", "0.0.0.0", "-p", "3000"], {
   stdio: "inherit",
+  shell: process.platform === "win32", // Windows (e.g. the Dell) can only start npx through a shell
   env: { ...process.env, NEXT_PUBLIC_SITE_URL: url },
 }).on("exit", (code) => process.exit(code ?? 0));
