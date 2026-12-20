@@ -58,6 +58,21 @@ Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label 
 - Owner decision (17 Dec 2026): WhatsApp stays at one-tap wa.me links (free). Do not build step 3 (automatic sending, Meta Cloud API) unless the owner asks again.
 - Number +94 76 700 3456 stays on the WhatsApp Business app: coexistence only, never full migration, never ask the owner to delete their account. Get the owner's written yes on number and monthly cost before connecting Meta.
 
+## Owner decisions (Dec 2026, binding until the owner changes them)
+- Booking: WhatsApp number first; a known number goes straight to Review. New customers give name, WhatsApp number and **email (required, 20 Dec)**. No customer login (private booking link instead). No online ID upload: staff photograph the NIC/passport at pickup; ID images owner-only.
+- Payment: cash and bank transfer only (PayHere/cards switched off, code kept hidden). No advance: customers choose "Pay now by bank transfer" or "Pay when I collect". A bank slip upload confirms the booking at once; the slip stays unpaid until staff approve it, and pickup can't be finished before that. A rejected slip keeps the booking; the full rental is due at pickup.
+- Places: Moratuwa, Bambalapitiya, Galle. Each has its own gear; return to the same place. All open 24 hours, 7 days (per-branch hours in Settings). One common staff login.
+- Dark mode on site and admin (Light / Dark / Auto). Sinhala and Tamil wait until after launch.
+- WhatsApp (number restricted twice on 20 Dec): the shop never starts a chat. Customers tap "Send us a WhatsApp" first; staff then tap "They messaged us" and confirm the exact number. No WhatsApp Web: on a computer, admin WhatsApp buttons show a QR code to open the chat on the shop phone, so the number stays on one device. Never put Wi-Fi/localhost links in WhatsApp text. Keep STOP and the demo-number block. No Meta Cloud API unless the owner asks.
+- Automatic status updates go by **email** (Resend). Customer emails only reach customers once cameraforyou.lk (bought 20 Dec) is verified in Resend and `EMAIL_FROM` uses it.
+- Hosting is on hold (Vercel can't verify Sri Lankan numbers; Netlify suggested). Don't restart a Cloudflare tunnel unless asked. Keep the GitHub repository private.
+
+## Two laptops (Mac and Dell, Windows)
+- GitHub is the shared copy. Start every session with `git pull`; commit and push at the end of each change. Never work on both laptops at the same time.
+- Both laptops use the same live Supabase database. Backups and database changes (`npm run backup`, `npm run db:push`) run on the Mac only.
+- `.env.local` is copied between laptops by USB stick only, never by chat, email or cloud.
+- Step-by-step guide for the owner: `docs/two-laptops.md`.
+
 ## Tech
 - Next.js (App Router, this version has breaking changes: read `node_modules/next/dist/docs/` first), TypeScript, Tailwind CSS v4, Supabase (Postgres, auth, private storage), Resend, Zod, Vitest, Playwright.
 - Row-level security on every table; check permissions on the server. Private files open through short-lived links, and every view is logged.
