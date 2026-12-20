@@ -1,0 +1,10 @@
+# Same line endings on the Mac and the Windows (Dell) laptop, so files never look changed for no reason.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
