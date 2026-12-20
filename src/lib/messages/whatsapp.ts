@@ -1,5 +1,5 @@
 import "server-only";
-import { isPublicUrl, isTestNumber, SITE_URL, waHoursOk, WA_TEST_SITE, type WaBlock } from "./wa-rules";
+import { isPublicUrl, isTestNumber, waHoursOk, type WaBlock } from "./wa-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 
@@ -23,9 +23,9 @@ export function waLink(phoneE164: string, text: string): string {
  */
 export function waSafeLink(url: string | number | undefined): string {
   if (typeof url !== "string") return "";
-  if (isPublicUrl(url)) return url;
-  // Test site only: keep links to this same test site so the owner can tap them on the Wi-Fi.
-  return WA_TEST_SITE && url.startsWith(`${SITE_URL}/`) ? url : "";
+  // Never a Wi-Fi or localhost link, even on the test site (audit 20 Dec 2026): demo numbers are
+  // blocked, so such a link would only ever go to a real number, where it looks like spam.
+  return isPublicUrl(url) ? url : "";
 }
 
 /** "Booking page: https://…", or nothing when there is no safe link. */

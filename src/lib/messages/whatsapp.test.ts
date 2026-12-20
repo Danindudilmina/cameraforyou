@@ -78,13 +78,13 @@ describe("one-tap WhatsApp links", () => {
 });
 
 describe("test site (home Wi-Fi, before launch)", () => {
-  it("allows any hour and keeps links to the test site, but never other unsafe links", async () => {
+  it("allows any hour, but never puts a Wi-Fi or localhost link in a message", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://192.168.8.112:3000");
     const w = await import("./whatsapp");
     expect(w.WA_TEST_SITE).toBe(true);
     expect(w.waHoursOk(new Date("2026-12-20T23:30:00+05:30"))).toBe(true);
-    expect(w.waSafeLink("http://192.168.8.112:3000/booking/CFY-AB12")).toBe("http://192.168.8.112:3000/booking/CFY-AB12");
+    expect(w.waSafeLink("http://192.168.8.112:3000/booking/CFY-AB12")).toBe("");
     expect(w.waSafeLink("http://192.168.1.5:3000/booking/CFY-AB12")).toBe("");
     expect(w.isTestNumber("+94770000006")).toBe(true);
   });

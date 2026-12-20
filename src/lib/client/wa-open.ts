@@ -1,8 +1,11 @@
 /*
- * Admin WhatsApp buttons (owner decision 20 Dec 2026): on a computer they open WhatsApp Web, on a
- * phone or tablet the WhatsApp app (WhatsApp Web doesn't work in phone browsers). Staff still press
- * send themselves: this only opens the chat with the message typed in, nothing is sent automatically.
+ * Admin WhatsApp buttons. On a phone or tablet they open the WhatsApp app. On a computer they no
+ * longer open WhatsApp Web (owner decision 20 Dec 2026, after two restrictions): they show a QR code
+ * to scan with the shop phone, so the chat opens in the WhatsApp app there. The business number stays
+ * on one device. Staff still press send themselves; nothing is sent automatically.
  */
+
+export const WA_PHONE_EVENT = "cfy-wa-on-phone";
 
 /** https://wa.me/94771234567?text=… → https://web.whatsapp.com/send?phone=94771234567&text=… */
 export function waWebUrl(href: string): string {
@@ -26,9 +29,18 @@ export function isComputer(ua: string, touchPoints: number): boolean {
   return true;
 }
 
-/** Call from a WhatsApp link's onClick: on a computer, opens WhatsApp Web in one reused tab instead. */
+/** Call from a WhatsApp link's onClick: on a computer, shows the "scan with your phone" sheet instead. */
 export function openWhatsApp(e: { preventDefault(): void }, href: string): void {
   if (typeof window === "undefined" || !isComputer(navigator.userAgent, navigator.maxTouchPoints ?? 0)) return;
   e.preventDefault();
-  window.open(waWebUrl(href), "cfy-whatsapp-web");
+  window.dispatchEvent(new CustomEvent(WA_PHONE_EVENT, { detail: href }));
+}
+
+/** The message typed into a wa.me link, for "Copy message". */
+export function waText(href: string): string {
+  try {
+    return new URL(href).searchParams.get("text") ?? "";
+  } catch {
+    return "";
+  }
 }

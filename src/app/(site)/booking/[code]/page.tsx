@@ -17,15 +17,7 @@ import { bookingUrl, siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { pendingSlip,
-  CUSTOMER_CANCELLABLE,
-  canViewBooking,
-  itemLines,
-  loadBooking,
-  paidAdvance,
-  refundIfCancelled,
-  type BookingStatus,
-} from "@/lib/booking/service";
+import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { ConfirmedLens } from "@/components/booking/LensRing";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -89,7 +81,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         ? fill(bt.next.awaiting_payment, { amount: formatRs(b.advance - paid), time: deadline ? formatDayTime(new Date(deadline)) : "" })
         : s === "confirmed"
           ? fill(bt.next.confirmed, { date: formatDayTime(new Date(b.pickupAt)), place: b.location.name, deposit: formatRs(b.depositTotal) })
-          : (bt.next as Record<string, string>)[s] ?? null;
+          : ((bt.next as Record<string, string>)[s] ?? null);
 
   const bank = settings.bank;
   const bankReady = Boolean(bank.account_number && bank.account_name && bank.bank);
@@ -116,8 +108,16 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
   // Customer-started chat first: we only send WhatsApp updates once their own message has reached us.
-  const waStart = who !== "staff" && !b.customer.isDemo && b.customer.whatsappOptIn && !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) && !(await waReady(b.customer.phone));
-  const counterQr = s === "confirmed" || s === "picked_up" ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }) : "";
+  const waStart =
+    who !== "staff" &&
+    !b.customer.isDemo &&
+    b.customer.whatsappOptIn &&
+    !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) &&
+    !(await waReady(b.customer.phone));
+  const counterQr =
+    s === "confirmed" || s === "picked_up"
+      ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
+      : "";
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
@@ -139,19 +139,26 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>
 
-      {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
-      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
-
+      {/* WhatsApp first: it's the customer's next step, above saving the link. */}
       {waStart && (
         <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
           <h2 className="font-semibold">{bt.waStartTitle}</h2>
           <p className="text-muted">{bt.waStartText}</p>
-          <ButtonLink href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))} variant="secondary" className="self-start">
+          {/* The next step once booked (WhatsApp audit, 20 Dec 2026): the customer starts the chat. Solid only when the page has no payment step. */}
+          <ButtonLink
+            href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))}
+            variant={s === "confirmed" ? "primary" : "secondary"}
+            size={s === "confirmed" ? "lg" : undefined}
+            className={s === "confirmed" ? "w-full" : "self-start"}
+          >
             <WhatsAppIcon className="size-5" />
             {bt.waStartButton}
           </ButtonLink>
         </section>
       )}
+
+      {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
+      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
 
       {s === "awaiting_payment" && sp.card === "1" && <PaymentWatch text={bt.card.checking} />}
       {s === "awaiting_payment" && cardReady && (
@@ -160,7 +167,10 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <p className="text-muted">{bt.card.intro}</p>
           <a
             href={`/booking/${b.code}/pay${kParam}`}
-            className={cn("flex min-h-13 items-center justify-center rounded-card px-4 font-semibold", bankReady ? "border-2 border-ink bg-surface text-ink hover:bg-off-white" : "bg-magenta text-white hover:bg-magenta-dark")}
+            className={cn(
+              "flex min-h-13 items-center justify-center rounded-card px-4 font-semibold",
+              bankReady ? "border-2 border-ink bg-surface text-ink hover:bg-off-white" : "bg-magenta text-white hover:bg-magenta-dark",
+            )}
           >
             {fill(bt.card.button, { amount: formatRs(b.advance - paid) })}
           </a>
@@ -231,7 +241,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         )}
       </section>
 
-      {ext && <p className="rounded-card border border-info/40 bg-info-tint p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>}
+      {ext && (
+        <p className="rounded-card border border-info/40 bg-info-tint p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>
+      )}
       {canExtend && <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} />}
 
       {(s === "returned" || s === "closed") && (depositBack.length > 0 || charges.length > 0) && (

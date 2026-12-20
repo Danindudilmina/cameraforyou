@@ -10,6 +10,7 @@ import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
 import { openWhatsApp } from "@/lib/client/wa-open";
 import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { MessagedUsButton } from "./MessagedUsButton";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa, whatsappOff } from "@/app/admin/(app)/bookings/wa-actions";
 
 /** A small text button, lined up with the text above it (no inner padding). */
@@ -63,10 +64,7 @@ export function WaQueue({
       {optedIn && waiting && phone && (
         <div className="flex flex-col gap-2 rounded-card border-l-4 border-warning bg-warning-tint p-3">
           <p className="text-sm font-medium text-warning">{t.blockNotYet}</p>
-          <Button variant="secondary" className="self-start" loading={busy} onClick={() => act(() => customerMessagedFirst(phone, code))}>
-            <Check aria-hidden className="size-5" />
-            {t.messagedUs}
-          </Button>
+          <MessagedUsButton phone={phone} busy={busy} onConfirm={() => act(() => customerMessagedFirst(phone, code))} />
         </div>
       )}
       {!optedIn ? (

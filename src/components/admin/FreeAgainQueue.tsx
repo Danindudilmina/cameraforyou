@@ -8,6 +8,7 @@ import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
 import { openWhatsApp } from "@/lib/client/wa-open";
 import { waHoursOk, WA_BLOCK_TEXT, type WaBlock } from "@/lib/messages/wa-rules";
+import { MessagedUsButton } from "./MessagedUsButton";
 import { customerMessagedFirst, markWaOpened, markWaSent, skipWa } from "@/app/admin/(app)/bookings/wa-actions";
 
 export type FreeAgainRow = { id: string; phone: string; body: string; href: string; opened: boolean; blocked?: WaBlock | null };
@@ -37,12 +38,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
             {r.blocked ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium text-warning">{q[WA_BLOCK_TEXT[r.blocked]]}</span>
-                {r.blocked === "notYet" && (
-                  <Button variant="secondary" loading={busy} onClick={() => act(() => customerMessagedFirst(r.phone))}>
-                    <Check aria-hidden className="size-5" />
-                    {q.messagedUs}
-                  </Button>
-                )}
+                {r.blocked === "notYet" && <MessagedUsButton phone={r.phone} busy={busy} onConfirm={() => act(() => customerMessagedFirst(r.phone))} />}
                 <button
                   type="button"
                   disabled={busy}
