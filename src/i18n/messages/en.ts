@@ -1656,7 +1656,8 @@ export const en = {
       phone: "WhatsApp number",
       phoneHelp: "e.g. 076 700 3456",
       email: "Email",
-      emailHelp: "For your receipt and booking updates.",
+      emailHelp: "We send your booking updates and receipts here.",
+      needEmail: "Welcome back. Add your email so we can send your booking updates.",
       whatsapp: "Send me booking updates on WhatsApp",
       whatsappHelp: "Only about this booking: confirmation, pickup and return. Reply STOP any time.",
       location: "Pickup at",
@@ -1666,8 +1667,7 @@ export const en = {
       errors: {
         name: "Enter your full name.",
         phone: "Enter a WhatsApp number like 076 700 3456.",
-        email: "Enter an email address like name@gmail.com, or leave it empty.",
-        reach: "Add an email, or tick WhatsApp updates, so we can reach you about this booking.",
+        email: "Enter an email address like name@gmail.com.",
         blocked: "We can't take this booking online. Please message us on WhatsApp.",
       },
     },
@@ -1859,7 +1859,7 @@ export const en = {
     details: {
       title: "Your details",
       newTitle: "New here?",
-      newText: "Sign up with your name and WhatsApp number, and booking is quicker next time. No password needed.",
+      newText: "Sign up with your name, WhatsApp number and email, and booking is quicker next time. No password needed.",
       signUp: "Sign up",
       signUpTitle: "Sign up",
       editTitle: "Change your details",

@@ -51,14 +51,16 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
  * goes straight on; a new one also asks for a name and email. Says only "known" or not: never a
  * name or any other detail of whoever owns the number.
  */
-export async function checkPhone(raw: string): Promise<{ ok: true; known: boolean } | { ok: false; error: string }> {
+export async function checkPhone(raw: string): Promise<{ ok: true; known: boolean; needsEmail: boolean } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
-  return { ok: true, known: Boolean(await findCustomerByPhone(phone)) };
+  const c = await findCustomerByPhone(phone);
+  // Email is required (owner, 20 Dec 2026): a returning customer without one is asked for it.
+  return { ok: true, known: Boolean(c), needsEmail: !c?.email };
 }
 
 /**
- * Details: WhatsApp number, and for a new customer their name, email (optional) and WhatsApp
+ * Details: WhatsApp number, and for a new customer their name, email (required, owner 20 Dec 2026) and WhatsApp
  * consent (unticked by default). Holds the gear and saves the booking on this phone. ID is checked
  * in person at pickup, so there is no ID step.
  */
@@ -70,16 +72,17 @@ export async function startCheckout(input: DetailsInput): Promise<Result> {
   const phone = normalizePhone(v.phone);
   if (!phone) return { ok: false, error: t.phone, field: "phone" };
 
+  const email = v.email.toLowerCase();
   let customer = await findCustomerByPhone(phone);
   if (customer) {
-    // Returning customer: only a newly ticked WhatsApp consent is added; nothing else changes.
-    if (v.whatsapp && !customer.whatsappOptIn) customer = await findOrCreateCustomer({ fullName: customer.fullName, phone, email: null, whatsapp: true });
+    // Returning customer: a missing email must be added; a newly ticked WhatsApp consent is added.
+    if (!customer.email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
+    if ((!customer.email && email) || (v.whatsapp && !customer.whatsappOptIn))
+      customer = await findOrCreateCustomer({ fullName: customer.fullName, phone, email: customer.email ? null : email, whatsapp: v.whatsapp || customer.whatsappOptIn });
   } else {
     if (v.fullName.length < 3) return { ok: false, error: t.name, field: "fullName" };
-    const email = v.email.toLowerCase();
-    if (email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
-    if (!email && !v.whatsapp) return { ok: false, error: t.reach, field: "whatsapp" };
-    customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email: email || null, whatsapp: v.whatsapp });
+    if (!isEmail(email)) return { ok: false, error: t.email, field: "email" };
+    customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email, whatsapp: v.whatsapp });
   }
   const r = await startBooking(customer, { purpose: v.purpose || null, note: v.note || null });
   if (!r.ok) return { ok: false, error: startError(r) };
@@ -101,7 +104,11 @@ export async function sendBooking(code: string, agreed: boolean, pay: PayChoice)
   const own = await ownHeldBooking(code);
   if (!own) return { ok: false, error: t.notice.generic };
   const r = await submitBooking(own.b, await getBookingSettings(), pay === "pickup" ? "pickup" : "now");
-  if (!r.ok) return { ok: false, error: r.reason === "expired" ? t.holdExpired : r.reason === "unavailable" ? fill(t.notice.unavailable, { name: own.b.items[0]?.name ?? "" }) : t.notice.generic };
+  if (!r.ok)
+    return {
+      ok: false,
+      error: r.reason === "expired" ? t.holdExpired : r.reason === "unavailable" ? fill(t.notice.unavailable, { name: own.b.items[0]?.name ?? "" }) : t.notice.generic,
+    };
   (await cookies()).delete(CART_COOKIE);
   redirect(`/booking/${code}?k=${bookingToken(own.b.id)}&done=1`);
 }

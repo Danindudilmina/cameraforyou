@@ -46,7 +46,7 @@ export function MyDetails() {
 
   const nameError = (x: string) => (x.trim().length < 3 ? errors.name : null);
   const phoneError = (x: string) => (normalizePhone(x) ? null : errors.phone);
-  const emailError = (x: string) => (!x.trim() || EMAIL.test(x.trim()) ? null : errors.email);
+  const emailError = (x: string) => (EMAIL.test(x.trim()) ? null : errors.email);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +92,6 @@ export function MyDetails() {
           />
           <TextField
             label={t.email}
-            optional
             type="email"
             inputMode="email"
             autoComplete="email"

@@ -15,16 +15,16 @@ type Form = Required<DetailsInput>;
 
 /**
  * Details step (owner decision, 19 Dec 2026): the WhatsApp number first. A number we know goes
- * straight to Review; a new one also asks for a name, optional email and WhatsApp consent
- * (unticked by default). What is typed is kept on this phone, so coming back never loses it.
+ * straight to Review; a new one also asks for a name, email (required, owner 20 Dec 2026) and
+ * WhatsApp consent (unticked by default). A known number with no email on file is asked for one. What is typed is kept on this phone, so coming back never loses it.
  */
 export function DetailsForm({ place }: { place: string }) {
   const t = useMessages().checkout;
   const d = t.details;
   const [v, setV] = useState<Form>({ fullName: "", phone: "", email: "", whatsapp: false, purpose: "", note: "" });
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
-  /** "phone": only the number so far. "new": a number we don't know yet, so more fields. */
-  const [stage, setStage] = useState<"phone" | "new">("phone");
+  /** "phone": only the number so far. "new": a number we don't know yet. "email": known, but no email yet. */
+  const [stage, setStage] = useState<"phone" | "new" | "email">("phone");
   const [pending, start] = useTransition();
 
   // Bring back what was typed before on this phone (after the first render, so server and browser match).
@@ -45,20 +45,29 @@ export function DetailsForm({ place }: { place: string }) {
       } catch {}
       return next;
     });
-    if (error?.field === k || (k === "whatsapp" && error?.field === "whatsapp") || (k === "email" && error?.field === "whatsapp")) setError(null);
+    if (error?.field === k) setError(null);
   };
 
   const fieldError = (f: string) => (error?.field === f ? error.text : null);
+
+  // Move to the field with the problem, so the message is never hidden below the screen edge.
+  useEffect(() => {
+    const el = error?.field ? document.querySelector<HTMLElement>(`form [aria-invalid="true"]`) : null;
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [error]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!normalizePhone(v.phone)) return setError({ text: d.errors.phone, field: "phone" });
+    if (stage !== "phone" && !EMAIL.test(v.email.trim())) return setError({ text: d.errors.email, field: "email" });
     start(async () => {
       if (stage === "phone") {
         const known = await checkPhone(v.phone);
         if (!known.ok) return setError({ text: known.error, field: "phone" });
         if (!known.known) return setStage("new");
+        if (known.needsEmail) return setStage("email");
       }
       const r = await startCheckout(v);
       if (!r.ok) setError({ text: r.error, field: r.field });
@@ -67,7 +76,7 @@ export function DetailsForm({ place }: { place: string }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <p className="text-muted">{stage === "phone" ? d.phoneFirst : d.newHere}</p>
+      <p className="text-muted">{stage === "phone" ? d.phoneFirst : stage === "email" ? d.needEmail : d.newHere}</p>
 
       <TextField
         label={d.phone}
@@ -76,40 +85,46 @@ export function DetailsForm({ place }: { place: string }) {
         inputMode="tel"
         autoComplete="tel"
         value={v.phone}
-        readOnly={stage === "new"}
+        readOnly={stage !== "phone"}
         onChange={(e) => set("phone", e.target.value)}
         validate={(x) => (normalizePhone(x) ? null : d.errors.phone)}
         error={fieldError("phone")}
       />
+      {stage !== "phone" && (
+        <button type="button" onClick={() => (setStage("phone"), setError(null))} className="-mt-2 flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+          {d.changeNumber}
+        </button>
+      )}
+      {stage === "new" && (
+        <TextField
+          label={d.name}
+          hint={d.nameHelp}
+          autoComplete="name"
+          autoFocus
+          value={v.fullName}
+          onChange={(e) => set("fullName", e.target.value)}
+          validate={(x) => (x.trim().length < 3 ? d.errors.name : null)}
+          error={fieldError("fullName")}
+        />
+      )}
+      {stage !== "phone" && (
+        <TextField
+          label={d.email}
+          hint={d.emailHelp}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus={stage === "email"}
+          value={v.email}
+          onChange={(e) => set("email", e.target.value)}
+          validate={(x) => (EMAIL.test(x.trim()) ? null : d.errors.email)}
+          error={fieldError("email")}
+        />
+      )}
       {stage === "new" && (
         <>
-          <button type="button" onClick={() => (setStage("phone"), setError(null))} className="-mt-2 flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-            {d.changeNumber}
-          </button>
-          <TextField
-            label={d.name}
-            hint={d.nameHelp}
-            autoComplete="name"
-            autoFocus
-            value={v.fullName}
-            onChange={(e) => set("fullName", e.target.value)}
-            validate={(x) => (x.trim().length < 3 ? d.errors.name : null)}
-            error={fieldError("fullName")}
-          />
-          <TextField
-            label={d.email}
-            hint={d.emailHelp}
-            optional
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={v.email}
-            onChange={(e) => set("email", e.target.value)}
-            validate={(x) => (!x.trim() || EMAIL.test(x.trim()) ? null : d.errors.email)}
-            error={fieldError("email")}
-          />
           <div className="flex flex-col">
             <Checkbox
               label={
