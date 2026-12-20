@@ -15,11 +15,25 @@ import { useDates } from "./DatesProvider";
 import { DatesSummary } from "./DatesSummary";
 import { useCart } from "./cart-store";
 import { cartCount } from "@/lib/booking/cart";
+import { whatsappLink } from "@/config/business";
+import { WhatsAppIcon } from "@/components/layout/icons";
 
 /** Product, cart and checkout pages show their own action bar, so the bottom nav steps aside (one bar at a time). */
 const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$|^\/cart$|^\/checkout/;
+/** Checkout is a focused form: no floating button over the fields (WhatsApp stays in the menu and footer). */
+const NO_WA_BUTTON = /^\/checkout/;
 
-export function SiteChrome({ hoursLabel, showKits = false, showFinder = false, children }: { hoursLabel: string; showKits?: boolean; showFinder?: boolean; children: React.ReactNode }) {
+export function SiteChrome({
+  hoursLabel,
+  showKits = false,
+  showFinder = false,
+  children,
+}: {
+  hoursLabel: string;
+  showKits?: boolean;
+  showFinder?: boolean;
+  children: React.ReactNode;
+}) {
   const t = useMessages();
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -41,12 +55,33 @@ export function SiteChrome({ hoursLabel, showKits = false, showFinder = false, c
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", onProductPage ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>
-        {children}
-      </div>
+      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", onProductPage ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>{children}</div>
       {!onProductPage && <BottomNav withBooking bookingCount={count} />}
+      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={onProductPage} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
+  );
+}
+
+/**
+ * Floating WhatsApp button (owner, 20 Dec 2026), in place of the header icon. Bottom right, above
+ * the bottom nav or the page's own action bar, so it never covers a main button. Black with a white
+ * icon (the one magenta button per view stays the page's main action); opens the free wa.me link.
+ */
+function WhatsAppButton({ raised }: { raised: boolean }) {
+  const t = useMessages();
+  return (
+    <a
+      href={whatsappLink()}
+      aria-label={t.nav.whatsapp}
+      className={cn(
+        "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6 md:bottom-6",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta",
+        raised ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(56px+16px+env(safe-area-inset-bottom))]",
+      )}
+    >
+      <WhatsAppIcon className="size-7" />
+    </a>
   );
 }
 

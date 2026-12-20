@@ -105,13 +105,6 @@ export function SiteHeader({
                 {desktopExtras}
               </div>
             )}
-            <a
-              href={whatsappLink()}
-              className={iconButton}
-              aria-label={t.nav.whatsapp}
-            >
-              <WhatsAppIcon className="size-6" />
-            </a>
             {onSearch && (
               <button
                 type="button"
