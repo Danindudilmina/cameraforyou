@@ -1,7 +1,8 @@
 "use client";
 
-/** A select that applies its filter as soon as it changes (the form still works without it). */
-export function AutoSubmitSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} onChange={(e) => e.currentTarget.form?.requestSubmit()} />;
-}
+import { Select } from "@/components/ui/Select";
 
+/** A dropdown that applies its filter as soon as it changes. */
+export function AutoSubmitSelect(props: Omit<React.ComponentProps<typeof Select>, "autoSubmit">) {
+  return <Select {...props} autoSubmit />;
+}

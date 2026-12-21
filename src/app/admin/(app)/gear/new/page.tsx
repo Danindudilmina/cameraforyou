@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { gearFormOptions } from "../options";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Add gear" };
@@ -20,7 +21,7 @@ export default async function NewGearPage() {
         {t.backToList}
       </Link>
       <h1 className="text-3xl font-bold">{t.newTitle}</h1>
-      <div className="max-w-2xl">
+      <Halves>
         <ProductForm
           categories={o.categories}
           brands={o.brands}
@@ -32,7 +33,7 @@ export default async function NewGearPage() {
             damageInfo: "", worksWith: [], popular: false, published: false,
           }}
         />
-      </div>
+      </Halves>
     </div>
   );
 }

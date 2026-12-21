@@ -12,6 +12,8 @@ import { archiveUnit, removeProductImage, saveProduct, saveUnit, setImageAlt, se
 import { uploadProductPhoto } from "@/components/admin/photo-upload";
 import { PhotosEditor, UnitsEditor, type PhotoItem, type UnitItem } from "@/components/admin/GearParts";
 import { fill } from "@/i18n/fill";
+import { ComboInput } from "@/components/ui/ComboInput";
+import { Select } from "@/components/ui/Select";
 
 const SHOOT = ["wedding", "portrait", "travel", "video", "wildlife", "events"] as const;
 
@@ -211,7 +213,7 @@ export function ProductForm({ value, categories, brands, otherProducts, location
     });
   };
 
-  const field = (k: keyof ProductFormValue, label: string, opts: { help?: string; mode?: "numeric" | "text"; area?: boolean; rows?: number; onBlur?: () => void; list?: string } = {}) => {
+  const field = (k: keyof ProductFormValue, label: string, opts: { help?: string; mode?: "numeric" | "text"; area?: boolean; rows?: number; onBlur?: () => void; options?: string[] } = {}) => {
     const err = errors[k];
     const common = {
       id: id(k),
@@ -233,8 +235,10 @@ export function ProductForm({ value, categories, brands, otherProducts, location
         )}
         {opts.area ? (
           <textarea {...common} rows={opts.rows ?? 4} className={cn(inputClass, "py-2")} />
+        ) : opts.options ? (
+          <ComboInput {...common} options={opts.options} onPick={(o) => set(k, o as never)} />
         ) : (
-          <input {...common} inputMode={opts.mode} list={opts.list} autoComplete="off" className={inputClass} />
+          <input {...common} inputMode={opts.mode} autoComplete="off" className={inputClass} />
         )}
         {err && (
           <p id={id(`${k}-err`)} className="text-sm font-medium text-danger">
@@ -271,20 +275,15 @@ export function ProductForm({ value, categories, brands, otherProducts, location
             <label htmlFor={id("categoryId")} className="font-medium">
               {f.category}
             </label>
-            <select id={id("categoryId")} value={v.categoryId} onChange={(e) => set("categoryId", e.target.value)} className={inputClass}>
+            <Select id={id("categoryId")} value={v.categoryId} onChange={(e) => set("categoryId", e.target.value)} className={inputClass}>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
-          {field("brandName", f.brand, { help: f.brandHelp, list: id("brands") })}
-          <datalist id={id("brands")}>
-            {brands.map((b) => (
-              <option key={b} value={b} />
-            ))}
-          </datalist>
+          {field("brandName", f.brand, { help: f.brandHelp, options: brands })}
           {field("summary", f.summary, { help: f.summaryHelp })}
           {field("mount", f.mount, { help: f.mountHelp })}
           {field("sensor", f.sensor, { help: f.sensorHelp })}

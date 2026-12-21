@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, ExternalLink, QrCode } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { productImageUrl } from "@/lib/supabase/public";
@@ -12,6 +12,7 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { ProductActions } from "@/components/admin/ProductActions";
 import { gearFormOptions } from "../options";
+import { halvesClass } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Edit gear" };
@@ -58,9 +59,20 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
       </div>
 
       {done === "1" && (
-        <p role="status" className="flex items-center gap-2 font-medium text-success">
+        <p role="status" className="flex flex-wrap items-center gap-2 font-medium text-success">
           <CircleCheck aria-hidden className="size-5 shrink-0" />
           {created ? t.newGear.created : t.newGear.saved}
+          {created && units.length > 0 && (
+            <a
+              href={`/admin/labels?units=${units.map((u) => u.id).join(",")}`}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-semibold text-ink hover:bg-off-white"
+            >
+              <QrCode aria-hidden className="size-5" />
+              {t.unitsSection.qrLabels}
+            </a>
+          )}
         </p>
       )}
       {done === "part" && (
@@ -70,7 +82,7 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={halvesClass}>
         <ProductForm
           key={formKey}
           locations={o.locations}

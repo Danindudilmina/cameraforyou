@@ -10,6 +10,7 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { formatDayTime } from "@/lib/format";
 import { addStaff, newSetupLink, removeStaff, type StaffState } from "@/app/admin/(app)/staff/actions";
+import { halvesClass } from "@/components/admin/Halves";
 
 export type StaffRow = { id: string; name: string; email: string; role: "owner" | "staff"; lastSignIn: string | null; ready: boolean };
 
@@ -102,13 +103,13 @@ export function StaffManager({ rows }: { rows: StaffRow[] }) {
   const t = useMessages().admin.staff;
   const [state, action, pending] = useActionState<StaffState, FormData>(addStaff, null);
   return (
-    <div className="flex flex-col gap-6">
-      <ul className="flex flex-col gap-3">
+    <div className={halvesClass}>
+      <ul className="flex min-w-0 flex-col gap-3">
         {rows.map((r) => (
           <Person key={r.id} row={r} />
         ))}
       </ul>
-      <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
+      <section className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-4">
         <h2 className="text-xl font-bold">{t.addTitle}</h2>
         <p className="text-muted">{t.addIntro}</p>
         <form action={action} className="flex flex-col gap-4">

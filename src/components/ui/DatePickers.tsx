@@ -12,6 +12,7 @@ import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { colomboDateKey } from "@/lib/format";
 import { addDays, daysBetween, shortDayLabel, type DateKey } from "@/lib/dates";
+import { Select } from "@/components/ui/Select";
 
 /*
  * Our own date and time fields, used everywhere instead of the browser's date boxes.
@@ -45,19 +46,19 @@ export function TimeSelect({ label, value, onChange, disabled }: { label: string
   const list = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;
   return (
     <FieldShell id={id} label={label}>
-      <select
+      <Select
         id={id}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.currentTarget.value)}
-        className={cn(inputClass, "appearance-none bg-[url(/icons/chevron-down.svg)] bg-[length:20px] bg-[right_12px_center] bg-no-repeat pr-10 tabular")}
+        className="tabular"
       >
         {list.map((t) => (
           <option key={t} value={t}>
             {timeLabel(t)}
           </option>
         ))}
-      </select>
+      </Select>
     </FieldShell>
   );
 }

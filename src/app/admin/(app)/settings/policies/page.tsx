@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { PolicyEditor } from "./PolicyEditor";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Policies" };
@@ -25,21 +26,23 @@ export default async function PoliciesPage() {
       </Link>
       <h1 className="text-3xl font-bold">{a.title}</h1>
       <p className="text-muted">{a.intro}</p>
-      {KINDS.map((k) => {
-        const latest = (data ?? []).find((p) => p.kind === k);
-        return (
-          <PolicyEditor
-            key={k}
-            kind={k}
-            title={t.policies.titles[k]}
-            path={PATHS[k]}
-            version={latest?.version ?? 0}
-            body={latest?.body_md ?? ""}
-            draft={latest?.is_draft ?? true}
-            placeholders={k === "privacy" ? a.idDaysHint : k === "cancellation" ? a.rulesHint : null}
-          />
-        );
-      })}
+      <Halves>
+        {KINDS.map((k) => {
+          const latest = (data ?? []).find((p) => p.kind === k);
+          return (
+            <PolicyEditor
+              key={k}
+              kind={k}
+              title={t.policies.titles[k]}
+              path={PATHS[k]}
+              version={latest?.version ?? 0}
+              body={latest?.body_md ?? ""}
+              draft={latest?.is_draft ?? true}
+              placeholders={k === "privacy" ? a.idDaysHint : k === "cancellation" ? a.rulesHint : null}
+            />
+          );
+        })}
+      </Halves>
     </div>
   );
 }

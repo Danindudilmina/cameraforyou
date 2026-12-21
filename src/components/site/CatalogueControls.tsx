@@ -12,6 +12,7 @@ import { fill, plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { activeFilterCount, applyFilters, filtersToSearch, sortKeys, type Availability, type CatalogueProduct, type Filters, type SortKey } from "@/lib/catalogue/search";
 import { shootTypeKeys } from "./ShootTypeRow";
+import { Select } from "@/components/ui/Select";
 
 export type Facets = {
   brands: { slug: string; name: string }[];
@@ -111,13 +112,13 @@ export function CatalogueSortSelect(props: Props) {
       <label htmlFor={id} className="whitespace-nowrap text-muted">
         {t.catalogue.sortTitle}
       </label>
-      <select id={id} className={cn(inputClass, "w-auto min-w-52")} value={props.sort} onChange={(e) => apply(props.filters, e.target.value as SortKey)}>
+      <Select id={id} className={cn(inputClass, "w-auto min-w-52")} value={props.sort} onChange={(e) => apply(props.filters, e.target.value as SortKey)}>
         {sortKeys.map((k) => (
           <option key={k} value={k}>
             {t.catalogue.sortOptions[k]}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

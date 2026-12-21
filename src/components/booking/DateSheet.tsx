@@ -13,6 +13,7 @@ import { shortDayLabel, type DateKey } from "@/lib/dates";
 import { colomboDateTime } from "@/lib/format";
 import { chargedDays } from "@/lib/rental-days";
 import { defaultTime } from "@/lib/catalogue/dates";
+import { Select } from "@/components/ui/Select";
 
 export type BookingDates = { start: DateKey; end: DateKey; pickupMinutes: number; returnMinutes: number };
 
@@ -127,25 +128,25 @@ export default function DateSheet({
               <label htmlFor={pickupId} className="text-sm font-medium">
                 {tc.pickupTime}
               </label>
-              <select id={pickupId} className={cn(inputClass, "min-h-11")} value={pickupMin} onChange={(e) => setPickupMin(Number(e.target.value))}>
+              <Select id={pickupId} className={cn(inputClass, "min-h-11")} value={pickupMin} onChange={(e) => setPickupMin(Number(e.target.value))}>
                 {times.map((m) => (
                   <option key={m} value={m}>
                     {timeLabel(m)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={returnId} className="text-sm font-medium">
                 {tc.returnTime}
               </label>
-              <select id={returnId} className={cn(inputClass, "min-h-11")} value={returnMin} onChange={(e) => setReturnMin(Number(e.target.value))}>
+              <Select id={returnId} className={cn(inputClass, "min-h-11")} value={returnMin} onChange={(e) => setReturnMin(Number(e.target.value))}>
                 {times.map((m) => (
                   <option key={m} value={m}>
                     {timeLabel(m)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <Button

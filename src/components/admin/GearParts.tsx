@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Camera, ImagePlus, Plus, QrCode, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, ImagePlus, Plus, QrCode, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { DateField } from "@/components/ui/DatePickers";
@@ -14,6 +14,7 @@ import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { newId } from "@/lib/new-id";
 import { autoFrame } from "@/components/admin/photo-upload";
+import { Select } from "@/components/ui/Select";
 
 /*
  * Photos and units inside the one gear form. Nothing is saved here: the form's single Save button
@@ -183,8 +184,9 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
                   <Button variant="secondary" aria-label={t.photos.moveDown} disabled={disabled || i === kept.length - 1} onClick={() => move(p.key, 1)}>
                     <ArrowDown aria-hidden className="size-5" />
                   </Button>
-                  <Button variant="danger" className="ml-auto" aria-label={t.photos.remove} disabled={disabled} onClick={() => drop(p)}>
-                    <X aria-hidden className="size-5" />
+                  <Button variant="danger" className="ml-auto" disabled={disabled} onClick={() => drop(p)}>
+                    <Trash2 aria-hidden className="size-5" />
+                    {t.newGear.removeUnit}
                   </Button>
                 </div>
               </div>
@@ -221,6 +223,8 @@ export function UnitsEditor({
   const t = useMessages().admin.gear;
   const u = t.unitsSection;
   const today = useToday();
+  // Saved units of this gear: their labels open in a new tab (owner, 22 Dec 2026).
+  const saved = units.filter((x) => x.id && !x.remove).map((x) => x.id!);
   const set = <K extends keyof UnitItem>(key: string, k: K, val: UnitItem[K]) => setUnits((x) => x.map((y) => (y.key === key ? { ...y, [k]: val } : y)));
   const blank = (): UnitItem => ({ key: newId(), serial: "", label: "", locationId: units[units.length - 1]?.locationId ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
 
@@ -242,7 +246,7 @@ export function UnitsEditor({
                   {t.newGear.undo}
                 </Button>
               ) : (
-                <Button variant="ghost" disabled={disabled} onClick={() => (x.id ? set(x.key, "remove", true) : setUnits((all) => all.filter((y) => y.key !== x.key)))}>
+                <Button variant="danger" disabled={disabled} onClick={() => (x.id ? set(x.key, "remove", true) : setUnits((all) => all.filter((y) => y.key !== x.key)))}>
                   <Trash2 aria-hidden className="size-5" />
                   {t.newGear.removeUnit}
                 </Button>
@@ -258,13 +262,13 @@ export function UnitsEditor({
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-medium">{u.location}</span>
-                  <select className={inputClass} value={x.locationId} onChange={(e) => set(x.key, "locationId", e.target.value)}>
+                  <Select className={inputClass} value={x.locationId} onChange={(e) => set(x.key, "locationId", e.target.value)}>
                     {locations.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <details className="group">
                   <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-4">{t.newGear.moreDetails}</summary>
@@ -276,13 +280,13 @@ export function UnitsEditor({
                     </label>
                     <label className="flex flex-col gap-1">
                       <span className="font-medium">{u.condition}</span>
-                      <select className={inputClass} value={x.condition} onChange={(e) => set(x.key, "condition", e.target.value as UnitItem["condition"])}>
+                      <Select className={inputClass} value={x.condition} onChange={(e) => set(x.key, "condition", e.target.value as UnitItem["condition"])}>
                         {CONDITIONS.map((c) => (
                           <option key={c} value={c}>
                             {u.conditions[c]}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                     <DateField label={u.purchaseDate} optional value={x.purchaseDate} onChange={(d) => set(x.key, "purchaseDate", d)} min={today && addDays(today, -365 * 5)} max={today} />
                     <label className="flex flex-col gap-1">
@@ -301,7 +305,7 @@ export function UnitsEditor({
                     <Link href={`/admin/units/${x.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
                       {u.history}
                     </Link>
-                    <a href={`/admin/labels?unit=${x.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                    <a href={`/admin/labels?unit=${x.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
                       <QrCode aria-hidden className="size-5" />
                       {u.qrLabel}
                     </a>
@@ -313,10 +317,23 @@ export function UnitsEditor({
         ))}
       </ul>
       {units.filter((x) => !x.remove).length === 0 && <StatusLabel tone="danger">{u.none}</StatusLabel>}
-      <Button variant="secondary" className="self-start" disabled={disabled || units.length >= 30} onClick={() => setUnits((x) => [...x, blank()])}>
-        <Plus aria-hidden className="size-5" />
-        {t.newGear.addUnit}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={disabled || units.length >= 30} onClick={() => setUnits((x) => [...x, blank()])}>
+          <Plus aria-hidden className="size-5" />
+          {t.newGear.addUnit}
+        </Button>
+        {saved.length > 0 && (
+          <a
+            href={`/admin/labels?units=${saved.join(",")}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-12 items-center gap-2 rounded-card border border-line px-4 font-semibold hover:bg-off-white"
+          >
+            <QrCode aria-hidden className="size-5" />
+            {u.qrLabels}
+          </a>
+        )}
+      </div>
       {error && (
         <p role="alert" className="font-medium text-danger">
           {error}

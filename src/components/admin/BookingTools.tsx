@@ -89,14 +89,17 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
   if (!options.length) return <p className="text-sm text-muted">{x.noOtherUnit}</p>;
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-      <SelectField label={x.swapTo} value={to} onChange={(e) => setTo(e.currentTarget.value)}>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </SelectField>
-      <Button variant="secondary" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to))}>
+      {/* The list takes the spare width and cuts long names short; the button keeps its one line. */}
+      <div className="min-w-0 flex-1">
+        <SelectField label={x.swapTo} value={to} onChange={(e) => setTo(e.currentTarget.value)}>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+      <Button variant="secondary" className="shrink-0 whitespace-nowrap" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to))}>
         {x.swap}
       </Button>
       {err}
@@ -143,7 +146,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-ink p-3">
+    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
       {pickupLocked ? (
         <DateTimeField label={x.newReturn} value={r} min={p.slice(0, 10)} onChange={(v) => { setR(v); check(p, v); }} />
       ) : (
@@ -177,7 +180,7 @@ export function DiscountForm({ code }: { code: string }) {
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-ink p-3">
+    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
       <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
       <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
       <Button className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>

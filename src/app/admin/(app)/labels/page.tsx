@@ -9,6 +9,10 @@ import { LabelPicker } from "@/components/admin/LabelPicker";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 
 export const instant = false;
+
+function daysAgoIso(days: number): string {
+  return new Date(Date.now() - days * 864e5).toISOString();
+}
 export const metadata: Metadata = { title: "QR labels" };
 
 /** Choose units and print their QR labels (one, or an A4 sheet), with a test label first. */
@@ -16,14 +20,27 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   await requireStaff(["owner", "staff"]);
   const t = getMessages().admin.labels;
   const sp = await searchParams;
-  const pre = typeof sp.unit === "string" ? sp.unit : null;
+  // Units sent from the gear form (?unit= or ?units=a,b) are the new ones; with none, units added in the last 7 days.
+  const asked = [sp.unit, sp.units].flatMap((v) => (typeof v === "string" ? v.split(",") : [])).filter((v) => /^[0-9a-f-]{36}$/.test(v));
   const { data } = await createAdminClient()
     .from("units")
-    .select("id, short_code, serial_number, label, is_demo, products (name)")
+    .select("id, short_code, serial_number, label, is_demo, created_at, products (name)")
     .is("archived_at", null)
     .is("lost_at", null)
-    .order("short_code");
-  const units = (data ?? []).map((u) => ({ id: u.id as string, shortCode: u.short_code as string, name: one(u.products as unknown as { name: string } | null)?.name ?? "", detail: [u.label, u.serial_number].filter(Boolean).join(" · "), demo: Boolean(u.is_demo) }));
+    .order("created_at", { ascending: false });
+  const all = (data ?? []).map((u) => ({
+    id: u.id as string,
+    shortCode: u.short_code as string,
+    name: one(u.products as unknown as { name: string } | null)?.name ?? "",
+    detail: [u.label, u.serial_number].filter(Boolean).join(" · "),
+    demo: Boolean(u.is_demo),
+    createdAt: u.created_at as string,
+  }));
+  const weekAgo = daysAgoIso(7);
+  const isNew = (u: (typeof all)[number]) => (asked.length ? asked.includes(u.id) : u.createdAt >= weekAgo);
+  const byCode = (a: { shortCode: string }, b: { shortCode: string }) => a.shortCode.localeCompare(b.shortCode);
+  const fresh = all.filter(isNew).sort(byCode);
+  const recent = all.filter((u) => !isNew(u));
   const { final } = labelMode();
   return (
     <div className="flex flex-col gap-5">
@@ -34,7 +51,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
           {final ? t.finalMode : t.testMode}
         </StatusLabel>
       </div>
-      <LabelPicker units={units} preselected={pre} perSheet={{ standard: sheetGrid("standard").perPage, small: sheetGrid("small").perPage }} />
+      <LabelPicker fresh={fresh} recent={recent} preselect={asked.length > 0} perSheet={{ standard: sheetGrid("standard").perPage, small: sheetGrid("small").perPage }} />
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{t.whereTitle}</h2>
         <ul className="ml-5 list-disc">

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, Phone } from "lucide-react";
+import { ArrowLeft, Banknote, Check, CircleCheck, FileText, Phone } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
@@ -159,15 +160,23 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           {done}
         </p>
       )}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">
-          {b.customer.fullName} <span className="tracking-wide text-muted">{b.code}</span>
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
-          <StatusLabel tone="neutral">{b.location.name}</StatusLabel>
-          {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
+      {/* Header: who and what state on the left; the one main action on the right (full width on phones). */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className="text-3xl font-bold break-words">
+            {b.customer.fullName} <span className="tracking-wide text-muted">{b.code}</span>
+          </h1>
+          <div className="flex flex-wrap gap-2">
+            <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
+            <StatusLabel tone="neutral">{b.location.name}</StatusLabel>
+            {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
+          </div>
         </div>
+        {main && (
+          <ButtonLink href={main.href} size="lg" className="md:w-auto md:shrink-0 md:px-10">
+            {main.label}
+          </ButtonLink>
+        )}
       </div>
       {stillOut.length > 0 && (
         <p role="status" className="rounded-card border border-danger/30 bg-danger-tint p-3 font-semibold text-danger">
@@ -175,196 +184,232 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         </p>
       )}
       {b.status === "returned" && main && <p className="text-muted">{t.admin.scan.inspectLater}</p>}
-      {main && (
-        <ButtonLink href={main.href} size="lg" className="md:max-w-sm">
-          {main.label}
-        </ButtonLink>
+      <BookingDecisions
+        code={b.code}
+        status={b.status}
+        isOwner={isOwner}
+        id={id}
+        idVerified={b.customer.verification === "verified"}
+        slip={slip ? { amount: formatRs(slip.amount), url: slipUrl, isPdf: Boolean(slip.slipPath?.endsWith(".pdf")) } : null}
+      />
+      {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}
+      {ext && (
+        <section id="extension" className="flex flex-col gap-2 rounded-card border-2 border-info/40 bg-surface p-4">
+          <h2 className="font-semibold">{x.extensionTitle}</h2>
+          <p>{fill(x.extensionAsk, { when: formatDayTime(new Date(ext.new_return_at)), days: ext.extra_days, fee: formatRs(ext.extra_fee) })}</p>
+          {ext.customer_note && <p className="text-muted">{ext.customer_note}</p>}
+          {isOwner && <ExtensionDecision code={b.code} requestId={ext.id} />}
+        </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
-          <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-            <h2 className="font-semibold">{a.customer}</h2>
-            <p className="break-all">{b.customer.email ?? a.noEmail}</p>
-            <p className="text-sm text-muted">{b.customer.whatsappOptIn ? a.waYes : a.waNo}</p>
-            <div className="flex flex-wrap gap-2">
-              <a href={`tel:${b.customer.phone}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
-                <Phone aria-hidden className="size-5" />
-                {a.call} {displayPhone(b.customer.phone)}
-              </a>
-            </div>
-            {b.customer.whatsappOptIn && quickBlock && quickBlock !== "notYet" && (
-              <p className="text-sm font-medium text-warning">{t.admin.waQueue.blockDemo}</p>
-            )}
-            {wa.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <span className="text-sm text-muted">{x.whatsappTitle}</span>
-                <WaQuickLinks code={b.code} choices={wa} />
-              </div>
-            )}
-            {extra?.purpose && (
-              <p>
-                <span className="text-muted">{a.purpose}:</span> {extra.purpose}
-              </p>
-            )}
-            {extra?.customer_note && (
-              <p>
-                <span className="text-muted">{a.note}:</span> {extra.customer_note}
-              </p>
-            )}
-          </section>
-          <WaQueue
-            rows={waRows}
-            customerId={b.customer.id}
-            code={b.code}
-            optedIn={b.customer.whatsappOptIn}
-            phone={b.customer.phone}
-            waiting={!b.customer.isDemo && quickBlock === "notYet"}
-          />
+      {/* Money still to collect, kept prominent (owner, 22 Dec 2026). */}
+      {["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up", "returned"].includes(b.status) &&
+        (money.rentalOwed > 0 ? (
+          <a
+            href="#money"
+            className="flex items-start gap-3 rounded-card border-l-4 border-warning bg-warning-tint p-4 text-warning hover:opacity-90"
+          >
+            <Banknote aria-hidden className="mt-0.5 size-6 shrink-0" />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-xl font-bold tabular">{fill(x.owedTitle, { amount: formatRs(money.rentalOwed) })}</span>
+              {["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(b.status) && b.depositTotal > 0 && (
+                <span className="tabular">{fill(x.owedDeposit, { amount: formatRs(b.depositTotal) })}</span>
+              )}
+              <span className="font-medium underline underline-offset-4">{x.seeMoney}</span>
+            </span>
+          </a>
+        ) : (
+          <p className="flex items-center gap-2 rounded-card border-l-4 border-success bg-success-tint p-3 font-semibold text-success">
+            <CircleCheck aria-hidden className="size-5 shrink-0" />
+            {x.paidInFull}
+          </p>
+        ))}
 
-          <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-            <ul className="font-semibold">
-              {itemLines(b).map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-            <p className="tabular">
-              {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
-            </p>
-            <div className="flex flex-col gap-2 border-t border-line pt-3">
-              <h3 className="font-semibold">{x.units}</h3>
-              {b.items.map((i) => (
-                <div key={i.id} className="flex flex-col gap-1">
-                  <span className="tabular">
-                    {i.name} · {i.unitLabel ? `${i.unitLabel} · ` : ""}
-                    {i.serial ?? t.admin.today.unitNotSet}
-                    {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
+      {/* Key facts at a glance. */}
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-4">
+        {[
+          [t.calendar.pickup, formatDayTime(new Date(b.pickupAt))],
+          [t.calendar.return, formatDayTime(new Date(b.returnAt))],
+          [t.admin.counter.rentalOwed, formatRs(money.rentalOwed)],
+          [t.admin.counter.deposit, formatRs(b.depositTotal)],
+        ].map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-0.5 bg-surface p-3">
+            <dt className="text-sm text-muted">{k}</dt>
+            <dd className={cn("font-semibold tabular", k === t.admin.counter.rentalOwed && money.rentalOwed > 0 && "text-warning")}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* Two independent columns on tablet/computer (no empty gaps under short cards); one column on phones. */}
+      <div className="grid gap-5 md:grid-cols-2 md:items-start">
+        <div className="flex min-w-0 flex-col gap-5">
+            <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{a.customer}</h2>
+              <p className="break-all">{b.customer.email ?? a.noEmail}</p>
+              <p className="text-sm text-muted">{b.customer.whatsappOptIn ? a.waYes : a.waNo}</p>
+              <div className="flex flex-wrap gap-2">
+                <a href={`tel:${b.customer.phone}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                  <Phone aria-hidden className="size-5" />
+                  {a.call} {displayPhone(b.customer.phone)}
+                </a>
+                {wa.length > 0 && <WaQuickLinks code={b.code} choices={wa} />}
+              </div>
+              {b.customer.whatsappOptIn && quickBlock && quickBlock !== "notYet" && (
+                <p className="text-sm font-medium text-warning">{t.admin.waQueue.blockDemo}</p>
+              )}
+              {extra?.purpose && (
+                <p>
+                  <span className="text-muted">{a.purpose}:</span> {extra.purpose}
+                </p>
+              )}
+              {extra?.customer_note && (
+                <p>
+                  <span className="text-muted">{a.note}:</span> {extra.customer_note}
+                </p>
+              )}
+            </section>
+
+            <WaQueue
+              rows={waRows}
+              customerId={b.customer.id}
+              code={b.code}
+              optedIn={b.customer.whatsappOptIn}
+              phone={b.customer.phone}
+              waiting={!b.customer.isDemo && quickBlock === "notYet"}
+            />
+
+            <section id="money" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{t.admin.money.title}</h2>
+              <MoneySummary
+                days={b.chargedDays}
+                rentalFee={b.rentalFee}
+                discount={b.discount}
+                advance={b.advance}
+                advancePercent={settings.advance.percent}
+                depositTotal={b.depositTotal}
+                coupon={b.coupon}
+                paid={paidAdvance(b)}
+              />
+              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3 tabular">
+                <dt>{t.admin.counter.rentalOwed}</dt>
+                <dd className="text-right">{formatRs(money.rentalOwed)}</dd>
+                <dt>{t.admin.counter.depositHeld}</dt>
+                <dd className="text-right">{formatRs(money.depositHeld)}</dd>
+              </dl>
+              {owedBack.map((p) => (
+                <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-info-tint p-3">
+                  <span className="font-semibold">
+                    {fill(t.admin.money.sendBack, { amount: formatRs(p.amount) })} · {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? p.method}
                   </span>
-                  {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                  <MoneySentButton code={b.code} paymentId={p.id} label={t.admin.money.markSent} />
                 </div>
               ))}
-            </div>
-            {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
-              <div className="flex flex-col gap-2 border-t border-line pt-3">
-                <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
-                {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
-              </div>
-            )}
-          </section>
-
-          {ext && (
-            <section id="extension" className="flex flex-col gap-2 rounded-card border-2 border-info/40 bg-surface p-4">
-              <h2 className="font-semibold">{x.extensionTitle}</h2>
-              <p>{fill(x.extensionAsk, { when: formatDayTime(new Date(ext.new_return_at)), days: ext.extra_days, fee: formatRs(ext.extra_fee) })}</p>
-              {ext.customer_note && <p className="text-muted">{ext.customer_note}</p>}
-              {isOwner && <ExtensionDecision code={b.code} requestId={ext.id} />}
+              {agreementUrl && (
+                <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+                  <FileText aria-hidden className="size-5" />
+                  {t.admin.counter.agreement}
+                </a>
+              )}
             </section>
-          )}
-
-          <section id="money" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-            <h2 className="font-semibold">{t.admin.money.title}</h2>
-            <MoneySummary
-              days={b.chargedDays}
-              rentalFee={b.rentalFee}
-              discount={b.discount}
-              advance={b.advance}
-              advancePercent={settings.advance.percent}
-              depositTotal={b.depositTotal}
-              coupon={b.coupon}
-              paid={paidAdvance(b)}
-            />
-            <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3 tabular">
-              <dt>{t.admin.counter.rentalOwed}</dt>
-              <dd className="text-right">{formatRs(money.rentalOwed)}</dd>
-              <dt>{t.admin.counter.depositHeld}</dt>
-              <dd className="text-right">{formatRs(money.depositHeld)}</dd>
-            </dl>
-            {owedBack.map((p) => (
-              <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-info-tint p-3">
-                <span className="font-semibold">
-                  {fill(t.admin.money.sendBack, { amount: formatRs(p.amount) })} · {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? p.method}
-                </span>
-                <MoneySentButton code={b.code} paymentId={p.id} label={t.admin.money.markSent} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5">
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <ul className="font-semibold">
+                {itemLines(b).map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <h3 className="font-semibold">{x.units}</h3>
+                {b.items.map((i) => (
+                  <div key={i.id} className="flex flex-col gap-1">
+                    <span className="tabular">
+                      {i.name} · {i.unitLabel ? `${i.unitLabel} · ` : ""}
+                      {i.serial ?? t.admin.today.unitNotSet}
+                      {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
+                    </span>
+                    {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                  </div>
+                ))}
               </div>
-            ))}
-            {agreementUrl && (
-              <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-                <FileText aria-hidden className="size-5" />
-                {t.admin.counter.agreement}
-              </a>
-            )}
-          </section>
+              {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
+                  {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
+                </div>
+              )}
+            </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">{a.payments}</h2>
-            {b.payments.length === 0 ? (
-              <p className="text-muted">{a.noPayments}</p>
-            ) : (
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{a.payments}</h2>
+              {b.payments.length === 0 ? (
+                <p className="text-muted">{a.noPayments}</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {b.payments.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
+                      <span>
+                        {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
+                      </span>
+                      <span className="flex items-center gap-2 tabular">
+                        {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{t.booking.timeline}</h2>
+              {/* A proper timeline: a dot on a line for each step, newest step ringed (the lens ring = progress). */}
+              <ol className="flex flex-col">
+                {b.events.map((e, i) => {
+                  const last = i === b.events.length - 1;
+                  return (
+                    <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+                      {!last && <span aria-hidden className="absolute top-5 bottom-0 left-[9px] w-0.5 bg-line" />}
+                      <span
+                        aria-hidden
+                        className={cn("relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", last ? "border-2 border-magenta bg-surface" : "bg-ink")}
+                      >
+                        {last ? <span className="size-2 rounded-full bg-magenta" /> : <Check className="size-3 text-surface" strokeWidth={3} />}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className={cn("font-medium", last && "font-semibold")}>{t.booking.events[e.toStatus]}</span>
+                        <span className="text-sm text-muted tabular">
+                          {formatDayTime(new Date(e.createdAt))}
+                          {e.reason ? ` · ${e.reason}` : ""}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{x.messages}</h2>
               <ul className="flex flex-col gap-1">
-                {b.payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
-                    <span>
-                      {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
+                {emails.map((m) => (
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{m.subject ?? m.template}</span>
+                      <span className="text-sm text-muted tabular">
+                        {formatDayTime(new Date(m.created_at))} · {m.status === "sent" ? x.sentOk : m.status === "failed" ? x.failed : x.queued}
+                      </span>
                     </span>
-                    <span className="flex items-center gap-2 tabular">
-                      {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>
-                    </span>
+                    {m.body && <ResendButton code={b.code} logId={m.id} />}
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-
-          <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
-
-          <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">{t.booking.timeline}</h2>
-            <ol className="flex flex-col gap-2 border-l-2 border-line pl-4">
-              {b.events.map((e, i) => (
-                <li key={i} className="flex flex-col">
-                  <span className="font-medium">{t.booking.events[e.toStatus]}</span>
-                  <span className="text-sm text-muted tabular">
-                    {formatDayTime(new Date(e.createdAt))}
-                    {e.reason ? ` · ${e.reason}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <h2 className="font-semibold">{x.messages}</h2>
-            <ul className="flex flex-col gap-1">
-              {emails.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{m.subject ?? m.template}</span>
-                    <span className="text-sm text-muted tabular">
-                      {formatDayTime(new Date(m.created_at))} · {m.status === "sent" ? x.sentOk : m.status === "failed" ? x.failed : x.queued}
-                    </span>
-                  </span>
-                  {m.body && <ResendButton code={b.code} logId={m.id} />}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <a href={bookingUrl(b.code, b.id)} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-            {a.openCustomerView}
-          </a>
-        </div>
-
-        <div className="flex flex-col gap-5">
-          <BookingDecisions
-            code={b.code}
-            status={b.status}
-            isOwner={isOwner}
-            id={id}
-            idVerified={b.customer.verification === "verified"}
-            slip={slip ? { amount: formatRs(slip.amount), url: slipUrl, isPdf: Boolean(slip.slipPath?.endsWith(".pdf")) } : null}
-          />
-          {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}
+            </section>
         </div>
       </div>
+      <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
+      <a href={bookingUrl(b.code, b.id)} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+        {a.openCustomerView}
+      </a>
     </div>
   );
 }

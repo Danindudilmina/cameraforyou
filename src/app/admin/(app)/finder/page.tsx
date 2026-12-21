@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readFinderRules } from "@/lib/finder";
 import { getMessages } from "@/i18n";
 import { FinderRulesForm } from "@/components/admin/FinderRulesForm";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Gear finder" };
@@ -32,7 +33,9 @@ export default async function AdminFinderPage() {
           <ExternalLink aria-hidden className="size-4" />
         </Link>
       </div>
-      <FinderRulesForm initial={readFinderRules(row?.value)} gear={(products ?? []).map((p) => ({ id: p.id, name: p.name, tagged: p.shoot_types ?? [] }))} />
+      <Halves>
+        <FinderRulesForm initial={readFinderRules(row?.value)} gear={(products ?? []).map((p) => ({ id: p.id, name: p.name, tagged: p.shoot_types ?? [] }))} />
+      </Halves>
     </div>
   );
 }

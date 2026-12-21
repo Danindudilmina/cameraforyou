@@ -11,6 +11,7 @@ import { SiteChrome } from "@/components/site/SiteChrome";
 import { Wordmark } from "@/components/brand/Logo";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { Mail, MapPin, Phone } from "lucide-react";
+import { Splash } from "@/components/site/Splash";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const t = getMessages();
@@ -21,6 +22,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   return (
     <DatesProvider rules={settings.rules} rulesByPlace={settings.rulesByPlace} graceHours={settings.graceHours} places={places}>
       <SiteChrome hoursLabel={hours} showKits={showKits} showFinder={features.gear_finder}>
+        <Splash />
         <main id="main" className="flex-1">
           {children}
         </main>

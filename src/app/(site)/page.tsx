@@ -80,14 +80,14 @@ export default async function Home() {
           <h2 id="h-categories" className="text-2xl font-bold">
             {t.home.categories}
           </h2>
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <ul className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4">
             {catalogue.categories.map((c) => {
               const Icon = categoryIcons[c.slug] ?? Camera;
               return (
                 <li key={c.slug}>
                   <Link
                     href={`/gear/${c.slug}`}
-                    className="flex min-h-24 flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4 font-semibold outline-2 outline-transparent hover:outline-magenta"
+                    className="flex h-full min-h-24 flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4 font-semibold outline-2 outline-transparent hover:outline-magenta"
                   >
                     <Icon aria-hidden className="size-7 text-ink" strokeWidth={1.75} />
                     <span className="leading-snug">{c.name}</span>

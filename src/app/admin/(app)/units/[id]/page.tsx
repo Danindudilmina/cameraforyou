@@ -12,6 +12,7 @@ import { fill, plural } from "@/i18n/fill";
 import { parseRange } from "@/lib/booking/range";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { UnitLabelTools } from "@/components/admin/UnitLabelTools";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Unit" };
@@ -57,91 +58,103 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
           {fill(u.serial, { serial: unit.serial_number })}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {current ? (
-          <StatusLabel tone={current.kind === "maintenance" ? "info" : "neutral"}>
-            {u.now}: {t.calendar.kinds[current.kind]} {current.code ?? ""}
-          </StatusLabel>
-        ) : (
-          <StatusLabel tone="success">{u.free}</StatusLabel>
-        )}
-      </div>
-      <UnitLabelTools unitId={unit.id} shortCode={unit.short_code} isOwner={me.role === "owner"} lost={unit.lost_at ? { when: formatDayTime(new Date(unit.lost_at)), reason: unit.lost_reason } : null} />
-      {next && (
-        <p>
-          {u.next}: {t.calendar.kinds[next.kind]} {next.code ?? ""} · {formatDayTime(next.range!.from)}
-        </p>
-      )}
-
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-card border border-line bg-surface p-4">
-        <dt className="text-muted">{u.condition}</dt>
-        <dd>{t.gear.unitsSection.conditions[unit.condition as keyof typeof t.gear.unitsSection.conditions]}</dd>
-        <dt className="text-muted">{u.location}</dt>
-        <dd>{one(unit.locations)?.name}</dd>
-        {unit.purchase_date && (
+      <Halves
+        side={
           <>
-            <dt className="text-muted">{u.bought}</dt>
-            <dd className="tabular">{unit.purchase_date}</dd>
-          </>
-        )}
-        {me.role === "owner" && cost != null && (
-          <>
-            <dt className="text-muted">{u.cost}</dt>
-            <dd className="tabular">{formatRs(cost)}</dd>
-          </>
-        )}
-        {me.role === "owner" && (
-          <>
-            <dt className="text-muted">{u.income}</dt>
-            <dd className="tabular">
-              {formatRs(income)} · {plural(u.rentals, earned.length)}
-              {cost ? ` · ${fill(u.payback, { percent: Math.round((income / cost) * 100) })}` : ""}
-            </dd>
-          </>
-        )}
-      </dl>
+            <section className="flex flex-col gap-2">
+              <h2 className="text-xl font-bold">{u.bookings}</h2>
+              {rows.length === 0 ? (
+                <p className="text-muted">{u.noBookings}</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {rows.slice(0, 30).map((x) => (
+                    <li key={x.b.code}>
+                      <Link href={`/admin/bookings/${x.b.code}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line py-1">
+                        <span>
+                          {one(x.b.customers)?.full_name} <span className="text-muted">{x.b.code}</span>
+                        </span>
+                        <span className="text-sm text-muted tabular">
+                          {formatDayTime(new Date(x.b.pickup_at))} ·{" "}
+                          {getMessages().booking.statusHeading[x.b.status as keyof ReturnType<typeof getMessages>["booking"]["statusHeading"]]}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-bold">{u.bookings}</h2>
-        {rows.length === 0 ? (
-          <p className="text-muted">{u.noBookings}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {rows.slice(0, 30).map((x) => (
-              <li key={x.b.code}>
-                <Link href={`/admin/bookings/${x.b.code}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line py-1">
-                  <span>
-                    {one(x.b.customers)?.full_name} <span className="text-muted">{x.b.code}</span>
-                  </span>
-                  <span className="text-sm text-muted tabular">
-                    {formatDayTime(new Date(x.b.pickup_at))} · {getMessages().booking.statusHeading[x.b.status as keyof ReturnType<typeof getMessages>["booking"]["statusHeading"]]}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+            <section className="flex flex-col gap-2">
+              <h2 className="text-xl font-bold">{u.maintenance}</h2>
+              {!maint?.length ? (
+                <p className="text-muted">{u.noMaintenance}</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {maint.map((m) => (
+                    <li key={m.id} className="flex flex-wrap justify-between gap-2 border-b border-line py-1">
+                      <span>{m.reason}</span>
+                      <span className="text-sm text-muted tabular">
+                        {formatDayTime(new Date(m.started_at))}
+                        {m.ended_at ? ` – ${formatDayTime(new Date(m.ended_at))}` : ""}
+                        {m.cost ? ` · ${formatRs(m.cost)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          {current ? (
+            <StatusLabel tone={current.kind === "maintenance" ? "info" : "neutral"}>
+              {u.now}: {t.calendar.kinds[current.kind]} {current.code ?? ""}
+            </StatusLabel>
+          ) : (
+            <StatusLabel tone="success">{u.free}</StatusLabel>
+          )}
+        </div>
+        <UnitLabelTools
+          unitId={unit.id}
+          shortCode={unit.short_code}
+          isOwner={me.role === "owner"}
+          lost={unit.lost_at ? { when: formatDayTime(new Date(unit.lost_at)), reason: unit.lost_reason } : null}
+        />
+        {next && (
+          <p>
+            {u.next}: {t.calendar.kinds[next.kind]} {next.code ?? ""} · {formatDayTime(next.range!.from)}
+          </p>
         )}
-      </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-bold">{u.maintenance}</h2>
-        {!maint?.length ? (
-          <p className="text-muted">{u.noMaintenance}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {maint.map((m) => (
-              <li key={m.id} className="flex flex-wrap justify-between gap-2 border-b border-line py-1">
-                <span>{m.reason}</span>
-                <span className="text-sm text-muted tabular">
-                  {formatDayTime(new Date(m.started_at))}
-                  {m.ended_at ? ` – ${formatDayTime(new Date(m.ended_at))}` : ""}
-                  {m.cost ? ` · ${formatRs(m.cost)}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-card border border-line bg-surface p-4">
+          <dt className="text-muted">{u.condition}</dt>
+          <dd>{t.gear.unitsSection.conditions[unit.condition as keyof typeof t.gear.unitsSection.conditions]}</dd>
+          <dt className="text-muted">{u.location}</dt>
+          <dd>{one(unit.locations)?.name}</dd>
+          {unit.purchase_date && (
+            <>
+              <dt className="text-muted">{u.bought}</dt>
+              <dd className="tabular">{unit.purchase_date}</dd>
+            </>
+          )}
+          {me.role === "owner" && cost != null && (
+            <>
+              <dt className="text-muted">{u.cost}</dt>
+              <dd className="tabular">{formatRs(cost)}</dd>
+            </>
+          )}
+          {me.role === "owner" && (
+            <>
+              <dt className="text-muted">{u.income}</dt>
+              <dd className="tabular">
+                {formatRs(income)} · {plural(u.rentals, earned.length)}
+                {cost ? ` · ${fill(u.payback, { percent: Math.round((income / cost) * 100) })}` : ""}
+              </dd>
+            </>
+          )}
+        </dl>
+      </Halves>
     </div>
   );
 }

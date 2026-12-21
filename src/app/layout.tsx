@@ -32,12 +32,20 @@ export const viewport: Viewport = {
 
 const THEME_SCRIPT = `try{var t=localStorage.getItem("cfy_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
+/*
+ * Splash screen: plays once per browser visit to the customer site (any first page).
+ * On admin, QR and design pages, on later page loads and with reduced motion, data-intro-seen is set at once.
+ * A tap or key press skips it.
+ */
+const INTRO_SCRIPT = `try{var d=document.documentElement,s=sessionStorage,p=location.pathname;if(/^\\/(admin|q|design)(\\/|$)/.test(p)||s.getItem("cfy_intro")||matchMedia("(prefers-reduced-motion: reduce)").matches){d.dataset.introSeen="1"}else{s.setItem("cfy_intro","1");var e=function(){d.dataset.introSeen="1"};setTimeout(e,2400);addEventListener("pointerdown",e,{once:true});addEventListener("keydown",e,{once:true})}}catch(e){document.documentElement.dataset.introSeen="1"}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} ${inter.variable} ${notoSinhala.variable}`} suppressHydrationWarning>
       <head>
         {/* Light / Dark choice saved on this phone, applied before the page paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       </head>
       <body className="min-h-dvh antialiased">
         <I18nProvider messages={getMessages("en")}>{children}</I18nProvider>

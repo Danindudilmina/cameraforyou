@@ -14,6 +14,7 @@ import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
 import { newId } from "@/lib/new-id";
+import { Select } from "@/components/ui/Select";
 
 type Mode = "lookup" | "prepare" | "stock" | "move";
 
@@ -116,14 +117,14 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
       {mode === "move" && (
         <label className="flex flex-col gap-1.5">
           <span className="font-medium">{m.moveTo}</span>
-          <select className={inputClass} value={moveTo} onChange={(e) => setMoveTo(e.currentTarget.value)}>
+          <Select className={inputClass} value={moveTo} onChange={(e) => setMoveTo(e.currentTarget.value)}>
             <option value="">{m.movePickPlace}</option>
             {places.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
 

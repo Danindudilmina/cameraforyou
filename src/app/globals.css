@@ -239,3 +239,74 @@ dialog.cfy-sheet::backdrop {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Splash screen, premium and calm (owner, 22 Dec 2026): once per browser visit to the customer site.
+   0.15-1.25 s the CFY icon opens out of a small round aperture and settles (one slow ease-out)
+   0.75-1.45 s the wordmark rises in; 1.05-1.65 s the tagline follows
+   1.85-2.35 s everything fades softly into the page
+   The script in app/layout.tsx sets data-intro-seen on admin/QR pages, on later page loads, with
+   reduced motion and on a tap (skip). If scripts are off, the fade at the end still removes it. */
+.cfy-splash {
+  display: none;
+}
+html:not([data-intro-seen]) .cfy-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  animation: cfy-splash-out 500ms cubic-bezier(0.4, 0, 0.2, 1) 1850ms both;
+}
+.cfy-splash-icon {
+  width: 112px;
+  height: 112px;
+  border-radius: 9999px;
+  animation: cfy-splash-aperture 1100ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+.cfy-splash-word {
+  width: 188px;
+  height: auto;
+  margin-top: 28px;
+  animation: cfy-splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 750ms both;
+}
+.cfy-splash-tag {
+  margin-top: 14px;
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  color: rgb(255 255 255 / 0.6);
+  animation: cfy-splash-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 1050ms both;
+}
+@keyframes cfy-splash-aperture {
+  from {
+    clip-path: circle(0% at 50% 50%);
+    transform: scale(1.08);
+  }
+  to {
+    clip-path: circle(71% at 50% 50%);
+    transform: scale(1);
+  }
+}
+@keyframes cfy-splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes cfy-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfy-splash {
+    display: none !important;
+  }
+}

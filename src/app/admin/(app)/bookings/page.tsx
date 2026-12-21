@@ -8,6 +8,7 @@ import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { inputClass } from "@/components/ui/styles";
+import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -48,29 +49,40 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const status = typeof sp.status === "string" && (STATUSES as string[]).includes(sp.status) ? sp.status : null;
+  const filtering = Boolean(q || status);
+  // One row: search box, Search button, then status on the right (applies at once) (owner, 22 Dec 2026).
   const searchForm = (
-    <form className="flex flex-col gap-2 sm:flex-row sm:items-end" role="search">
-      <label className="flex flex-1 flex-col gap-1.5">
-        <span className="font-medium">{x.search}</span>
-        <input name="q" type="search" defaultValue={q} className={inputClass} enterKeyHint="search" />
-      </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="font-medium">{x.statusFilter}</span>
-        <select name="status" defaultValue={status ?? ""} className={inputClass}>
-          <option value="">{x.all}</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t.booking.statusHeading[s]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-5 font-semibold hover:border-ink">
-        {x.searchGo}
-      </button>
+    <form className="flex flex-col gap-3" role="search">
+      <div className="flex gap-2">
+        <label htmlFor="admin-bookings-q" className="sr-only">
+          {x.search}
+        </label>
+        <input id="admin-bookings-q" name="q" type="search" defaultValue={q} placeholder={x.search} className={`${inputClass} min-w-0 flex-1`} enterKeyHint="search" />
+        <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-4 font-semibold hover:border-ink sm:px-5">
+          {x.searchGo}
+        </button>
+        <label htmlFor="admin-bookings-status" className="sr-only">
+          {x.statusFilter}
+        </label>
+        <div className="w-32 shrink-0 sm:w-52">
+          <AutoSubmitSelect id="admin-bookings-status" name="status" defaultValue={status ?? ""} className={inputClass}>
+            <option value="">{x.allStatuses}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t.booking.statusHeading[s]}
+              </option>
+            ))}
+          </AutoSubmitSelect>
+        </div>
+      </div>
+      {filtering && (
+        <Link href="/admin/bookings" className="flex min-h-11 w-fit items-center font-medium underline underline-offset-4">
+          {x.clearFilters}
+        </Link>
+      )}
     </form>
   );
-  if (q || status) {
+  if (filtering) {
     const found = await search(q, status);
     return (
       <div className="flex flex-col gap-6">

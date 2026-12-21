@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
+import { Select } from "@/components/ui/Select";
 
 
 type FieldShellProps = {
@@ -84,7 +85,7 @@ export function TextField({ label, hint, optional, validate, error: externalErro
   );
 }
 
-type SelectFieldProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "id"> & {
+type SelectFieldProps = Omit<React.ComponentProps<typeof Select>, "id"> & {
   label: string;
   hint?: string;
   error?: string | null;
@@ -94,15 +95,15 @@ export function SelectField({ label, hint, error, className, children, ...props 
   const id = useId();
   return (
     <FieldShell id={id} label={label} hint={hint} error={error}>
-      <select
+      <Select
         id={id}
-        className={cn(inputClass, "appearance-none bg-[url(/icons/chevron-down.svg)] bg-[length:20px] bg-[right_12px_center] bg-no-repeat pr-10", className)}
+        className={className}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined}
         {...props}
       >
         {children}
-      </select>
+      </Select>
     </FieldShell>
   );
 }

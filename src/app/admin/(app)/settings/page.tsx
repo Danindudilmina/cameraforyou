@@ -12,6 +12,7 @@ import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 import { launchChecks } from "@/lib/launch";
 import { getFeatures } from "@/lib/features";
 import { FeatureSwitches } from "./FeatureSwitches";
+import { Halves } from "@/components/admin/Halves";
 
 // Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
 export const instant = false;
@@ -71,9 +72,10 @@ export default async function SettingsPage() {
           </Link>
         )}
       </div>
-      {session.role === "owner" && <LaunchChecklist checks={await launchChecks()} />}
-      <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
-      <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
+      <Halves side={session.role === "owner" ? <LaunchChecklist checks={await launchChecks()} /> : null}>
+        <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
+        <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
+      </Halves>
     </div>
   );
 }

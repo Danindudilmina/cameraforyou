@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboDateKey } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { CouponForm } from "@/components/admin/CouponForm";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Edit coupon" };
@@ -22,21 +23,23 @@ export default async function EditCouponPage({ params }: PageProps<"/admin/coupo
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold">{getMessages().admin.coupons.edit}</h1>
-      <CouponForm
-        value={{
-          id: c.id,
-          code: c.code,
-          kind: c.kind as "percent" | "amount",
-          value: String(c.value),
-          validTo: c.valid_to ? colomboDateKey(new Date(c.valid_to)) : "",
-          maxUses: c.max_uses ? String(c.max_uses) : "",
-          minSpend: c.min_spend ? String(c.min_spend) : "",
-          active: c.active,
-          canCombine: c.can_combine,
-          note: c.note ?? "",
-          used: count ?? 0,
-        }}
-      />
+      <Halves>
+        <CouponForm
+          value={{
+            id: c.id,
+            code: c.code,
+            kind: c.kind as "percent" | "amount",
+            value: String(c.value),
+            validTo: c.valid_to ? colomboDateKey(new Date(c.valid_to)) : "",
+            maxUses: c.max_uses ? String(c.max_uses) : "",
+            minSpend: c.min_spend ? String(c.min_spend) : "",
+            active: c.active,
+            canCombine: c.can_combine,
+            note: c.note ?? "",
+            used: count ?? 0,
+          }}
+        />
+      </Halves>
     </div>
   );
 }

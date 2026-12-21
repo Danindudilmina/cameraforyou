@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMessages } from "@/i18n";
 import { KitForm } from "@/components/admin/KitForm";
 import { kitProductOptions } from "../options";
+import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Edit kit" };
@@ -22,20 +23,22 @@ export default async function EditKitPage({ params }: PageProps<"/admin/kits/[id
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-bold break-words">{kit.name}</h1>
       {kit.archived_at && <p className="text-muted">{getMessages().admin.kits.archivedNote}</p>}
-      <KitForm
-        products={await kitProductOptions()}
-        value={{
-          id: kit.id,
-          name: kit.name,
-          description: kit.description ?? "",
-          dailyPrice: String(kit.daily_price),
-          deposit: String(kit.deposit),
-          published: kit.published,
-          archived: Boolean(kit.archived_at),
-          discountTiers: (kit.discount_tiers as { min_days: number; percent: number }[] | null) ?? null,
-          items: (kit.kit_items ?? []).map((i) => ({ productId: i.product_id, qty: i.quantity })),
-        }}
-      />
+      <Halves>
+        <KitForm
+          products={await kitProductOptions()}
+          value={{
+            id: kit.id,
+            name: kit.name,
+            description: kit.description ?? "",
+            dailyPrice: String(kit.daily_price),
+            deposit: String(kit.deposit),
+            published: kit.published,
+            archived: Boolean(kit.archived_at),
+            discountTiers: (kit.discount_tiers as { min_days: number; percent: number }[] | null) ?? null,
+            items: (kit.kit_items ?? []).map((i) => ({ productId: i.product_id, qty: i.quantity })),
+          }}
+        />
+      </Halves>
     </div>
   );
 }

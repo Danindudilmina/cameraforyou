@@ -10,9 +10,15 @@ import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing"
 import { chargedDays } from "@/lib/rental-days";
 import type { Availability, CatalogueProduct } from "./search";
 import { MAIN_PLACE, PLACE_COOKIE, pickPlace, type Place } from "./place";
+import { getMessages } from "@/i18n";
 import { DATES_COOKIE, branchRules, pickupAt, returnAt, validDates, type BranchHours, type ChosenDates, type DateRules } from "./dates";
 
 export const CATALOGUE_TAG = "catalogue";
+
+/** The name customers see for a gear type: a shorter label from the language file when there is one. */
+function categoryLabel(slug: string, name: string): string {
+  return getMessages().home.categoryLabels[slug] ?? name;
+}
 export const SETTINGS_TAG = "settings";
 
 export type ProductImage = { src: string; srcSet: string; alt: string; width: number; height: number };
@@ -89,7 +95,7 @@ export async function getCatalogue(): Promise<Catalogue> {
       name: p.name,
       summary: p.summary,
       categorySlug: cat.slug,
-      categoryName: cat.name,
+      categoryName: categoryLabel(cat.slug, cat.name),
       brandSlug: brand?.slug ?? null,
       brandName: brand?.name ?? null,
       mount: p.mount,
@@ -113,7 +119,7 @@ export async function getCatalogue(): Promise<Catalogue> {
   }
   const usedBrands = new Set(products.map((p) => p.brandSlug));
   return {
-    categories: cats.data.map((c) => ({ slug: c.slug, name: c.name })),
+    categories: cats.data.map((c) => ({ slug: c.slug, name: categoryLabel(c.slug, c.name) })),
     brands: brands.data.filter((b) => usedBrands.has(b.slug)).map((b) => ({ slug: b.slug, name: b.name })),
     products,
   };
