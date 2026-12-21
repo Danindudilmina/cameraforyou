@@ -13,7 +13,7 @@ import { inReminderHours } from "./quiet";
 import { checkFreeAlerts } from "@/lib/alerts";
 
 /*
- * Scheduled reminders (spec 10), run every hour by the host's scheduler (vercel.json) or by
+ * Scheduled reminders (spec 10), run every hour by the host's scheduler (netlify/functions/reminders.mts) or by
  * `npm run reminders`. Each message goes out once per booking: the message log is checked first.
  */
 

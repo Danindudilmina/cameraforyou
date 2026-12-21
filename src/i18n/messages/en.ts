@@ -526,7 +526,7 @@ export const en = {
         rules: "Every rule in Settings is confirmed",
         bank: "Bank details are entered",
         lawyer: "Terms, privacy and cancellation checked by a lawyer",
-        cron: "Reminder emails run every hour (needs Vercel Pro; ask Claude to switch back from once a day)",
+        cron: "Reminder emails run every hour (CRON_SECRET set in Netlify)",
         payhere: "Card payments are off, or PayHere's live account is set up",
         live: "Site switched live (SITE_LIVE=true on the host)",
       },

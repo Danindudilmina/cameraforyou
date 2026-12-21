@@ -4,7 +4,7 @@ import { deleteOldIdImages, emailNewErrors } from "@/lib/housekeeping";
 
 /**
  * Hourly reminders. Called by the host's scheduler with "Authorization: Bearer <CRON_SECRET>"
- * (Vercel cron sends this header), or by `npm run reminders`.
+ * (the Netlify scheduled function netlify/functions/reminders.mts sends it), or by `npm run reminders`.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

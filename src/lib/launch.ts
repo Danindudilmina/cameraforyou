@@ -5,10 +5,6 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { CATALOGUE_TAG, SETTINGS_TAG } from "@/lib/catalogue/data";
 import { POLICIES_TAG } from "@/lib/policies";
 import { payhereConfig } from "@/lib/payments/payhere";
-import vercelConfig from "../../vercel.json";
-
-/** Vercel Hobby (free) only allows a daily cron; launch needs the hourly one back (Vercel Pro). */
-const remindersHourly = vercelConfig.crons.some((c) => c.path === "/api/cron/reminders" && c.schedule === "0 * * * *");
 
 /*
  * Spec section 15. The site is shown to search engines only when the owner has switched it live
@@ -58,7 +54,7 @@ export async function launchChecks(): Promise<LaunchCheck[]> {
     { id: "rules", ok: (settings ?? []).length > 0 && (settings ?? []).every((s) => s.confirmed), owner: true },
     { id: "bank", ok: Boolean(bank?.account_number), owner: true },
     { id: "lawyer", ok: ["rental_terms", "privacy", "cancellation"].every((k) => latest(k) && !latest(k)!.is_draft), owner: true },
-    { id: "cron", ok: Boolean(process.env.CRON_SECRET) && remindersHourly, owner: false },
+    { id: "cron", ok: Boolean(process.env.CRON_SECRET), owner: false },
     { id: "payhere", ok: !payOn || (payhereConfig() !== null && process.env.PAYHERE_SANDBOX === "false"), owner: true },
     { id: "live", ok: process.env.SITE_LIVE === "true", owner: true },
   ];

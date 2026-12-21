@@ -1,0 +1,10 @@
+# Netlify hosting (owner decision, 22 Dec 2026). Netlify finds Next.js by itself and adds its Next.js runtime.
+# Production branch is "live" (set in Netlify > Project configuration > Build & deploy > Branches):
+# pushes to main make free branch previews; merging main into live puts an update online (15 credits).
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"

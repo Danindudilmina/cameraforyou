@@ -65,7 +65,7 @@ Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label 
 - Dark mode on site and admin (Light / Dark / Auto). Sinhala and Tamil wait until after launch.
 - WhatsApp (number restricted twice on 20 Dec): the shop never starts a chat. Customers tap "Send us a WhatsApp" first; staff then tap "They messaged us" and confirm the exact number. No WhatsApp Web: on a computer, admin WhatsApp buttons show a QR code to open the chat on the shop phone, so the number stays on one device. Never put Wi-Fi/localhost links in WhatsApp text. Keep STOP and the demo-number block. No Meta Cloud API unless the owner asks.
 - Automatic status updates go by **email** (Resend). Customer emails only reach customers once cameraforyou.lk (bought 20 Dec) is verified in Resend and `EMAIL_FROM` uses it.
-- Hosting is on hold (Vercel can't verify Sri Lankan numbers; Netlify suggested). Don't restart a Cloudflare tunnel unless asked. Keep the GitHub repository private.
+- Hosting: Netlify (owner decision, 22 Dec 2026; Vercel's SMS check fails for +94 and its free plan is non-commercial). Free plan = 300 credits/month; a production deploy costs 15. Production branch is `live`; `main` makes free branch previews. Put updates live only when the owner says (merge `main` into `live`, usually once a week; urgent fixes at once). Reminders: `netlify/functions/reminders.mts` (hourly). Never put `SUPABASE_DB_URL` in Netlify. Don't restart a Cloudflare tunnel unless asked. Keep the GitHub repository private.
 
 ## Two laptops (Mac and Dell, Windows)
 - GitHub is the shared copy. Start every session with `git pull`; commit and push at the end of each change. Never work on both laptops at the same time.
