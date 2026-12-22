@@ -179,19 +179,28 @@ export default async function TodayPage() {
           ) : (
             <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {s.lines.map((l) => (
-                // Text on the left; status and button on the right (stacked to one width on phones, side by side wider).
+                // Text on the left; button on the right. The status is a small tag by the code on phones, and sits beside the button on wider screens.
                 // The name's link covers the whole row; the button sits above it.
                 <li key={l.key} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2.5 hover:bg-hover sm:py-2">
                   <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-col gap-x-2 gap-y-0.5 self-end outline-offset-[-2px] after:absolute after:inset-0 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="font-semibold break-words">{l.name}</span>
-                    <span className="flex flex-wrap items-center gap-x-2 text-sm">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
+                      {l.booking && (
+                        <span className="flex sm:hidden">
+                          <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} size="tag" className="whitespace-nowrap" />
+                        </span>
+                      )}
                       {l.place && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{l.place}</span>}
                       {l.demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </Link>
-                  <div className={cn("col-start-2 row-span-2 row-start-1 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3", hasExtra(l) && "sm:row-span-3")}>
-                    {l.booking && <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="justify-center whitespace-nowrap" />}
+                  <div className={cn("col-start-2 row-span-2 row-start-1 flex items-center gap-3", hasExtra(l) && "sm:row-span-3")}>
+                    {l.booking && (
+                      <span className="hidden sm:flex">
+                        <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="whitespace-nowrap" />
+                      </span>
+                    )}
                     <ButtonLink href={l.href} variant="secondary" className="relative z-1 whitespace-nowrap">
                       {l.button}
                     </ButtonLink>
