@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
 import { formatDayTime, formatRs } from "@/lib/format";
@@ -47,10 +47,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
 
   return (
     <div className="flex flex-col gap-5">
-      <Link href={`/admin/gear/${unit.product_id}`} className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {u.edit}
-      </Link>
+      <BackBar href={`/admin/gear/${unit.product_id}`} label={u.edit} />
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{one(unit.products)?.name}</h1>
         <p className="text-muted tabular">

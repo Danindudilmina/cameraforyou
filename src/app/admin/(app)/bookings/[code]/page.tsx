@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Banknote, Check, CircleCheck, FileText, Phone } from "lucide-react";
+import { Banknote, Check, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
@@ -151,10 +151,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/bookings" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {a.back}
-      </Link>
+      <BackBar href="/admin/bookings" label={a.back} />
       {done && (
         <p role="status" className="rounded-card border border-success/30 bg-success-tint p-3 font-semibold text-success">
           {done}
@@ -194,7 +191,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       />
       {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}
       {ext && (
-        <section id="extension" className="flex flex-col gap-2 rounded-card border-2 border-info/40 bg-surface p-4">
+        <section id="extension" className="flex scroll-mt-32 flex-col gap-2 rounded-card border-2 border-info/40 bg-surface p-4">
           <h2 className="font-semibold">{x.extensionTitle}</h2>
           <p>{fill(x.extensionAsk, { when: formatDayTime(new Date(ext.new_return_at)), days: ext.extra_days, fee: formatRs(ext.extra_fee) })}</p>
           {ext.customer_note && <p className="text-muted">{ext.customer_note}</p>}
@@ -278,7 +275,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               waiting={!b.customer.isDemo && quickBlock === "notYet"}
             />
 
-            <section id="money" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+            <section id="money" className="flex scroll-mt-32 flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{t.admin.money.title}</h2>
               <MoneySummary
                 days={b.chargedDays}

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleAlert, CircleCheck, ExternalLink, QrCode } from "lucide-react";
+import { CircleAlert, CircleCheck, ExternalLink, QrCode } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createClient } from "@/lib/supabase/server";
 import { productImageUrl } from "@/lib/supabase/public";
 import { one } from "@/lib/cn";
@@ -41,10 +41,7 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
 
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/gear" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {t.backToList}
-      </Link>
+      <BackBar href="/admin/gear" label={t.backToList} />
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold">{fill(t.editTitle, { name: p.name })}</h1>
         <div className="flex flex-wrap items-center gap-2">

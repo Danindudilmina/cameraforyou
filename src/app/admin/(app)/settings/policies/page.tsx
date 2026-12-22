@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { PolicyEditor } from "./PolicyEditor";
@@ -20,10 +19,7 @@ export default async function PoliciesPage() {
   const { data } = await createAdminClient().from("policy_versions").select("kind, version, body_md, is_draft, published_at").order("version", { ascending: false });
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/settings" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {a.back}
-      </Link>
+      <BackBar href="/admin/settings" label={a.back} />
       <h1 className="text-3xl font-bold">{a.title}</h1>
       <p className="text-muted">{a.intro}</p>
       <Halves>

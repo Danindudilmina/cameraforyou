@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { getMessages } from "@/i18n";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { gearFormOptions } from "../options";
@@ -16,10 +15,7 @@ export default async function NewGearPage() {
   const o = await gearFormOptions();
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/admin/gear" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {t.backToList}
-      </Link>
+      <BackBar href="/admin/gear" label={t.backToList} />
       <h1 className="text-3xl font-bold">{t.newTitle}</h1>
       <Halves>
         <ProductForm

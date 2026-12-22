@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { getMessages } from "@/i18n";
 import { TemplateEditor } from "./TemplateEditor";
+import { BackBar } from "@/components/admin/BackBar";
 import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
@@ -19,10 +18,7 @@ export default async function MessagesPage() {
   const edited = (data?.value ?? {}) as Record<string, { subject: string; body: string }>;
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/settings" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {t.back}
-      </Link>
+      <BackBar href="/admin/settings" label={t.back} />
       <h1 className="text-3xl font-bold">{t.title}</h1>
       <p className="text-muted">{t.intro}</p>
       <Halves>

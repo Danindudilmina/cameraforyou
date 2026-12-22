@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDayTime } from "@/lib/format";
 import { getMessages } from "@/i18n";
@@ -16,10 +15,7 @@ export default async function ErrorsPage() {
   const { data } = await createAdminClient().from("error_log").select("id, at, source, message, path, context").order("at", { ascending: false }).limit(100);
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/settings" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
-        <ArrowLeft aria-hidden className="size-5" />
-        {t.back}
-      </Link>
+      <BackBar href="/admin/settings" label={t.back} />
       <h1 className="text-3xl font-bold">{t.title}</h1>
       <p className="text-muted">{t.intro}</p>
       {!data?.length ? (
