@@ -11,6 +11,7 @@ import { notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
+import { ownHeldIds } from "./own-hold";
 import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
 import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, siteUrl, tokenMatches } from "./token";
@@ -244,7 +245,8 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const db = createAdminClient();
   // One unfinished checkout per customer: release any older one first.
   const { data: oldHeld } = await db.from("bookings").select("id").eq("customer_id", customer.id).eq("status", "held");
-  for (const o of oldHeld ?? []) await db.rpc("move_booking", { p_booking: o.id, p_to: "expired", p_reason: "Started a new booking" });
+  // Also one started on this phone with another number.
+  for (const id of new Set([...(oldHeld ?? []).map((o) => o.id as string), ...(await ownHeldIds())])) await db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Started a new booking" });
 
   // Booked at the place the customer chose; the units are reserved only from that place's stock.
   const place = await getChosenPlace();

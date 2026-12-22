@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
 import { CalendarPlus, ChevronDown, CircleAlert, MapPin } from "lucide-react";
+import { BackLink } from "@/components/layout/trail";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -134,6 +135,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:gap-5 md:pt-10">
+      {!done && <BackLink href="/cart" label={t.nav.booking} onlyIfCameFrom className="-mb-2 self-start hover:bg-hover" />}
       {/* One large status, one next action */}
       <section className="flex flex-col gap-3">
         {done && s === "confirmed" && <ConfirmedLens size={72} />}

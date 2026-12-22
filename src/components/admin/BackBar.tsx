@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/layout/trail";
 import { cn } from "@/lib/cn";
 
 /**
- * Back link for long admin pages. At the top of the page it is a plain link close above the title;
+ * Back link for admin pages: goes to where you came from; `href` is used when opened from a link. At the top of the page it is a plain link close above the title;
  * once it sticks under the black header (56px) a line separates it from what scrolls beneath.
  */
 export function BackBar({ href, label }: { href: string; label: string }) {
@@ -33,10 +32,7 @@ export function BackBar({ href, label }: { href: string; label: string }) {
         stuck ? "border-line" : "border-transparent",
       )}
     >
-      <Link href={href} className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-card px-2 font-medium hover:bg-surface">
-        <ArrowLeft aria-hidden className="size-5" />
-        {label}
-      </Link>
+      <BackLink href={href} label={label} className="hover:bg-surface" />
     </div>
   );
 }

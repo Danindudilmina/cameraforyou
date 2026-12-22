@@ -1,5 +1,6 @@
 "use client";
 
+import { BackBar } from "@/components/admin/BackBar";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Camera, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -229,6 +230,7 @@ export function WizardFrame({
   const c = t.admin.counter;
   return (
     <div className="flex flex-col gap-4 pb-24 md:gap-5 md:pb-0">
+      <BackBar href={`/admin/bookings/${code}`} label={code} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">
           {title} <span className="tracking-wide text-muted">{code}</span>

@@ -32,7 +32,7 @@ export function CouponForm({ value }: { value: CouponFormValue }) {
         start(async () => {
           const r = await saveCoupon({ id: v.id, code: v.code, kind: v.kind, value: v.value, validTo: v.validTo, maxUses: v.maxUses, minSpend: v.minSpend, active: v.active, canCombine: v.canCombine, note: v.note });
           if (!r.ok) return setError({ message: r.error, field: r.field });
-          router.push("/admin/coupons?saved=1");
+          router.replace("/admin/coupons?saved=1");
         });
       }}
     >

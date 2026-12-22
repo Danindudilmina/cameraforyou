@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
+import { BackLink } from "@/components/layout/trail";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -58,10 +58,7 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
   const saves = kitItemsDaily(kit) - kit.dailyPrice;
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-2 pb-10 sm:px-6 md:pt-6">
-      <Link href="/kits" className="flex min-h-11 items-center gap-2 self-start font-medium">
-        <ArrowLeft aria-hidden className="size-5" />
-        {t.kits.title}
-      </Link>
+      <BackLink href="/kits" label={t.kits.title} className="self-start hover:bg-hover" />
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">
         <div className="flex min-w-0 flex-col gap-6">
           <KitPhotos kit={kit} size="lg" />

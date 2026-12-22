@@ -5,9 +5,10 @@ import { connection } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing";
 import { chargedDays } from "@/lib/rental-days";
-import { getAvailability, getCatalogue, type ProductDetail } from "@/lib/catalogue/data";
+import { getAvailability, getCatalogue, getChosenPlace, type ProductDetail } from "@/lib/catalogue/data";
 import { pickupAt, returnAt, type ChosenDates } from "@/lib/catalogue/dates";
 import { CART_COOKIE, isKitLine, parseCart, type CartLine } from "./cart";
+import { ownHeldIds, unitsHeldOnlyBy } from "./own-hold";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { getFeatures } from "@/lib/features";
 import { unitsNeeded } from "@/lib/kits";
@@ -137,13 +138,18 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   const ids = gear.map((l) => l.id);
   const kitIds = kitCart.map((l) => l.id);
   const db = createAdminClient();
-  const [catalogue, availability, fresh, kits, freshKits] = await Promise.all([
+  const [catalogue, seen, fresh, kits, freshKits, held, place] = await Promise.all([
     getCatalogue(),
     getAvailability(dates),
     ids.length ? db.from("products").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
     kitIds.length ? getKits() : Promise.resolve([] as Kit[]),
     kitIds.length ? db.from("kits").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", kitIds) : Promise.resolve({ data: [], error: null }),
+    ownHeldIds(),
+    getChosenPlace(),
   ]);
+  // The customer's own unfinished booking must not make their gear look taken.
+  const mine = await unitsHeldOnlyBy(held, dates, place.slug, s.prepGapHours);
+  const availability = new Map([...seen].map(([id, a]) => [id, mine.has(id) ? { ...a, freeUnits: a.freeUnits + mine.get(id)! } : a]));
   if (fresh.error) throw new Error(fresh.error.message);
   if (freshKits.error) throw new Error(freshKits.error.message);
   const live = new Map((fresh.data ?? []).filter((p) => p.published && !p.archived_at).map((p) => [p.id, p]));

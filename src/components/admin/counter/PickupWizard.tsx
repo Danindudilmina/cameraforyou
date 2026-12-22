@@ -219,7 +219,7 @@ export function PickupWizard(p: PickupProps) {
       if (!r.ok) return setError(r.error);
       clearState(key);
       await Promise.all([...s.shots.map((x) => photoStore.remove(x.key)), photoStore.remove(sigKey)]);
-      router.push(`/admin/bookings/${p.code}?done=pickup`);
+      router.replace(`/admin/bookings/${p.code}?done=pickup`);
     } catch {
       setError(c.offline);
     } finally {

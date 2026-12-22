@@ -111,7 +111,7 @@ export function ReturnWizard(p: ReturnProps) {
       if (!r.ok) return setError(r.error);
       clearState(key);
       await Promise.all(s.shots.map((x) => photoStore.remove(x.key)));
-      router.push(`/admin/bookings/${p.code}?done=return`);
+      router.replace(`/admin/bookings/${p.code}?done=return`);
     } catch {
       setError(c.offline);
     } finally {

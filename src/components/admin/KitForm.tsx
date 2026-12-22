@@ -56,7 +56,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
     start(async () => {
       const r = await saveKit(input);
       if (!r.ok) return setError(r.error);
-      router.push(`/admin/kits?saved=${r.id}`);
+      router.replace(`/admin/kits?saved=${r.id}`);
     });
   }
 
@@ -186,7 +186,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
             start(async () => {
               const r = await archiveKit(value.id!, !value.archived);
               if (!r.ok) return setError(r.error);
-              router.push("/admin/kits");
+              router.replace("/admin/kits");
             })
           }
           className="self-start sm:w-auto"

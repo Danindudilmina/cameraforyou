@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
+import { BackLink } from "@/components/layout/trail";
 import { SavedIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
@@ -11,7 +11,7 @@ import { setSaved, useSaved } from "./saved-store";
 
 const iconBtn = "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-card px-2 font-medium hover:bg-hover";
 
-/** "<- Back" on the left; save (bookmark) and share on the right. */
+/** Back to where the customer came from on the left; save (bookmark) and share on the right. */
 export function ProductTopBar({ productId, name, backHref, backLabel }: { productId: string; name: string; backHref: string; backLabel: string }) {
   const t = useMessages();
   const saved = useSaved().includes(productId);
@@ -34,10 +34,7 @@ export function ProductTopBar({ productId, name, backHref, backLabel }: { produc
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <Link href={backHref} className={cn(iconBtn, "-ml-2")}>
-        <ArrowLeft aria-hidden className="size-5" />
-        <span>{backLabel}</span>
-      </Link>
+      <BackLink href={backHref} label={backLabel} className="hover:bg-hover" />
       <div className="flex items-center gap-1">
         <button
           type="button"

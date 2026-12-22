@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
 import { getMessages } from "@/i18n";
@@ -44,6 +45,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   const { final } = labelMode();
   return (
     <div className="flex flex-col gap-5">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p>{t.intro}</p>

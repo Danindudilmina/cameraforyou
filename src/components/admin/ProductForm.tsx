@@ -208,7 +208,7 @@ export function ProductForm({ value, categories, brands, otherProducts, location
         if (!ur.ok) failed++;
       }
       setStep(null);
-      router.push(`/admin/gear/${productId}?${v.id ? "saved" : "created"}=${failed ? "part" : "1"}`);
+      router.replace(`/admin/gear/${productId}?${v.id ? "saved" : "created"}=${failed ? "part" : "1"}`);
       router.refresh();
     });
   };

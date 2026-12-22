@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getMessages } from "@/i18n";
@@ -110,5 +110,6 @@ export async function sendBooking(code: string, agreed: boolean, pay: PayChoice)
       error: r.reason === "expired" ? t.holdExpired : r.reason === "unavailable" ? fill(t.notice.unavailable, { name: own.b.items[0]?.name ?? "" }) : t.notice.generic,
     };
   (await cookies()).delete(CART_COOKIE);
-  redirect(`/booking/${code}?k=${bookingToken(own.b.id)}&done=1`);
+  // Replaces the review step: back must not return to a booking that is already sent.
+  redirect(`/booking/${code}?k=${bookingToken(own.b.id)}&done=1`, RedirectType.replace);
 }

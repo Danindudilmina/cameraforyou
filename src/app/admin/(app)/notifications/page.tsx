@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackBar } from "@/components/admin/BackBar";
 import { NoticeList } from "@/components/admin/NoticeList";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
@@ -17,6 +18,7 @@ export default async function NotificationsPage() {
   const now = new Date();
   return (
     <div className="flex flex-col gap-4 md:gap-6">
+      <BackBar href="/admin/today" label={getMessages().admin.today.title} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="text-sm text-muted">{fill(t.intro, { n: NOTICE_DAYS })}</p>

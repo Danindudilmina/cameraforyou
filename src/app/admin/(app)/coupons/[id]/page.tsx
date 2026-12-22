@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboDateKey } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { CouponForm } from "@/components/admin/CouponForm";
+import { BackBar } from "@/components/admin/BackBar";
 import { Halves } from "@/components/admin/Halves";
 
 export const instant = false;
@@ -22,6 +23,7 @@ export default async function EditCouponPage({ params }: PageProps<"/admin/coupo
   const { count } = await createAdminClient().from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", id).not("status", "in", "(expired,rejected,cancelled)");
   return (
     <div className="flex flex-col gap-4">
+      <BackBar href="/admin/coupons" label={getMessages().admin.more.coupons} />
       <h1 className="text-2xl font-bold md:text-3xl">{getMessages().admin.coupons.edit}</h1>
       <Halves>
         <CouponForm

@@ -127,7 +127,7 @@ export function CheckInWizard(p: CheckInProps) {
       if (!r.ok) return setError(r.error);
       clearState(key);
       // Everything back: go on to checking the gear. Part return: back to the booking.
-      router.push(missing.length ? `/admin/bookings/${p.code}?done=part` : `/admin/bookings/${p.code}/return`);
+      router.replace(missing.length ? `/admin/bookings/${p.code}?done=part` : `/admin/bookings/${p.code}/return`);
       router.refresh();
     } catch {
       setError(c.offline);

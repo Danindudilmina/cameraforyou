@@ -7,6 +7,7 @@ import { getMessages } from "@/i18n";
 import { AccountMenu } from "@/components/admin/AccountMenu";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { NoticeBell } from "@/components/admin/NoticeBell";
+import { TrailRecorder } from "@/components/layout/trail";
 import { ThemeButton } from "@/components/ui/ThemeButton";
 import { WaPhoneSheet } from "@/components/admin/WaPhoneSheet";
 
@@ -39,6 +40,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <WaPhoneSheet />
+      <TrailRecorder />
     </>
   );
 }
