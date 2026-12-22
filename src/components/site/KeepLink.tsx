@@ -38,7 +38,7 @@ export function KeepLink({ url, phoneDigits }: { url: string; phoneDigits: strin
   );
 }
 
-/** Opened from the private link on a new phone: save it there too, so the Account tab lists it. */
+/** Opened from the private link on a new phone: save it there too, so the Booking tab lists it. */
 export function SaveToPhone({ code, k }: { code: string; k: string }) {
   useEffect(() => {
     void saveToPhone(code, k);

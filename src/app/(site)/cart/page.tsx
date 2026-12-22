@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CircleAlert, CircleX } from "lucide-react";
+import { CircleAlert, CircleX, Plus } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
@@ -19,6 +19,9 @@ import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
 import { CouponBox } from "@/components/site/CouponBox";
+import { MyBookings } from "@/components/site/MyBookings";
+import { myBookings, type MyBooking } from "@/lib/booking/my-bookings";
+import { quoteBreakdown } from "@/lib/booking/breakdown";
 
 export const metadata: Metadata = { title: getMessages().cart.title, robots: { index: false } };
 
@@ -32,7 +35,8 @@ export default function CartPage() {
 
 async function Cart() {
   const t = getMessages();
-  const [lines, dates, catalogue, features] = await Promise.all([getCartLines(), getChosenDates(), getCatalogue(), getFeatures()]);
+  const [lines, dates, catalogue, features, placed] = await Promise.all([getCartLines(), getChosenDates(), getCatalogue(), getFeatures(), myBookings()]);
+  const placedCount = placed.current.length + placed.past.length;
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
   const kits = features.kits && lines.some(isKitLine) ? await getKits() : [];
   const kitByLine = new Map(kits.map((k) => [kitLineId(k.id), k]));
@@ -41,11 +45,22 @@ async function Cart() {
   if (!known.length) {
     return (
       <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-10 sm:px-6">
-        <h1 className="text-3xl font-bold">{t.cart.title}</h1>
-        <p>{t.cart.empty}</p>
-        <ButtonLink href="/gear" variant="secondary" className="self-start sm:w-auto">
-          {t.cart.browse}
-        </ButtonLink>
+        <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
+        {placedCount ? (
+          <div className="flex w-full max-w-xl flex-col gap-4">
+            <MyBookings {...placed} />
+            <ButtonLink href="/gear" size="lg">
+              {t.cart.newBooking}
+            </ButtonLink>
+          </div>
+        ) : (
+          <>
+            <p>{t.cart.empty}</p>
+            <ButtonLink href="/gear" variant="secondary" className="self-start sm:w-auto">
+              {t.cart.browse}
+            </ButtonLink>
+          </>
+        )}
       </div>
     );
   }
@@ -54,6 +69,8 @@ async function Cart() {
     return (
       <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-28 sm:px-6 md:pb-10">
         <h1 className="text-3xl font-bold">{t.cart.title}</h1>
+        <SeePlaced count={placedCount} />
+        {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
         <p className="text-muted">{t.cart.chooseDates}</p>
         <ul className="flex flex-col gap-3">
           {known.map((l) => {
@@ -74,12 +91,14 @@ async function Cart() {
             );
           })}
         </ul>
+        <AddMore />
         <div className="hidden md:block">
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
         <ActionBar>
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </ActionBar>
+        <Placed placed={placed} />
       </div>
     );
   }
@@ -112,6 +131,8 @@ async function Cart() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">{t.cart.title}</h1>
+            <SeePlaced count={placedCount} />
+            {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
             <p className="text-sm text-muted">{t.cart.oneDates}</p>
           </div>
           <ul className="flex flex-col gap-3">
@@ -174,6 +195,7 @@ async function Cart() {
               </li>
             ))}
           </ul>
+          <AddMore />
           {suggestions.length > 0 && (
             <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3" aria-labelledby="cart-suggest">
               <h2 id="cart-suggest" className="font-semibold">
@@ -203,6 +225,7 @@ async function Cart() {
             advancePercent={settings.advance.percent}
             depositTotal={quote.depositTotal}
             coupon={quote.coupon}
+            breakdown={quoteBreakdown(quote)}
             choosing
           />
           {features.coupons && (
@@ -226,6 +249,7 @@ async function Cart() {
             )}
           </div>
         </aside>
+        <Placed placed={placed} />
       </div>
       {quote.allFree && (
         <ActionBar>
@@ -239,6 +263,36 @@ async function Cart() {
         </ActionBar>
       )}
     </>
+  );
+}
+
+/** Bookings already sent, below the gear still being chosen. */
+function Placed({ placed }: { placed: { current: MyBooking[]; past: MyBooking[] } }) {
+  if (!placed.current.length && !placed.past.length) return null;
+  return (
+    <section id="placed" className="flex min-w-0 scroll-mt-32 flex-col gap-3 border-t border-line pt-6">
+      <h2 className="text-xl font-bold">{getMessages().cart.placed.title}</h2>
+      <MyBookings {...placed} />
+    </section>
+  );
+}
+
+/** With gear still being chosen on top, a short way down to the bookings already sent. */
+function SeePlaced({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <a href="#placed" className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+      {plural(getMessages().cart.placed.see, count)}
+    </a>
+  );
+}
+
+function AddMore() {
+  return (
+    <ButtonLink href="/gear" variant="secondary" className="self-start">
+      <Plus aria-hidden className="size-5" />
+      {getMessages().cart.addMore}
+    </ButtonLink>
   );
 }
 

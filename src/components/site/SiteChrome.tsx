@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, Search } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { useActionBarState } from "@/components/layout/action-bar";
 import { Sheet } from "@/components/ui/Sheet";
 import { afterDialogClosed } from "@/components/ui/useModalDialog";
 import { Button } from "@/components/ui/Button";
@@ -18,8 +19,10 @@ import { cartCount } from "@/lib/booking/cart";
 import { whatsappLink } from "@/config/business";
 import { WhatsAppIcon } from "@/components/layout/icons";
 
-/** Product, cart and checkout pages show their own action bar, so the bottom nav steps aside (one bar at a time). */
-const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$|^\/cart$|^\/checkout/;
+/** Checkout is a focused form, so it never has the bottom nav. */
+const FOCUSED = /^\/checkout/;
+/** Product and kit pages always end in an action bar: the nav stays away while they load. */
+const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$/;
 /** Checkout is a focused form: no floating button over the fields (WhatsApp stays in the menu and footer). */
 const NO_WA_BUTTON = /^\/checkout/;
 
@@ -37,7 +40,9 @@ export function SiteChrome({
   const t = useMessages();
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
-  const onProductPage = OWN_ACTION_BAR.test(pathname);
+  const bar = useActionBarState();
+  // Hidden only when something takes its place (owner, 22 Dec 2026): an empty Booking tab keeps the menu.
+  const navHidden = FOCUSED.test(pathname) || bar === "bar" || (bar === "unknown" && OWN_ACTION_BAR.test(pathname));
   const count = cartCount(useCart());
 
   return (
@@ -55,9 +60,9 @@ export function SiteChrome({
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", onProductPage ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>{children}</div>
-      {!onProductPage && <BottomNav withBooking bookingCount={count} />}
-      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={onProductPage} />}
+      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>{children}</div>
+      {!navHidden && <BottomNav withBooking bookingCount={count} />}
+      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );

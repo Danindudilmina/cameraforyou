@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
+import { useRegisterActionBar } from "./action-bar";
 import {
   AccountIcon,
   BookingIcon,
@@ -97,10 +98,14 @@ export function BottomNav({
   );
 }
 
-/** Main action bar fixed to the bottom on phones. Replaces the bottom nav; only one bar at a time. */
+/**
+ * Main action bar fixed to the bottom on phones. Replaces the bottom nav; only one bar at a time.
+ * One layer above the nav, so it covers it until the nav has stepped aside.
+ */
 export function ActionBar({ children }: { children: React.ReactNode }) {
+  useRegisterActionBar();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-31 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
       <div className="mx-auto flex max-w-content items-center gap-3">
         {children}
       </div>

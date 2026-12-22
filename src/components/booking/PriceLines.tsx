@@ -3,9 +3,11 @@ import { cn } from "@/lib/cn";
 
 export type PriceLine = {
   label: string;
+  /** Small second line under the label, for example "Rs 9,500 × 2 days". */
+  note?: string;
   amount: number;
   /** "emphasis" is the amount due now: the largest number on screen. */
-  kind?: "normal" | "emphasis" | "sub";
+  kind?: "normal" | "emphasis" | "sub" | "total";
 };
 
 /**
@@ -26,8 +28,11 @@ export function PriceLines({ lines, className }: { lines: (PriceLine | { heading
         const emphasis = line.kind === "emphasis";
         return (
           <div key={i} className={cn("flex items-baseline justify-between gap-4", line.kind === "sub" && "pl-3")}>
-            <dt className={cn(emphasis ? "font-semibold" : "text-ink")}>{line.label}</dt>
-            <dd className={cn("tabular text-right", emphasis ? "font-heading text-2xl font-bold" : "font-medium")}>
+            <dt className={cn("min-w-0 break-words", emphasis || line.kind === "total" ? "font-semibold" : "text-ink")}>
+              {line.label}
+              {line.note && <span className="block text-sm text-muted tabular">{line.note}</span>}
+            </dt>
+            <dd className={cn("tabular shrink-0 text-right", emphasis ? "font-heading text-2xl font-bold" : line.kind === "total" ? "font-semibold" : "font-medium")}>
               {formatRs(line.amount)}
             </dd>
           </div>

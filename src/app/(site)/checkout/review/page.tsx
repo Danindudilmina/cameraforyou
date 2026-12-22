@@ -11,6 +11,7 @@ import { getBookingSettings } from "@/lib/booking/quote";
 import { kitGroups, needsReview } from "@/lib/booking/service";
 import type { CancellationTier } from "@/lib/booking/rules";
 import { MoneySummary } from "@/components/booking/MoneySummary";
+import { bookingBreakdown } from "@/lib/booking/breakdown";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { HoldNotice } from "@/components/site/HoldNotice";
 import { PageLoading } from "@/components/site/PageLoading";
@@ -95,6 +96,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
               advancePercent={settings.advance.percent}
               depositTotal={b.depositTotal}
               coupon={b.coupon}
+              breakdown={bookingBreakdown(b)}
               choosing
             />
             {review && <p className="mt-3 font-medium">{r.nothingYet}</p>}

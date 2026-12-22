@@ -4,7 +4,7 @@ import { bookingToken } from "./token";
 
 /*
  * Bookings made on this phone. A private (httpOnly) cookie keeps each booking's code with its link
- * key, so the Account tab can list them and the checkout steps know the booking is this person's.
+ * key, so the Booking tab can list them and the checkout steps know the booking is this person's.
  * Keys are checked against the booking every time; a copied code alone opens nothing.
  */
 export const MINE_COOKIE = "cfy_mine";

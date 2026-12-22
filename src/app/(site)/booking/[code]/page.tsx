@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
-import { CalendarPlus, CircleAlert, MapPin } from "lucide-react";
+import { CalendarPlus, CircleAlert, MapPin, Plus } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -19,6 +19,9 @@ import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
 import { MoneySummary } from "@/components/booking/MoneySummary";
+import { PaymentList } from "@/components/booking/PaymentList";
+import { bookingBreakdown } from "@/lib/booking/breakdown";
+import { moneyState } from "@/lib/booking/counter";
 import { ConfirmedLens } from "@/components/booking/LensRing";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { BankPay } from "@/components/site/BankPay";
@@ -72,6 +75,13 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const s = b.status;
   const cardReady = settings.payhereEnabled && payhereConfig() !== null;
   const paid = paidAdvance(b);
+  // Paid, being checked and still to pay, from the payments themselves (also right after pickup).
+  const { rentalPaid, rentalOwed } = moneyState(b.rentalFee, b.payments);
+  const over = ["expired", "rejected", "cancelled", "no_show"].includes(s);
+  const checking = over ? 0 : Math.min(rentalOwed, pendingSlip(b)?.amount ?? 0);
+  const payNow = s === "awaiting_payment" ? Math.min(rentalOwed - checking, Math.max(0, b.advance - paid)) : 0;
+  const payLater = over ? 0 : rentalOwed - checking - payNow;
+  const bringRental = s === "confirmed" ? payLater : b.rentalFee - b.advance;
   const deadline = s === "awaiting_payment" ? b.paymentDueAt : b.holdExpiresAt;
   const done = sp.done === "1";
   const nextText =
@@ -278,7 +288,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <ul className="flex list-disc flex-col gap-1 pl-5">
             <li>{bt.bringId}</li>
             {b.depositTotal > 0 && <li>{fill(bt.bringDeposit, { deposit: formatRs(b.depositTotal) })}</li>}
-            <li>{fill(bt.bringBalance, { balance: formatRs(b.rentalFee - b.advance) })}</li>
+            {bringRental > 0 && <li>{fill(bt.bringBalance, { balance: formatRs(bringRental) })}</li>}
           </ul>
         </section>
       )}
@@ -291,10 +301,19 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           discount={b.discount}
           advance={b.advance}
           advancePercent={settings.advance.percent}
-          depositTotal={b.depositTotal}
+          depositTotal={over ? 0 : b.depositTotal}
           coupon={b.coupon}
-          paid={paid}
+          breakdown={bookingBreakdown(b)}
+          account={{
+            paid: rentalPaid,
+            checking,
+            now: payNow,
+            later: payLater,
+            laterLabel: s === "confirmed" || payNow > 0 ? t.cart.leftAtPickup : t.cart.leftToPay,
+            settled: !over && rentalOwed === 0,
+          }}
         />
+        <PaymentList payments={b.payments} />
       </section>
 
       <section className="flex flex-col gap-2">
@@ -313,6 +332,12 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         <WhatsAppIcon className="size-5" />
         {bt.whatsapp}
       </ButtonLink>
+      {who !== "staff" && (
+        <ButtonLink href="/gear" variant="secondary">
+          <Plus aria-hidden className="size-5" />
+          {t.cart.newBooking}
+        </ButtonLink>
+      )}
       {canCancel && <CancelBooking code={b.code} k={k} refundText={refundText} />}
     </div>
   );
