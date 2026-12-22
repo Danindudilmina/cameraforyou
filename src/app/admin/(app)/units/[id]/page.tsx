@@ -72,7 +72,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
                         </span>
                         <span className="text-sm text-muted tabular">
                           {formatDayTime(new Date(x.b.pickup_at))} ·{" "}
-                          {getMessages().booking.statusHeading[x.b.status as keyof ReturnType<typeof getMessages>["booking"]["statusHeading"]]}
+                          {t.bookings.status[x.b.status as keyof typeof t.bookings.status]}
                         </span>
                       </Link>
                     </li>

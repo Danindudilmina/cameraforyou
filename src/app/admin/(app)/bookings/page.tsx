@@ -6,7 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
-import { StatusLabel } from "@/components/ui/StatusLabel";
+import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
+import { getBookingSettings } from "@/lib/booking/quote";
 import { inputClass } from "@/components/ui/styles";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
 import type { BookingStatus } from "@/lib/booking/service";
@@ -14,7 +15,7 @@ import type { BookingStatus } from "@/lib/booking/service";
 export const instant = false;
 export const metadata: Metadata = { title: "Bookings" };
 
-type Row = { code: string; status: BookingStatus; pickup_at: string; rental_fee: number; is_demo: boolean; customers: { full_name: string } | { full_name: string }[] | null };
+type Row = { code: string; status: BookingStatus; pickup_at: string; return_at: string; rental_fee: number; is_demo: boolean; customers: { full_name: string } | { full_name: string }[] | null };
 
 const STATUSES: BookingStatus[] = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up", "returned", "closed", "cancelled", "rejected", "expired", "no_show"];
 
@@ -34,7 +35,7 @@ async function search(q: string, status: string | null): Promise<Row[]> {
     if (gear?.length) for (const r of (await db.from("booking_items").select("booking_id").in("product_id", gear.map((p) => p.id)).limit(200)).data ?? []) ids.add(r.booking_id);
     if (!ids.size) return [];
   }
-  let query = db.from("bookings").select("code, status, pickup_at, rental_fee, is_demo, customers (full_name)").neq("status", "held");
+  let query = db.from("bookings").select("code, status, pickup_at, return_at, rental_fee, is_demo, customers (full_name)").neq("status", "held");
   if (term) query = query.in("id", [...ids]);
   if (status) query = query.eq("status", status);
   const { data } = await query.order("pickup_at", { ascending: false }).limit(100);
@@ -50,6 +51,8 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const status = typeof sp.status === "string" && (STATUSES as string[]).includes(sp.status) ? sp.status : null;
   const filtering = Boolean(q || status);
+  const { graceHours } = await getBookingSettings();
+  const now = new Date();
   // One row: search box, Search button, then status on the right (applies at once) (owner, 22 Dec 2026).
   const searchForm = (
     <form className="flex flex-col gap-3" role="search">
@@ -71,7 +74,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
             <option value="">{x.allStatuses}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {t.booking.statusHeading[s]}
+                {a.status[s]}
               </option>
             ))}
           </AutoSubmitSelect>
@@ -94,7 +97,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
           <h2 className="text-xl font-bold">
             {x.results} <span className="text-muted">({found.length})</span>
           </h2>
-          {found.length === 0 ? <p className="text-muted">{x.noResults}</p> : <RowList rows={found} t={t} />}
+          {found.length === 0 ? <p className="text-muted">{x.noResults}</p> : <RowList rows={found} graceHours={graceHours} now={now} />}
         </section>
       </div>
     );
@@ -102,7 +105,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   // Server-checked above; partners and customers never reach this page.
   const { data } = await createAdminClient()
     .from("bookings")
-    .select("code, status, pickup_at, rental_fee, is_demo, customers (full_name)")
+    .select("code, status, pickup_at, return_at, rental_fee, is_demo, customers (full_name)")
     .neq("status", "held")
     .gte("pickup_at", new Date(new Date().setDate(new Date().getDate() - 30)).toISOString())
     .order("pickup_at", { ascending: true })
@@ -128,7 +131,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
             {g.rows.length === 0 ? (
               <p className="text-muted">{g.empty}</p>
             ) : (
-              <RowList rows={g.rows} t={t} />
+              <RowList rows={g.rows} graceHours={graceHours} now={now} />
             )}
           </section>
         ) : null,
@@ -137,29 +140,22 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   );
 }
 
-function RowList({ rows, t }: { rows: Row[]; t: ReturnType<typeof getMessages> }) {
-  const a = t.admin.bookings;
+function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; now: Date }) {
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.code}>
-          <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white">
-            {/* Who and what state on one line; code, day and price under it at full width. */}
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-center justify-between gap-2">
-                <span className="min-w-0 font-semibold break-words">{one(r.customers)?.full_name}</span>
-                <StatusLabel tone={r.status === "awaiting_review" || r.status === "payment_review" ? "info" : "neutral"} className="shrink-0">
-                  {a.action[r.status] ?? t.booking.statusHeading[r.status]}
-                </StatusLabel>
-              </span>
-              <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted tabular">
-                <span className="tracking-wide whitespace-nowrap">{r.code}</span>
-                <span className="whitespace-nowrap">{formatDayTime(new Date(r.pickup_at))}</span>
-                <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>
-                {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">DEMO</span>}
-              </span>
+          <Link href={`/admin/bookings/${r.code}`} className="grid min-h-14 grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 hover:bg-off-white">
+            {/* Phones: the status beside the name, details at full width under both. Wider: the status centred on the row. */}
+            <span className="min-w-0 font-semibold break-words">{one(r.customers)?.full_name}</span>
+            <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} className="sm:row-span-2" />
+            <ChevronRight aria-hidden className="row-span-2 size-5 text-muted" />
+            <span className="col-span-2 flex flex-wrap items-center gap-x-2 text-sm text-muted tabular sm:col-span-1">
+              <span className="tracking-wide whitespace-nowrap">{r.code}</span>
+              <span className="whitespace-nowrap">{formatDayTime(new Date(r.pickup_at))}</span>
+              <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>
+              {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">DEMO</span>}
             </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
           </Link>
         </li>
       ))}

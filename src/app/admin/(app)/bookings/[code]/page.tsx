@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Banknote, ChevronDown, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -168,7 +169,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             {b.customer.fullName} <span className="tracking-wide whitespace-nowrap text-muted">{b.code}</span>
           </h1>
           <div className="flex flex-wrap gap-2">
-            <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
+            <BookingStatusLabel status={b.status} returnAt={b.returnAt} graceHours={settings.graceHours} now={now} />
             <StatusLabel tone="neutral">{b.location.name}</StatusLabel>
             {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
           </div>
