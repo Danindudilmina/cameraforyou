@@ -3,17 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronRight, Monitor, Moon, Sun, SunMoon } from "lucide-react";
 import { useMessages } from "@/i18n/client";
+import { readTheme, saveTheme, THEME_EVENT, type ThemeChoice as Choice } from "@/lib/theme";
 import { Sheet } from "./Sheet";
-
-/** Light / Dark / Auto, saved on this device only. Auto follows the phone's own setting. */
-export const THEME_KEY = "cfy_theme";
-type Choice = "auto" | "light" | "dark";
-
-function applyTheme(c: Choice) {
-  const root = document.documentElement;
-  if (c === "auto") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", c);
-}
 
 /**
  * "Theme" as one row of a settings list (same look as the rows on More).
@@ -24,22 +15,17 @@ export function ThemeRow() {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(THEME_KEY);
-    } catch {}
     // Read once after the page appears (the saved choice lives only in this browser).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setChoice(saved === "light" || saved === "dark" ? saved : "auto");
+    setChoice(readTheme());
+    // The header button changes it too.
+    const onChange = (e: Event) => setChoice((e as CustomEvent<Choice>).detail);
+    window.addEventListener(THEME_EVENT, onChange);
+    return () => window.removeEventListener(THEME_EVENT, onChange);
   }, []);
 
   const pick = (c: Choice) => {
-    setChoice(c);
-    try {
-      if (c === "auto") localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, c);
-    } catch {}
-    applyTheme(c);
+    saveTheme(c);
     setOpen(false);
   };
 

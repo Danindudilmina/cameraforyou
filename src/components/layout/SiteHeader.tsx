@@ -9,6 +9,7 @@ import { fill } from "@/i18n/fill";
 import { business, whatsappLink } from "@/config/business";
 import { cn } from "@/lib/cn";
 import { WhatsAppIcon } from "./icons";
+import { ThemeButton } from "@/components/ui/ThemeButton";
 import { useModalDialog } from "@/components/ui/useModalDialog";
 
 export type NavLink = { href: string; label: string };
@@ -105,6 +106,7 @@ export function SiteHeader({
                 {desktopExtras}
               </div>
             )}
+            <ThemeButton />
             {onSearch && (
               <button
                 type="button"

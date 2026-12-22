@@ -14,6 +14,7 @@ export const en = {
       auto: "Auto",
       light: "Light",
       dark: "Dark",
+      switch: "Switch between light and dark",
       help: "Auto follows your phone's light or dark setting. Saved on this phone only.",
     },
     close: "Close",

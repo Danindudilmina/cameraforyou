@@ -11,7 +11,7 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
   const t = getMessages().admin;
   return (
     <>
-      <button type="button" popoverTarget="cfy-account" aria-label={t.account} className="ml-auto flex size-11 items-center justify-center rounded-full hover:bg-white/10">
+      <button type="button" popoverTarget="cfy-account" aria-label={t.account} className="flex size-11 items-center justify-center rounded-full hover:bg-white/10">
         <CircleUserRound aria-hidden className="size-7" />
       </button>
       {/* No display class here: it would show the closed menu. */}

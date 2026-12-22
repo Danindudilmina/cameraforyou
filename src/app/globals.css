@@ -95,6 +95,23 @@
 }
 }
 
+/* Header theme button: moon in light, sun in dark. */
+.theme-sun,
+:root[data-theme="dark"] .theme-moon {
+  display: none;
+}
+:root[data-theme="dark"] .theme-sun {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-moon {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .theme-sun {
+    display: block;
+  }
+}
+
 /* Small magenta text on dark backgrounds uses the lighter magenta (brand rule), so it stays readable. */
 :root[data-theme="dark"] :is(.text-magenta, .text-magenta-dark, .hover\:text-magenta:hover, .hover\:text-magenta-dark:hover) {
   color: var(--color-magenta-light);

@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { AccountMenu } from "@/components/admin/AccountMenu";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { ThemeButton } from "@/components/ui/ThemeButton";
 import { WaPhoneSheet } from "@/components/admin/WaPhoneSheet";
 
 /** Checks the session on the server before anything in the admin is shown. */
@@ -20,7 +21,10 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
             <Wordmark on="dark" title="" className="h-[18px] w-auto" />
             <span className="rounded bg-white/15 px-1.5 py-0.5 text-xs font-semibold tracking-wide">{t.title.toUpperCase()}</span>
           </Link>
-          <AccountMenu name={session.fullName ?? session.email ?? ""} role={t.roles[session.role]} />
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeButton />
+            <AccountMenu name={session.fullName ?? session.email ?? ""} role={t.roles[session.role]} />
+          </div>
         </div>
       </header>
       {/* Tabs on wider screens; on phones the menu is the bar at the bottom, so nothing shows here. */}
