@@ -1,12 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { LogOut } from "lucide-react";
 import { Wordmark } from "@/components/brand/Logo";
 import { LensSpinner } from "@/components/ui/LensSpinner";
 import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
-import { fill } from "@/i18n/fill";
-import { signOut } from "../(auth)/actions";
+import { AccountMenu } from "@/components/admin/AccountMenu";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { WaPhoneSheet } from "@/components/admin/WaPhoneSheet";
 
@@ -22,18 +20,13 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
             <Wordmark on="dark" title="" className="h-[18px] w-auto" />
             <span className="rounded bg-white/15 px-1.5 py-0.5 text-xs font-semibold tracking-wide">{t.title.toUpperCase()}</span>
           </Link>
-          <form action={signOut} className="ml-auto">
-            <button type="submit" className="flex min-h-11 items-center gap-2 rounded-card px-3 font-medium hover:bg-white/10">
-              <LogOut aria-hidden className="size-5" />
-              {t.signOut}
-            </button>
-          </form>
+          <AccountMenu name={session.fullName ?? session.email ?? ""} role={t.roles[session.role]} />
         </div>
       </header>
-      <div className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-x-4 px-2 sm:px-4">
+      {/* Tabs on wider screens; on phones the menu is the bar at the bottom, so nothing shows here. */}
+      <div className="bg-surface md:border-b md:border-line">
+        <div className="mx-auto max-w-content px-2 sm:px-4">
           <AdminNav role={session.role} />
-          <p className="px-2 pb-2 text-sm text-muted sm:pb-0">{fill(t.signedInAs, { name: session.fullName ?? session.email, role: t.roles[session.role] })}</p>
         </div>
       </div>
       <main id="main" className="mx-auto w-full max-w-content px-4 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 md:pb-[max(32px,env(safe-area-inset-bottom))]">

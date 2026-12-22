@@ -852,7 +852,7 @@ export const en = {
     },
     adminNav: "Admin sections",
     viewSite: "View site",
-    signedInAs: "Signed in as {name} ({role})",
+    account: "Your account",
     roles: { owner: "Owner", staff: "Staff", partner: "Partner" },
     notConnected:
       "The database is not connected yet. Add the Supabase keys to .env.local and restart the site.",
