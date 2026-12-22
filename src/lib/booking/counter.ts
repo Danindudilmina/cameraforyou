@@ -33,6 +33,17 @@ export function notReceived(lines: LedgerLine[]): number {
   return sum(lines, (l) => ok(l) && l.kind === "refund" && l.method === "adjustment");
 }
 
+/**
+ * Payments as people should read them: a slip whose money never came is one line marked notFound,
+ * not a "received" line plus a correcting line. The ledger itself keeps both entries.
+ */
+export function shownPayments<T extends LedgerLine & { slipPath: string | null }>(lines: T[]): (T & { notFound: boolean })[] {
+  const missing = notReceived(lines) > 0;
+  return lines
+    .filter((l) => !(l.kind === "refund" && l.method === "adjustment"))
+    .map((l) => ({ ...l, notFound: missing && ok(l) && l.kind === "advance" && Boolean(l.slipPath) }));
+}
+
 export function moneyState(rentalFee: number, lines: LedgerLine[]): MoneyState {
   const rentalPaid = sum(lines, (l) => ok(l) && (l.kind === "advance" || l.kind === "balance")) - notReceived(lines);
   const depositIn = sum(lines, (l) => ok(l) && l.kind === "deposit_in");

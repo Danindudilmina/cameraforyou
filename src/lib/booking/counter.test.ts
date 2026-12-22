@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeForDays, lateFee, moneyState, settleDeposit, type LedgerLine } from "./counter";
+import { feeForDays, lateFee, moneyState, settleDeposit, shownPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
@@ -43,6 +43,13 @@ describe("moneyState", () => {
     expect(moneyState(16000, slip)).toMatchObject({ rentalPaid: 16000, rentalOwed: 0 });
     const corrected = [...slip, { kind: "refund", method: "adjustment", amount: 16000, status: "confirmed" }];
     expect(moneyState(16000, corrected)).toMatchObject({ rentalPaid: 0, rentalOwed: 16000, depositHeld: 0, owedBack: 0 });
+  });
+  it("shows a slip whose money never came as one line, marked not found", () => {
+    const slip = { kind: "advance", method: "bank_transfer", amount: 16000, status: "confirmed", slipPath: "x/slip.jpg" };
+    const fix = { kind: "refund", method: "adjustment", amount: 16000, status: "confirmed", slipPath: null };
+    const cash = { kind: "balance", method: "cash", amount: 16000, status: "confirmed", slipPath: null };
+    expect(shownPayments([slip])).toEqual([{ ...slip, notFound: false }]);
+    expect(shownPayments([slip, fix, cash])).toEqual([{ ...slip, notFound: true }, { ...cash, notFound: false }]);
   });
   it("shows rental still owed after an extension", () => {
     expect(moneyState(24000, lines).rentalOwed).toBe(8000);

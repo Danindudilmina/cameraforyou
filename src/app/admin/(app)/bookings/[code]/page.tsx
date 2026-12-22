@@ -10,7 +10,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { moneyState } from "@/lib/booking/counter";
+import { moneyState, shownPayments } from "@/lib/booking/counter";
 import { itemLines, loadBooking, paidAdvance, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
@@ -346,16 +346,13 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 <p className="text-muted">{a.noPayments}</p>
               ) : (
                 <ul className="flex flex-col gap-1">
-                  {b.payments.map((p) => (
+                  {shownPayments(b.payments).map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
                       <span>
-                        {p.kind === "refund" && p.method === "adjustment"
-                          ? a.slipNotInBank
-                          : `${a.paymentKind[p.kind]} · ${t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)}`}{" "}
-                        · {formatDayTime(new Date(p.createdAt))}
+                        {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
                       </span>
                       <span className="flex items-center gap-2 tabular">
-                        {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>
+                        <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> <StatusLabel tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{p.notFound ? a.slipNotInBank : a.paymentStatus[p.status]}</StatusLabel>
                       </span>
                     </li>
                   ))}
