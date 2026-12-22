@@ -28,11 +28,7 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
   }
 
   return (
-    <section id="g-features" aria-labelledby="g-features-h" className="flex scroll-mt-32 flex-col gap-3">
-      <h2 id="g-features-h" className="text-xl font-bold">
-        {t.title}
-      </h2>
-      <p className="text-sm text-muted">{t.intro}</p>
+    <div className="flex flex-col gap-3">
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">
         {FEATURE_KEYS.map((key) => (
           <li key={key}>
@@ -76,6 +72,6 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
