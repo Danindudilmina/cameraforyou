@@ -4,9 +4,16 @@ import { networkInterfaces } from "node:os";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 
-const ip = Object.values(networkInterfaces())
-  .flat()
-  .find((n) => n && n.family === "IPv4" && !n.internal && /^(192\.168|10)\./.test(n.address))?.address;
+// Private addresses only (192.168.x, 10.x, 172.16–31.x). Skip virtual adapters (VirtualBox, VMware,
+// Hyper-V, Bluetooth): on the Dell, VirtualBox's 192.168.56.1 came first and phones could not reach it.
+// The adapter called Wi-Fi / WLAN / en0 wins when there is one.
+const privateIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
+const virtual = /virtualbox|vmware|vethernet|hyper-v|bluetooth|docker|wsl|loopback|tailscale|zerotier/i;
+const candidates = Object.entries(networkInterfaces())
+  .filter(([name]) => !virtual.test(name))
+  .flatMap(([name, list]) => (list ?? []).map((n) => ({ name, ...n })))
+  .filter((n) => n.family === "IPv4" && !n.internal && privateIp.test(n.address) && !n.address.startsWith("192.168.56."));
+const ip = (candidates.find((n) => /wi-?fi|wlan|wireless|^en0$/i.test(n.name)) ?? candidates[0])?.address;
 if (!ip) {
   console.error("No home Wi-Fi address found. Is this computer connected to Wi-Fi?");
   process.exit(1);

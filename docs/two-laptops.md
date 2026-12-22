@@ -79,7 +79,7 @@ In PowerShell (in the cameraforyou folder):
 npm run dev:wifi
 ```
 - If Windows asks about the firewall, tick **Private networks** and click **Allow**.
-- It prints an address like `http://192.168.8.xxx:3000`. Open it on your phone (same Wi-Fi). The admin is that address plus `/admin`.
+- It prints an address like `http://192.168.8.xxx:3000` (on some Wi-Fi it starts with `172.16.` or `10.` instead). Open it on your phone (same Wi-Fi). The admin is that address plus `/admin`.
 - To stop the site: click in PowerShell and press **Ctrl + C**.
 
 ---
