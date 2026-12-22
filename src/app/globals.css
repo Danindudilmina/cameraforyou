@@ -153,10 +153,14 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
-/* Visible focus everywhere: magenta ring. */
-:focus-visible {
-  outline: 2px solid var(--color-magenta);
-  outline-offset: 2px;
+/* Visible focus everywhere: magenta ring. In the base layer so a utility such as focus:outline-none
+   can still turn it off (an unlayered rule beats every utility). iPhone Safari counts a focus made by
+   code as "visible", and showed this ring as two magenta lines across the date sheet. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-magenta);
+    outline-offset: 2px;
+  }
 }
 
 /* iPhones do not zoom into fields with 16px text or larger. */
