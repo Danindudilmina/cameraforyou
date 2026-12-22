@@ -237,7 +237,7 @@ export function UnitsEditor({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex flex-wrap items-center gap-2 font-semibold">
                 {x.id ? x.label || x.serial : fill(t.newGear.unitN, { n: i + 1 })}
-                {x.isDemo && <StatusLabel tone="info">DEMO</StatusLabel>}
+                {x.isDemo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                 {!x.id && <StatusLabel tone="info">{t.newGear.newUnit}</StatusLabel>}
               </span>
               {x.remove ? (

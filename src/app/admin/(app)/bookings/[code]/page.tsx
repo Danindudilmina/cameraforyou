@@ -168,10 +168,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           <h1 className="text-2xl font-bold md:text-3xl break-words">
             {b.customer.fullName} <span className="tracking-wide whitespace-nowrap text-muted">{b.code}</span>
           </h1>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <BookingStatusLabel status={b.status} returnAt={b.returnAt} graceHours={settings.graceHours} now={now} />
-            <StatusLabel tone="neutral">{b.location.name}</StatusLabel>
-            {b.isDemo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
+            <span className="rounded bg-surface px-1.5 text-sm font-semibold">{b.location.name}</span>
+            {b.isDemo && <span className="rounded bg-surface px-1.5 text-sm font-semibold text-muted">DEMO</span>}
           </div>
         </div>
         {main && (
@@ -358,7 +358,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                         {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
                       </span>
                       <span className="flex items-center gap-2 tabular">
-                        <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> <StatusLabel tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{p.notFound ? a.slipNotInBank : a.paymentStatus[p.status]}</StatusLabel>
+                        <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> <StatusLabel size="tag" tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{p.notFound ? a.slipNotInBank : a.paymentStatus[p.status]}</StatusLabel>
                       </span>
                     </li>
                   ))}

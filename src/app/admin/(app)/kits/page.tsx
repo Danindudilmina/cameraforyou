@@ -42,31 +42,35 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
         <p className="text-muted">{t.none}</p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-          {data.map((k) => (
+          {data.map((k) => {
+            const state = k.archived_at ? t.archived : k.published ? t.onSite : t.hidden;
+            const tone = !k.archived_at && k.published ? "success" : "neutral";
+            return (
             <li key={k.id}>
               <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex flex-wrap items-center gap-x-2">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="min-w-0 font-semibold break-words">{k.name}</span>
+                    {/* Phones: a small tag beside the name. Wider: the label on the right. */}
+                    <span className="flex sm:hidden">
+                      <StatusLabel tone={tone} size="tag">
+                        {state}
+                      </StatusLabel>
+                    </span>
                     {k.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                   </span>
                   <span className="text-sm text-muted tabular">
                     {fill(t.line, { n: (k.kit_items ?? []).reduce((n, i) => n + i.quantity, 0), price: formatRs(k.daily_price), deposit: features.deposits ? depositText(k.deposit) : "" })}
                   </span>
                 </span>
-                  <span className="shrink-0">
-                    {k.archived_at ? (
-                      <StatusLabel tone="neutral">{t.archived}</StatusLabel>
-                    ) : k.published ? (
-                      <StatusLabel tone="success">{t.onSite}</StatusLabel>
-                    ) : (
-                      <StatusLabel tone="neutral">{t.hidden}</StatusLabel>
-                    )}
-                  </span>
+                <span className="hidden shrink-0 sm:flex">
+                  <StatusLabel tone={tone}>{state}</StatusLabel>
+                </span>
                 <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
               </Link>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>

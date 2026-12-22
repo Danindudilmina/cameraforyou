@@ -53,11 +53,21 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
             const expired = c.valid_to && new Date(c.valid_to).getTime() < now;
             const n = used.get(c.id) ?? 0;
             const usedUp = c.max_uses !== null && n >= c.max_uses;
+            const state = !c.active ? t.off : expired ? t.expired : usedUp ? t.usedUp : t.live;
+            const tone = c.active && !expired && !usedUp ? "success" : "neutral";
             return (
               <li key={c.id}>
                 <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-semibold tracking-wide break-all">{c.code}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 font-semibold tracking-wide break-all">{c.code}</span>
+                      {/* Phones: a small tag beside the code. Wider: the label on the right. */}
+                      <span className="flex sm:hidden">
+                        <StatusLabel tone={tone} size="tag">
+                          {state}
+                        </StatusLabel>
+                      </span>
+                    </span>
                     <span className="text-sm text-muted tabular">
                       {c.kind === "percent" ? fill(t.offPercent, { n: c.value }) : fill(t.offAmount, { amount: formatRs(c.value) })}
                       {c.min_spend > 0 && ` · ${fill(t.minShort, { amount: formatRs(c.min_spend) })}`}
@@ -65,17 +75,9 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
                     </span>
                     <span className="text-sm text-muted tabular">{c.max_uses ? fill(t.usesOf, { n, max: c.max_uses }) : fill(t.uses, { n })}</span>
                   </span>
-                    <span className="shrink-0">
-                      {!c.active ? (
-                        <StatusLabel tone="neutral">{t.off}</StatusLabel>
-                      ) : expired ? (
-                        <StatusLabel tone="neutral">{t.expired}</StatusLabel>
-                      ) : usedUp ? (
-                        <StatusLabel tone="neutral">{t.usedUp}</StatusLabel>
-                      ) : (
-                        <StatusLabel tone="success">{t.live}</StatusLabel>
-                      )}
-                    </span>
+                  <span className="hidden shrink-0 sm:flex">
+                    <StatusLabel tone={tone}>{state}</StatusLabel>
+                  </span>
                   <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
                 </Link>
               </li>

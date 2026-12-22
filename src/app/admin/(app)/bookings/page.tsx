@@ -60,16 +60,22 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
         <label htmlFor="admin-bookings-q" className="sr-only">
           {x.search}
         </label>
-        <input id="admin-bookings-q" name="q" type="search" defaultValue={q} placeholder={x.search} className={`${inputClass} min-w-0 flex-1`} enterKeyHint="search" />
-        <button type="submit" className="flex min-h-12 shrink-0 items-center justify-center rounded-card border border-muted/70 bg-surface px-3 font-semibold hover:border-ink sm:px-5">
-          {/* Icon only on phones: leaves room to read what you type. */}
-          <Search aria-hidden className="size-5 sm:hidden" />
-          <span className="max-sm:sr-only">{x.searchGo}</span>
-        </button>
+        <div className="relative flex min-w-0 flex-1 gap-2">
+          <input id="admin-bookings-q" name="q" type="search" defaultValue={q} placeholder={x.searchHint} className={`${inputClass} min-w-0 flex-1 max-sm:pr-11 max-sm:[&::-webkit-search-cancel-button]:hidden`} enterKeyHint="search" />
+          {/* Phones: an icon inside the box, which leaves room to read what you type. */}
+          <button
+            type="submit"
+            className="flex min-h-12 shrink-0 items-center justify-center rounded-card border border-muted/70 bg-surface px-5 font-semibold hover:border-ink max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:w-11 max-sm:border-transparent max-sm:bg-transparent max-sm:px-0"
+          >
+            <Search aria-hidden className="size-5 sm:hidden" />
+            <span className="max-sm:sr-only">{x.searchGo}</span>
+          </button>
+        </div>
         <label htmlFor="admin-bookings-status" className="sr-only">
           {x.statusFilter}
         </label>
-        <div className="w-32 shrink-0 sm:w-52">
+        {/* Phones: small until a status is chosen, so the search box keeps its room. */}
+        <div className={`${status ? "w-40" : "w-28"} shrink-0 sm:w-52`}>
           <AutoSubmitSelect id="admin-bookings-status" name="status" defaultValue={status ?? ""} className={inputClass}>
             <option value="">{x.allStatuses}</option>
             {STATUSES.map((s) => (
@@ -145,17 +151,28 @@ function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; n
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.code}>
-          <Link href={`/admin/bookings/${r.code}`} className="grid min-h-14 grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 outline-offset-[-2px] hover:bg-hover">
-            {/* Phones: the status beside the name, details at full width under both. Wider: the status centred on the row. */}
-            <span className="min-w-0 font-semibold break-words">{one(r.customers)?.full_name}</span>
-            <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} className="sm:row-span-2" />
-            <ChevronRight aria-hidden className="row-span-2 size-5 text-muted" />
-            <span className="col-span-2 flex flex-wrap items-center gap-x-2 text-sm text-muted tabular sm:col-span-1">
-              <span className="tracking-wide whitespace-nowrap">{r.code}</span>
-              <span className="whitespace-nowrap">{formatDayTime(new Date(r.pickup_at))}</span>
-              <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>
-              {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">DEMO</span>}
+          <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover sm:py-2">
+            {/* Same as Today. Phones: name, then code with the status as a small tag, then date and price. Wider: one line of details and the status on the right. */}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="font-semibold break-words">{one(r.customers)?.full_name}</span>
+              <span className="flex flex-col gap-x-2 gap-y-0.5 text-sm text-muted tabular sm:flex-row sm:flex-wrap sm:items-center">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:contents">
+                  <span className="tracking-wide whitespace-nowrap">{r.code}</span>
+                  <span className="flex sm:hidden">
+                    <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} size="tag" className="whitespace-nowrap" />
+                  </span>
+                  {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold sm:order-1">DEMO</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <span className="whitespace-nowrap">{formatDayTime(new Date(r.pickup_at))}</span>
+                  <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>
+                </span>
+              </span>
             </span>
+            <span className="hidden shrink-0 sm:flex">
+              <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} className="whitespace-nowrap" />
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
           </Link>
         </li>
       ))}

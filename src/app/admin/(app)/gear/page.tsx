@@ -151,14 +151,14 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
                     <span className="text-sm text-muted">
                       {one(p.categories)?.name} · <span className="tabular">{formatRs(p.daily_price)}</span> {getMessages().common.perDay}
                     </span>
-                    <span className="flex flex-wrap gap-1.5">
-                      <StatusLabel tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <StatusLabel size="tag" tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
                       {units.length === 0 ? (
-                        <StatusLabel tone="danger">{t.noUnits}</StatusLabel>
+                        <StatusLabel size="tag" tone="danger">{t.noUnits}</StatusLabel>
                       ) : (
-                        <StatusLabel tone="neutral">{plural(t.units, units.length)}</StatusLabel>
+                        <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{plural(t.units, units.length)}</span>
                       )}
-                      {p.is_demo && <StatusLabel tone="info">DEMO</StatusLabel>}
+                      {p.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </span>
                 </Link>

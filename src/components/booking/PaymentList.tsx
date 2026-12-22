@@ -24,7 +24,7 @@ export function PaymentList({ payments }: { payments: BookingView["payments"] })
               <span className="flex min-w-0 flex-col items-start gap-1">
                 <span>{back ? t.refund : (t.methods[p.method] ?? p.method)}</span>
                 <span className="text-sm text-muted tabular">{formatDayTime(new Date(p.createdAt))}</span>
-                <StatusLabel tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "pending" ? "info" : "danger"}>{p.notFound ? t.notFound : (words[p.status] ?? p.status)}</StatusLabel>
+                <StatusLabel size="tag" tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "pending" ? "info" : "danger"}>{p.notFound ? t.notFound : (words[p.status] ?? p.status)}</StatusLabel>
               </span>
               <span className={cn("tabular shrink-0 font-medium", p.notFound && "text-muted line-through")}>{formatRs(back ? -p.amount : p.amount)}</span>
             </li>
