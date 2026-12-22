@@ -227,18 +227,18 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           </p>
         ))}
 
-      {/* When, at a glance. What is owed is in the line above; the deposit only when there is one. */}
-      <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line", b.depositTotal > 0 && "md:grid-cols-3")}>
-        {[
-          [t.calendar.pickup, formatDayTime(new Date(b.pickupAt))],
-          [t.calendar.return, formatDayTime(new Date(b.returnAt))],
-          ...(b.depositTotal > 0 ? [[t.admin.counter.deposit, formatRs(b.depositTotal)]] : []),
-        ].map(([k, v]) => (
-          <div key={k} className={cn("flex flex-col bg-surface px-3 py-2", k === t.admin.counter.deposit && "max-md:col-span-2 max-md:flex-row max-md:items-baseline max-md:justify-between")}>
-            <dt className="text-sm text-muted">{k}</dt>
-            <dd className="font-semibold tabular">{v}</dd>
-          </div>
-        ))}
+      {/* Key facts at a glance: when, the rental and what is left of it, and the deposit only when there is one. */}
+      <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line", b.depositTotal > 0 ? "md:grid-cols-4" : "md:grid-cols-3")}>
+        <Fact label={t.calendar.pickup} value={formatDayTime(new Date(b.pickupAt))} />
+        <Fact label={t.calendar.return} value={formatDayTime(new Date(b.returnAt))} />
+        <Fact label={x.rentalPayment} value={formatRs(b.rentalFee)} className={b.depositTotal > 0 ? undefined : "max-md:col-span-2"}>
+          {!over && (
+            <span className={cn("text-sm font-medium tabular", money.rentalOwed > 0 ? "text-warning" : "text-success")}>
+              {money.rentalOwed > 0 ? fill(x.stillToPay, { amount: formatRs(money.rentalOwed) }) : x.paid}
+            </span>
+          )}
+        </Fact>
+        {b.depositTotal > 0 && <Fact label={t.admin.counter.deposit} value={formatRs(b.depositTotal)} />}
       </dl>
 
       {/* Two independent columns on tablet/computer (no empty gaps under short cards). On phones one column:
@@ -409,5 +409,17 @@ function Fold({ title, count, open = false, children }: { title: string; count?:
       </summary>
       <div className="border-t border-line p-4">{children}</div>
     </details>
+  );
+}
+
+function Fact({ label, value, className, children }: { label: string; value: string; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className={cn("flex flex-col bg-surface px-3 py-2", className)}>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="flex flex-wrap items-baseline gap-x-2 font-semibold tabular">
+        {value}
+        {children}
+      </dd>
+    </div>
   );
 }
