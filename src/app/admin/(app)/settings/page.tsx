@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { FileText, Mail, TriangleAlert } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settingKeys } from "@/lib/settings/definitions";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
+import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { SettingsEditor, type SettingRow } from "./SettingsEditor";
 import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
@@ -53,23 +53,20 @@ export default async function SettingsPage() {
         </div>
         {confirmedCount < rows.length && <p className="text-sm">{t.launchBlocked}</p>}
         {session.role !== "owner" && <p className="text-sm text-muted">{t.readOnly}</p>}
+        {/* Side by side, wrapping to a second line on a narrow phone. */}
         {session.role === "owner" && (
-          <Link href="/admin/settings/messages" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-            <Mail aria-hidden className="size-5" />
-            {getMessages().admin.messagesEditor.link}
-          </Link>
-        )}
-        {session.role === "owner" && (
-          <Link href="/admin/settings/policies" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-            <FileText aria-hidden className="size-5" />
-            {getMessages().admin.policiesEditor.link}
-          </Link>
-        )}
-        {session.role === "owner" && (
-          <Link href="/admin/settings/errors" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-            <TriangleAlert aria-hidden className="size-5" />
-            {getMessages().admin.errorsPage.link}
-          </Link>
+          <nav aria-label={t.title} className="mt-2 flex flex-wrap gap-2">
+            {[
+              { href: "/admin/settings/messages", label: getMessages().admin.messagesEditor.link, Icon: Mail },
+              { href: "/admin/settings/policies", label: getMessages().admin.policiesEditor.link, Icon: FileText },
+              { href: "/admin/settings/errors", label: getMessages().admin.errorsPage.link, Icon: TriangleAlert },
+            ].map(({ href, label, Icon }) => (
+              <ButtonLink key={href} href={href} variant="secondary">
+                <Icon aria-hidden className="size-5" />
+                {label}
+              </ButtonLink>
+            ))}
+          </nav>
         )}
       </div>
       <Halves side={session.role === "owner" ? <LaunchChecklist checks={await launchChecks()} /> : null}>

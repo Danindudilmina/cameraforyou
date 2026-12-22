@@ -553,7 +553,7 @@ export const en = {
     },
     policiesEditor: {
       title: "Policies",
-      link: "Edit policies (terms, privacy, cancellation)",
+      link: "Policies",
       back: "Settings",
       intro: "Each change is published as a new version. Old versions stay saved: every booking keeps the terms the customer agreed to.",
       draft: "Draft",
@@ -577,7 +577,7 @@ export const en = {
       title: "Messages",
       intro: "Change the wording of the emails the site sends. Words in {curly brackets} are filled in for each booking. Clear a message to go back to the built-in wording.",
       back: "Settings",
-      link: "Edit email wording",
+      link: "Email wording",
       toCustomer: "To the customer",
       toYou: "To you",
       edited: "Your wording",
