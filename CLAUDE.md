@@ -14,7 +14,7 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 ## Product rules that never change
 - **Mobile first.** Design and test every screen at 360px first. If a choice helps desktop but hurts the phone, choose the phone. No sideways scrolling ever.
 - Customers choose dates first; every page then shows availability and total price for those dates.
-- Rental fee, refundable deposit, amount due now and amount due at pickup are always separate lines.
+- Rental fee, refundable deposit (when deposits are on), amount due now and amount due at pickup are always separate lines.
 - The database (PostgreSQL exclusion constraint on `unit_reservations`) prevents the same unit being booked twice. Never rely on the interface alone.
 - Prices are calculated in whole rupees on the server. Never trust a price from the browser. Save prices, discounts, deposit and terms version on the booking.
 - Deposits are money owed back. Never count them as income.
@@ -61,6 +61,7 @@ Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label 
 ## Owner decisions (Dec 2026, binding until the owner changes them)
 - Booking: WhatsApp number first; a known number goes straight to Review. New customers give name, WhatsApp number and **email (required, 20 Dec)**. No customer login (private booking link instead). No online ID upload: staff photograph the NIC/passport at pickup; ID images owner-only.
 - Payment: cash and bank transfer only (PayHere/cards switched off, code kept hidden). No advance: customers choose "Pay now by bank transfer" or "Pay when I collect". A bank slip upload confirms the booking at once; the slip stays unpaid until staff approve it, and pickup can't be finished before that. A rejected slip keeps the booking; the full rental is due at pickup.
+- Deposits (22 Dec): **off for now**, by the switch Settings → New features → Refundable deposits. Off: new bookings save Rs 0 and customers, emails, WhatsApp texts and the agreement never mention a deposit. Keep the deposit code working for when the owner switches it on. Wording uses `{deposit?with|without}` choices.
 - Places: Moratuwa, Bambalapitiya, Galle. Each has its own gear; return to the same place. All open 24 hours, 7 days (per-branch hours in Settings). One common staff login.
 - Dark mode on site and admin (Light / Dark / Auto). Sinhala and Tamil wait until after launch.
 - WhatsApp (number restricted twice on 20 Dec): the shop never starts a chat. Customers tap "Send us a WhatsApp" first; staff then tap "They messaged us" and confirm the exact number. No WhatsApp Web: on a computer, admin WhatsApp buttons show a QR code to open the chat on the shop phone, so the number stays on one device. Never put Wi-Fi/localhost links in WhatsApp text. Keep STOP and the demo-number block. No Meta Cloud API unless the owner asks.
