@@ -106,7 +106,30 @@ git status
 
 ### B4. Switching laptops
 1. On the laptop you're leaving: make sure B3 says everything is pushed. Stop the site (**Ctrl + C**).
-2. On the other laptop: do B1 (pull), then start the site.
+2. On the other laptop: do B1 (pull), then start the site (B5).
+
+### B5. Start the site and open it in Chrome
+The site only works while its window is open. A site that Claude starts in its own browser panel stops when the Claude app closes or restarts. For a site that keeps running, start it yourself:
+
+These steps are for the Dell. On the Mac, use Terminal and the **Cameraforyou system** folder instead.
+
+1. Click **Start**, type **PowerShell** and open **Windows PowerShell**.
+2. Type these, one at a time, pressing **Enter** after each:
+   ```
+   cd "C:\Users\Danindu.d\Documents\cameraforyou"
+   ```
+   ```
+   npm run dev
+   ```
+3. Wait until it says **Ready**. Leave this window open. You can minimise it.
+4. In Chrome, type **localhost:3000** in the address bar and press **Enter**. The admin is **localhost:3000/admin**.
+   The very first page can take up to a minute to appear. After that, pages open much faster.
+
+**To stop the site:** click in that window and press **Ctrl + C**, or just close the window.
+
+You can also ask Claude: *"start the site in its own window and open it in Chrome"*.
+
+**Testing on your phone:** use `npm run dev:wifi` instead of `npm run dev` (see A7). It prints the laptop's Wi-Fi address. That address **changes whenever the laptop joins a different Wi-Fi** (home, shop, phone hotspot), so always use the one it prints today. Never reuse an old one from a bookmark or browser history.
 
 ---
 
@@ -130,6 +153,7 @@ git status
 | The site starts but the page shows **errors about Supabase or keys** | `.env.local` is missing or misnamed. Repeat step A5. |
 | **"npm is not recognised"** | Node.js isn't installed, or the Dell wasn't restarted. Repeat A1 and restart. |
 | **"Port 3000 is in use"** / "already running" | The site is already running in another PowerShell window. Use that one, or close it first. |
+| Chrome says **"This site can't be reached"** or **ERR_CONNECTION_TIMED_OUT** | The site isn't running (its window was closed, or the Claude app restarted), or you used an old Wi-Fi address like `192.168.8.xxx`. Start it again (B5) and open **localhost:3000**. |
 | Your phone can't open the address | Same Wi-Fi on both? Did you allow the firewall in A7? Try again after restarting `npm run dev:wifi`. |
 
 For anything else, send Claude a screenshot.
