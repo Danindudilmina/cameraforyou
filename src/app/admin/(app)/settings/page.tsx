@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FileText, Mail, ToggleRight, TriangleAlert } from "lucide-react";
+import { FileText, Mail, TriangleAlert } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settingKeys } from "@/lib/settings/definitions";
@@ -10,6 +10,8 @@ import { StatusLabel } from "@/components/ui/StatusLabel";
 import { SettingsEditor, type SettingRow } from "./SettingsEditor";
 import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 import { launchChecks } from "@/lib/launch";
+import { getFeatures } from "@/lib/features";
+import { FeatureSwitches } from "./FeatureSwitches";
 import { Halves } from "@/components/admin/Halves";
 
 // Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
@@ -52,23 +54,23 @@ export default async function SettingsPage() {
         {confirmedCount < rows.length && <p className="text-sm">{t.launchBlocked}</p>}
         {session.role !== "owner" && <p className="text-sm text-muted">{t.readOnly}</p>}
         {/* Side by side, wrapping to a second line on a narrow phone. */}
-        <nav aria-label={t.title} className="mt-2 flex flex-wrap gap-2">
-          {[
-            { href: "/admin/settings/features", label: t.features.title, Icon: ToggleRight, staff: true },
-            { href: "/admin/settings/messages", label: getMessages().admin.messagesEditor.link, Icon: Mail, staff: false },
-            { href: "/admin/settings/policies", label: getMessages().admin.policiesEditor.link, Icon: FileText, staff: false },
-            { href: "/admin/settings/errors", label: getMessages().admin.errorsPage.link, Icon: TriangleAlert, staff: false },
-          ]
-            .filter((l) => l.staff || session.role === "owner")
-            .map(({ href, label, Icon }) => (
+        {session.role === "owner" && (
+          <nav aria-label={t.title} className="mt-2 flex flex-wrap gap-2">
+            {[
+              { href: "/admin/settings/messages", label: getMessages().admin.messagesEditor.link, Icon: Mail },
+              { href: "/admin/settings/policies", label: getMessages().admin.policiesEditor.link, Icon: FileText },
+              { href: "/admin/settings/errors", label: getMessages().admin.errorsPage.link, Icon: TriangleAlert },
+            ].map(({ href, label, Icon }) => (
               <ButtonLink key={href} href={href} variant="secondary">
                 <Icon aria-hidden className="size-5" />
                 {label}
               </ButtonLink>
             ))}
-        </nav>
+          </nav>
+        )}
       </div>
       <Halves side={session.role === "owner" ? <LaunchChecklist checks={await launchChecks()} /> : null}>
+        <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
         <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
       </Halves>
     </div>
