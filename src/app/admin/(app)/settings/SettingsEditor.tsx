@@ -23,8 +23,8 @@ export function SettingsEditor({ rows, places = [], canEdit }: { rows: SettingRo
   const groups = groupOrder.filter((g) => settingLayout.some((s) => s.group === g && byKey.has(s.key)));
   return (
     <div className="flex flex-col gap-6 md:gap-8">
-      {/* Long page: jump straight to a section. */}
-      <nav aria-label={t.jumpTo} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar">
+      {/* Long page: jump straight to a section. Phones swipe the row and it stays on screen; wider, every button shows (a mouse can't swipe). */}
+      <nav aria-label={t.jumpTo} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar sm:static sm:mx-0 sm:flex-wrap sm:px-0">
         {groups.map((g) => (
           <a key={g} href={`#g-${g}`} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
             {t.groups[g]}

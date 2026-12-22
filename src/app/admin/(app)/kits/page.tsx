@@ -16,7 +16,8 @@ export const metadata: Metadata = { title: "Kits" };
 
 export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/kits">) {
   await requireStaff(["owner"]);
-  if (!(await getFeatures()).kits) notFound();
+  const features = await getFeatures();
+  if (!features.kits) notFound();
   const t = getMessages().admin.kits;
   const saved = typeof (await searchParams).saved === "string";
   const db = await createClient();
@@ -45,12 +46,15 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
             <li key={k.id}>
               <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white md:px-4">
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold break-words">{k.name}</span>
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    <span className="min-w-0 font-semibold break-words">{k.name}</span>
+                    {k.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
+                  </span>
                   <span className="text-sm text-muted tabular">
-                    {fill(t.line, { n: (k.kit_items ?? []).reduce((n, i) => n + i.quantity, 0), price: formatRs(k.daily_price), deposit: depositText(k.deposit) })}
+                    {fill(t.line, { n: (k.kit_items ?? []).reduce((n, i) => n + i.quantity, 0), price: formatRs(k.daily_price), deposit: features.deposits ? depositText(k.deposit) : "" })}
                   </span>
                 </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="shrink-0">
                     {k.archived_at ? (
                       <StatusLabel tone="neutral">{t.archived}</StatusLabel>
                     ) : k.published ? (
@@ -58,7 +62,6 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
                     ) : (
                       <StatusLabel tone="neutral">{t.hidden}</StatusLabel>
                     )}
-                    {k.is_demo && <StatusLabel tone="info">DEMO</StatusLabel>}
                   </span>
                 <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
               </Link>
