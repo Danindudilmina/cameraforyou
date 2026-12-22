@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
-import { getChosenDates, getChosenPlace } from "@/lib/catalogue/data";
+import { getChosenDates, getChosenPlace, getPlaceProblem } from "@/lib/catalogue/data";
 import { getCartLines, quoteCart } from "@/lib/booking/quote";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { DetailsForm } from "@/components/site/DetailsForm";
@@ -27,7 +27,7 @@ async function Details() {
   const [cart, dates, place] = await Promise.all([getCartLines(), getChosenDates(), getChosenPlace()]);
   if (!cart.length || !dates) redirect("/cart");
   const quote = await quoteCart(cart, dates);
-  if (!quote.allFree) redirect("/cart");
+  if (!quote.allFree || (await getPlaceProblem(dates))) redirect("/cart");
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 md:pt-8">

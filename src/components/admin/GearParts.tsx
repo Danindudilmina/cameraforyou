@@ -226,7 +226,7 @@ export function UnitsEditor({
   // Saved units of this gear: their labels open in a new tab (owner, 22 Dec 2026).
   const saved = units.filter((x) => x.id && !x.remove).map((x) => x.id!);
   const set = <K extends keyof UnitItem>(key: string, k: K, val: UnitItem[K]) => setUnits((x) => x.map((y) => (y.key === key ? { ...y, [k]: val } : y)));
-  const blank = (): UnitItem => ({ key: newId(), serial: "", label: "", locationId: units[units.length - 1]?.locationId ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
+  const blank = (): UnitItem => ({ key: newId(), serial: "", label: "", locationId: (locations.length > 1 ? units[units.length - 1]?.locationId : undefined) ?? locations[0]?.id ?? "", condition: "good", purchaseDate: "", purchaseCost: "", notes: "", active: true });
 
   return (
     <>
@@ -260,16 +260,18 @@ export function UnitsEditor({
                   <span className="font-medium">{u.serial}</span>
                   <input className={inputClass} value={x.serial} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => set(x.key, "serial", e.target.value)} />
                 </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-medium">{u.location}</span>
-                  <Select className={inputClass} value={x.locationId} onChange={(e) => set(x.key, "locationId", e.target.value)}>
-                    {locations.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+                {locations.length > 1 && (
+                  <label className="flex flex-col gap-1">
+                    <span className="font-medium">{u.location}</span>
+                    <Select className={inputClass} value={x.locationId} onChange={(e) => set(x.key, "locationId", e.target.value)}>
+                      {locations.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
                 <details className="group">
                   <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-4">{t.newGear.moreDetails}</summary>
                   <div className="flex flex-col gap-3 pt-2">

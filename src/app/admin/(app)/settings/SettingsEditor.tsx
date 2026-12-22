@@ -190,6 +190,17 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
       );
     }
 
+    case "placeHours": {
+      const all = (value ?? {}) as Record<string, unknown>;
+      return (
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          {places.map((p) => (
+            <NumberInput key={p.slug} id={`${id}-${p.slug}`} label={p.name} unit={t.units.hours} value={all[p.slug]} onChange={(v) => onChange({ ...all, [p.slug]: v })} />
+          ))}
+        </div>
+      );
+    }
+
     case "branchHours": {
       const all = (value ?? {}) as Record<string, { all_day: boolean; days: number[]; open: string; close: string }>;
       return (

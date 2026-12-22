@@ -36,6 +36,8 @@ type Props = {
   unavailableDays?: ReadonlySet<DateKey>;
   productName?: string;
   graceHours?: number;
+  /** Every place offers the same gear. */
+  sharedStock?: boolean;
   /** Extra check on the server rules (e.g. a pickup time that has already passed). Returns a message or null. */
   validate?: (dates: BookingDates, placeSlug?: string) => string | null;
 };
@@ -81,6 +83,7 @@ export default function DateSheet({
   unavailableDays,
   productName,
   graceHours = 2,
+  sharedStock = false,
   validate,
   places = [],
   initialPlace,
@@ -99,7 +102,7 @@ export default function DateSheet({
   const [pickupMin, setPickupMin] = useState(initial?.pickupMinutes ?? startTime);
   const [returnMin, setReturnMin] = useState(initial?.returnMinutes ?? startTime);
   const [note, setNote] = useState<{ text: string; tone: "guide" | "problem" } | null>(null);
-  // Busy days belong to the place the sheet was opened for; another place has its own gear.
+  // Busy days belong to the place the sheet was opened for; another place has its own gear, or its own travel time.
   const busy = placeSlug === initialPlace ? unavailableDays : undefined;
 
   const times: number[] = [];
@@ -195,7 +198,7 @@ export default function DateSheet({
               </label>
             ))}
           </div>
-          <p className="text-sm text-muted">{tc.placeHint}</p>
+          <p className="text-sm text-muted">{sharedStock ? tc.placeHintShared : tc.placeHint}</p>
         </fieldset>
       )}
       <DateRangeCalendar

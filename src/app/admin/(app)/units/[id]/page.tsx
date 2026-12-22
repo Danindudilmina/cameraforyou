@@ -36,7 +36,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
     db.from("unit_reservations").select("kind, period, bookings (code, status, return_at)").eq("unit_id", id).eq("active", true),
   ]);
   const now = new Date();
-  const { graceHours } = await getBookingSettings();
+  const { graceHours, sharedStock } = await getBookingSettings();
   const rows = (items ?? [])
     .map((i) => ({ fee: i.line_total, b: one(i.bookings) }))
     .filter((x): x is { fee: number; b: NonNullable<typeof x.b> } => Boolean(x.b))
@@ -135,8 +135,12 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-card border border-line bg-surface p-4">
           <dt className="text-muted">{u.condition}</dt>
           <dd>{t.gear.unitsSection.conditions[unit.condition as keyof typeof t.gear.unitsSection.conditions]}</dd>
-          <dt className="text-muted">{u.location}</dt>
-          <dd>{one(unit.locations)?.name}</dd>
+          {!sharedStock && (
+            <>
+              <dt className="text-muted">{u.location}</dt>
+              <dd>{one(unit.locations)?.name}</dd>
+            </>
+          )}
           {unit.purchase_date && (
             <>
               <dt className="text-muted">{u.bought}</dt>

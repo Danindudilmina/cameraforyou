@@ -20,7 +20,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const hours = placesHoursLabel((slug) => rulesFor(settings, slug), places, t);
 
   return (
-    <DatesProvider rules={settings.rules} rulesByPlace={settings.rulesByPlace} graceHours={settings.graceHours} places={places}>
+    <DatesProvider rules={settings.rules} rulesByPlace={settings.rulesByPlace} graceHours={settings.graceHours} places={places} sharedStock={settings.sharedStock} placeNotice={settings.placeNotice}>
       <SiteChrome hoursLabel={hours} showKits={showKits} showFinder={features.gear_finder}>
         <Splash />
         <main id="main" className="flex-1">

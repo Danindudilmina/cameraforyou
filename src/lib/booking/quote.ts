@@ -8,6 +8,7 @@ import { chargedDays } from "@/lib/rental-days";
 import { getAvailability, getCatalogue, type ProductDetail } from "@/lib/catalogue/data";
 import { pickupAt, returnAt, type ChosenDates } from "@/lib/catalogue/dates";
 import { CART_COOKIE, isKitLine, parseCart, type CartLine } from "./cart";
+import { readShared, type PlaceNotice } from "@/lib/catalogue/place-notice";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { getFeatures } from "@/lib/features";
 import { unitsNeeded } from "@/lib/kits";
@@ -32,6 +33,9 @@ export type BookingSettings = {
   idRetentionDays: number;
   prepGapHours: number;
   maxDaysAhead: number;
+  /** Every place offers all the gear (Settings → New features), carried there in this many hours. */
+  sharedStock: boolean;
+  placeNotice: PlaceNotice;
 };
 
 export async function getBookingSettings(): Promise<BookingSettings> {
@@ -53,6 +57,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
     idRetentionDays: (v.id_image_retention_days as number) ?? 90,
     prepGapHours: (v.prep_gap_hours as number) ?? 2,
     maxDaysAhead: (v.max_days_ahead as number) ?? 90,
+    ...readShared(v),
   };
 }
 

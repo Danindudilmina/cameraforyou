@@ -18,7 +18,7 @@ import { Select } from "@/components/ui/Select";
 
 type Mode = "lookup" | "prepare" | "stock" | "move";
 
-export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }: { initialMode: Mode; initialCode: string | null; canPrepare: boolean; places?: { id: string; name: string }[] }) {
+export function ScanScreen({ initialMode, initialCode, canPrepare, canMove, places = [] }: { initialMode: Mode; initialCode: string | null; canPrepare: boolean; canMove: boolean; places?: { id: string; name: string }[] }) {
   const m = useMessages().admin.scan;
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -100,7 +100,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
 
       <div role="tablist" aria-label={m.title} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-off-white p-1 sm:grid-cols-4">
         {(["lookup", "prepare", "stock", "move"] as const)
-          .filter((x) => (x !== "prepare" && x !== "move") || canPrepare)
+          .filter((x) => (x === "prepare" ? canPrepare : x === "move" ? canMove : true))
           .map((x) => (
             <button
               key={x}

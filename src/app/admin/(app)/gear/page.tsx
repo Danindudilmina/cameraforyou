@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/cn";
 import { productImageUrl } from "@/lib/supabase/public";
 import { formatRs } from "@/lib/format";
+import { getPublicSettings } from "@/lib/catalogue/data";
 import { getMessages } from "@/i18n";
 import { plural } from "@/i18n/fill";
 import { ButtonLink } from "@/components/ui/Button";
@@ -25,7 +26,9 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const pick = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 40) : "");
   const cat = pick("cat");
-  const place = pick("place");
+  // Shared gear: the place on a unit no longer matters, so there is nothing to filter by.
+  const { sharedStock } = await getPublicSettings();
+  const place = sharedStock ? "" : pick("place");
   const status = pick("status");
   const supabase = await createClient();
   const [{ data, error }, { data: locs }] = await Promise.all([
@@ -80,7 +83,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
             {t.filter.go}
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className={`grid grid-cols-2 gap-2 ${sharedStock ? "" : "sm:grid-cols-3"}`}>
           <label className="min-w-0">
             <span className="sr-only">{t.filter.category}</span>
             <AutoSubmitSelect name="cat" defaultValue={cat} className={inputClass}>
@@ -92,6 +95,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
               ))}
             </AutoSubmitSelect>
           </label>
+          {!sharedStock && (
           <label className="min-w-0">
             <span className="sr-only">{t.filter.place}</span>
             <AutoSubmitSelect name="place" defaultValue={place} className={inputClass}>
@@ -103,7 +107,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
               ))}
             </AutoSubmitSelect>
           </label>
-          <label className="col-span-2 min-w-0 sm:col-span-1">
+          )}
+          <label className={sharedStock ? "min-w-0" : "col-span-2 min-w-0 sm:col-span-1"}>
             <span className="sr-only">{t.filter.status}</span>
             <AutoSubmitSelect name="status" defaultValue={status} className={inputClass}>
               <option value="">{t.filter.allStatus}</option>

@@ -27,6 +27,7 @@ export const settingSchemas = {
   min_notice_hours_new: hours,
   max_days_ahead: z.number().int().min(1).max(365),
   prep_gap_hours: hours,
+  place_notice_hours: z.record(z.string().regex(/^[a-z0-9-]+$/), hours),
   long_rental_discounts: z
     .array(z.object({ min_days: z.number().int().min(2), percent }))
     .refine((rows) => new Set(rows.map((r) => r.min_days)).size === rows.length, "Each 'from day' must be different"),
@@ -65,6 +66,7 @@ export type Editor =
   | { kind: "dates" }
   | { kind: "choices"; options: string[] }
   | { kind: "branchHours" }
+  | { kind: "placeHours" }
   | { kind: "fixed" };
 
 export type Group = "hours" | "timing" | "prices" | "holds" | "cancellations" | "privacy" | "bank";
@@ -79,6 +81,7 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
   { key: "min_notice_hours_new", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "max_days_ahead", group: "timing", editor: { kind: "number", unit: "days" } },
   { key: "prep_gap_hours", group: "timing", editor: { kind: "number", unit: "hours" } },
+  { key: "place_notice_hours", group: "timing", editor: { kind: "placeHours" } },
   {
     key: "long_rental_discounts",
     group: "prices",

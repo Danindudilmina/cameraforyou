@@ -13,6 +13,8 @@ const seeded = new Map<string, unknown>(
 );
 // Added later (20261226000100_branch_hours.sql), built from the branches in the database.
 seeded.set("branch_hours", { moratuwa: { all_day: true, days: [1, 2, 3, 4, 5, 6, 7], open: "00:00", close: "23:30" } });
+// Added later (20261231000100_shared_stock.sql).
+seeded.set("place_notice_hours", { moratuwa: 0, bambalapitiya: 6, galle: 24 });
 
 describe("settings", () => {
   it("seeds every rule from spec section 7, and nothing else", () => {

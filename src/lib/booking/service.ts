@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/auth";
-import { getChosenDates, getChosenPlace, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
+import { getChosenDates, getChosenPlace, getPlaceProblem, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
 import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
@@ -207,7 +207,7 @@ const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
 
 export type StartResult =
   | { ok: true; code: string; id: string }
-  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "couponGone" | "generic"; name?: string };
+  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "placeTooSoon" | "blocked" | "couponGone" | "generic"; name?: string };
 
 /**
  * Owner decision (19 Dec 2026): customers no longer upload ID online; staff check the original NIC
@@ -233,6 +233,8 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const now = new Date();
   const notice = isNewCustomer(customer) || needsReview(customer) ? settings.minNoticeNew : settings.minNoticeVerified;
   if (hoursBefore(now, pickup) < notice) return { ok: false, reason: "tooSoon" };
+  const placeProblem = await getPlaceProblem(dates);
+  if (placeProblem) return { ok: false, reason: "placeTooSoon", name: placeProblem };
 
   const quote = await quoteCart(cart, dates, settings);
   if (!quote.lines.length && !quote.kits.length) return { ok: false, reason: "empty" };
@@ -246,7 +248,7 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   const { data: oldHeld } = await db.from("bookings").select("id").eq("customer_id", customer.id).eq("status", "held");
   for (const o of oldHeld ?? []) await db.rpc("move_booking", { p_booking: o.id, p_to: "expired", p_reason: "Started a new booking" });
 
-  // Booked at the place the customer chose; the units are reserved only from that place's stock.
+  // Booked at the place the customer chose; the units come from that place's stock, or from all of it when the gear is shared (the database decides).
   const place = await getChosenPlace();
   const { data: loc } = await db.from("locations").select("id").eq("slug", place.slug).eq("active", true).single();
   const { data: terms } = await db

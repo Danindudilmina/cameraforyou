@@ -24,6 +24,7 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 - [ ] **Customer we already know (ID checked before):** can book up to 3 hours before pickup
 - [ ] **New customer (not yet seen at pickup):** needs 24 hours' notice. For sooner, the site says "Message us on WhatsApp". (Still 24 hours after the 19 Dec change; you can lower it in Settings.)
+- [x] **Shared gear (your decision, 23 Dec 2026):** all gear can be collected at any of the three places. It is kept at Moratuwa. Notice needed: Bambalapitiya 6 hours, Galle 24 hours. The same time is kept free when an item's next booking is at a different place. Works once you switch on "Share gear between all places" in Settings.
 - [ ] **Furthest ahead:** 90 days
 
 ## Prices

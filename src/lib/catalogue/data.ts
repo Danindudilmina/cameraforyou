@@ -10,6 +10,7 @@ import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing"
 import { chargedDays } from "@/lib/rental-days";
 import type { Availability, CatalogueProduct } from "./search";
 import { MAIN_PLACE, PLACE_COOKIE, pickPlace, type Place } from "./place";
+import { placeNoticeText, readShared, tooSoonForPlace, type PlaceNotice } from "./place-notice";
 import { getMessages } from "@/i18n";
 import { DATES_COOKIE, branchRules, pickupAt, returnAt, validDates, type BranchHours, type ChosenDates, type DateRules } from "./dates";
 
@@ -132,6 +133,9 @@ export type PublicSettings = {
   rulesByPlace: Record<string, DateRules>;
   graceHours: number;
   discounts: DiscountTier[];
+  /** Every place offers all the gear; each needs this many hours' notice. */
+  sharedStock: boolean;
+  placeNotice: PlaceNotice;
 };
 
 const DEFAULTS: PublicSettings = {
@@ -139,6 +143,8 @@ const DEFAULTS: PublicSettings = {
   rulesByPlace: {},
   graceHours: 2,
   discounts: [],
+  sharedStock: false,
+  placeNotice: {},
 };
 
 const toMinutes = (t: string) => {
@@ -155,7 +161,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await createAdminClient()
     .from("settings")
     .select("key, value")
-    .in("key", ["opening_hours", "branch_hours", "closed_dates", "max_days_ahead", "late_grace_hours", "long_rental_discounts"]);
+    .in("key", ["opening_hours", "branch_hours", "closed_dates", "max_days_ahead", "late_grace_hours", "long_rental_discounts", "features", "place_notice_hours"]);
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
   const hours = v.opening_hours as { open: string; close: string; days: number[] } | undefined;
@@ -171,6 +177,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     rulesByPlace: Object.fromEntries(Object.entries(byBranch).map(([slug, h]) => [slug, branchRules(h, shop)])),
     graceHours: (v.late_grace_hours as number | undefined) ?? 2,
     discounts: (v.long_rental_discounts as DiscountTier[] | undefined) ?? [],
+    ...readShared(v),
   };
 }
 
@@ -205,28 +212,37 @@ export const getChosenPlace = cache(async (): Promise<Place> => {
   return pickPlace(jar.get(PLACE_COOKIE)?.value, places);
 });
 
-/** Products that have at least one rentable unit kept at a place (each place has its own gear). */
-export async function getPlaceProductIds(slug: string): Promise<string[]> {
+/** Products that have at least one rentable unit kept at a place, or anywhere when the gear is shared (null). */
+export async function getPlaceProductIds(slug: string | null): Promise<string[]> {
   "use cache";
   cacheTag(CATALOGUE_TAG);
   cacheLife("hours");
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SECRET_KEY) return [];
-  const { data } = await createAdminClient()
+  let q = createAdminClient()
     .from("units")
     .select("product_id, locations!location_id!inner (slug)")
-    .eq("locations.slug", slug)
     .eq("active", true)
     .is("archived_at", null)
     .neq("condition", "retired");
+  if (slug) q = q.eq("locations.slug", slug);
+  const { data } = await q;
   return [...new Set((data ?? []).map((u) => u.product_id as string))];
 }
 
-/** Only the products kept at the chosen place (all of them while there is only one place). */
+/** Only the products a customer can collect at the chosen place (all of them while there is only one place). */
 export async function forChosenPlace<T extends { id: string }>(products: T[]): Promise<T[]> {
-  const [places, place] = await Promise.all([getPlaces(), getChosenPlace()]);
+  const [places, place, { sharedStock }] = await Promise.all([getPlaces(), getChosenPlace(), getPublicSettings()]);
   if (places.length < 2) return products;
-  const here = new Set(await getPlaceProductIds(place.slug));
+  const here = new Set(await getPlaceProductIds(sharedStock ? null : place.slug));
   return products.filter((p) => here.has(p.id));
+}
+
+/** Shared gear: what to tell the customer when the pickup is too soon to bring it to the chosen place, or null. */
+export async function getPlaceProblem(dates: ChosenDates): Promise<string | null> {
+  const { sharedStock, placeNotice } = await getPublicSettings();
+  if (!sharedStock) return null;
+  const [place, places] = await Promise.all([getChosenPlace(), getPlaces()]);
+  return tooSoonForPlace(placeNotice, place.slug, pickupAt(dates)) ? placeNoticeText(getMessages(), placeNotice, place, places) : null;
 }
 
 /** Live availability for the chosen dates at the chosen place (never cached: old availability must not look current). */

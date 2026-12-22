@@ -5,7 +5,7 @@ import { CircleAlert, CircleX, Plus } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
-import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/data";
+import { getAvailability, getCatalogue, getChosenDates, getPlaceProblem } from "@/lib/catalogue/data";
 import { getBookingSettings, getCartLines, quoteCart, type QuoteLine } from "@/lib/booking/quote";
 import { ActionBar } from "@/components/layout/BottomNav";
 import { ButtonLink } from "@/components/ui/Button";
@@ -18,6 +18,7 @@ import { getFeatures } from "@/lib/features";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
+import { PlaceTooSoon } from "@/components/site/PlaceTooSoon";
 import { CouponBox } from "@/components/site/CouponBox";
 import { MyBookings } from "@/components/site/MyBookings";
 import { myBookings, type MyBooking } from "@/lib/booking/my-bookings";
@@ -105,6 +106,9 @@ async function Cart() {
 
   const settings = await getBookingSettings();
   const quote = await quoteCart(known, dates, settings);
+  // Shared gear: too soon to bring it to the chosen place (the time has moved on since the dates were chosen).
+  const placeProblem = await getPlaceProblem(dates);
+  const canContinue = quote.allFree && !placeProblem;
   const inCart = new Set(known.map((l) => l.id));
   const free = await getAvailability(dates);
 
@@ -135,6 +139,7 @@ async function Cart() {
             {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
             <p className="text-sm text-muted">{t.cart.oneDates}</p>
           </div>
+          {placeProblem && <PlaceTooSoon text={placeProblem} />}
           <ul className="flex flex-col gap-3">
             {quote.lines.map((line) => {
               const swap = line.ok ? null : swapFor(line);
@@ -226,7 +231,7 @@ async function Cart() {
             </p>
           )}
           <div className="hidden md:block">
-            {quote.allFree && (
+            {canContinue && (
               <ButtonLink href="/checkout" size="lg">
                 {t.cart.continue}
               </ButtonLink>
@@ -235,7 +240,7 @@ async function Cart() {
         </aside>
         <Placed placed={placed} />
       </div>
-      {quote.allFree && (
+      {canContinue && (
         <ActionBar>
           <p className="min-w-0 flex-1 tabular">
             <span className="block font-semibold">{formatRs(quote.rentalFee)}</span>
