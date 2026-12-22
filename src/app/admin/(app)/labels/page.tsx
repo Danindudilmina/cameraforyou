@@ -45,7 +45,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p>{t.intro}</p>
         <StatusLabel tone={final ? "success" : "info"} className="self-start">
           {final ? t.finalMode : t.testMode}

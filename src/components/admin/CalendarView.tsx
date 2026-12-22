@@ -89,9 +89,9 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
   const barTitle = (b: CalBar) => `${c.kinds[b.kind]}: ${b.who}${b.code ? ` (${b.code})` : ""}, ${formatDayTime(b.from)} – ${formatDayTime(b.to)}`;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">{c.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{c.title}</h1>
         <BlockForm units={d.allUnits} today={todayKey} />
       </div>
 
@@ -110,7 +110,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
           </nav>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <span className="text-sm text-muted">{c.legend}</span>
             <ul aria-label={c.legend} className="flex flex-wrap items-center gap-2 text-sm">
               {(Object.keys(barStyle) as CalKind[]).map((k) => {
@@ -163,12 +163,13 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                 return (
                   <li key={u.id} className="flex flex-col gap-1.5 border-b border-line px-3 py-2 last:border-b-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium">{u.short}</span>
-                      {!p.place && places.length > 1 && <span className="text-sm text-muted">{u.place}</span>}
+                      <span className="font-medium">
+                        {u.short}
+                        {!p.place && places.length > 1 && <span className="ml-2 text-sm font-normal text-muted">{u.place}</span>}
+                      </span>
+                      {mine.length === 0 && <span className="shrink-0 text-sm text-success">{c.freeAllDay}</span>}
                     </div>
-                    {mine.length === 0 ? (
-                      <span className="text-sm text-success">{c.freeAllDay}</span>
-                    ) : (
+                    {mine.length > 0 && (
                       mine.map((b) => {
                         const Icon = kindIcon[b.kind];
                         const body = (

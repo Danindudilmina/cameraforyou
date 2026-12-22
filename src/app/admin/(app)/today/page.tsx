@@ -160,8 +160,60 @@ export default async function TodayPage() {
   const guard = await waGuard(now);
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-bold">{a.title}</h1>
+    <div className="flex flex-col gap-4 md:gap-6">
+      <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
+      {sections.map((s) => (
+        // An empty section is one short line, so the ones with work in them stay high on the screen.
+        <section key={s.title} className={s.lines.length ? "flex flex-col gap-2" : "flex flex-wrap items-baseline gap-x-3"}>
+          <h2 className={s.lines.length ? "text-xl font-bold" : "font-bold"}>
+            {s.title} {s.lines.length > 0 && <span className="text-muted">({s.lines.length})</span>}
+          </h2>
+          {s.lines.length === 0 ? (
+            <p className="text-muted">{s.empty}</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+              {s.lines.map((l) => (
+                <li key={l.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
+                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-semibold">{l.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 text-sm">
+                      <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
+                      {l.place && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{l.place}</span>}
+                      {l.demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
+                    </span>
+                  </Link>
+                  <ButtonLink href={l.href} variant="secondary" className="shrink-0 whitespace-nowrap">
+                    {l.button}
+                  </ButtonLink>
+                  {/* The details run the full width, under the button. */}
+                  <Link href={`/admin/bookings/${l.code}`} tabIndex={-1} className="flex basis-full flex-col gap-0.5">
+                    {l.tone === "danger" ? (
+                      <StatusLabel tone="danger" className="self-start">
+                        {l.detail}
+                      </StatusLabel>
+                    ) : (
+                      <span className="text-muted tabular">{l.detail}</span>
+                    )}
+                    {l.packed && (
+                      <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
+                        {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
+                      </StatusLabel>
+                    )}
+                    {l.warn && <span className="text-sm font-medium text-danger">{l.warn}</span>}
+                    {l.items && (
+                      <ul className="text-sm tabular">
+                        {l.items.map((i, n) => (
+                          <li key={n}>{i}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
       {(freeAgain ?? []).length > 0 && (
         <FreeAgainQueue
           rows={(freeAgain ?? []).map((m) => {
@@ -170,53 +222,6 @@ export default async function TodayPage() {
           })}
         />
       )}
-      {sections.map((s) => (
-        <section key={s.title} className="flex flex-col gap-2">
-          <h2 className="text-xl font-bold">
-            {s.title} {s.lines.length > 0 && <span className="text-muted">({s.lines.length})</span>}
-          </h2>
-          {s.lines.length === 0 ? (
-            <p className="text-muted">{s.empty}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {s.lines.map((l) => (
-                <li key={l.key} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3 sm:flex-row sm:items-center">
-                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="font-semibold">
-                      {l.name} <span className="font-normal tracking-wide text-muted">{l.code}</span>
-                      {l.place && <span className="ml-2 rounded bg-off-white px-1.5 text-xs font-semibold">{l.place}</span>}
-                      {l.demo && <span className="ml-2 rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
-                    </span>
-                    {l.tone === "danger" ? (
-                      <StatusLabel tone="danger" className="self-start">
-                        {l.detail}
-                      </StatusLabel>
-                    ) : (
-                      <span className="text-muted tabular">{l.detail}</span>
-                    )}
-                    {l.warn && <span className="font-medium text-danger">{l.warn}</span>}
-                    {l.packed && (
-                      <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
-                        {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
-                      </StatusLabel>
-                    )}
-                    {l.items && (
-                      <ul className="mt-1 text-sm tabular">
-                        {l.items.map((i, n) => (
-                          <li key={n}>{i}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </Link>
-                  <ButtonLink href={l.href} variant="secondary" className="w-full sm:w-auto">
-                    {l.button}
-                  </ButtonLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
     </div>
   );
 }

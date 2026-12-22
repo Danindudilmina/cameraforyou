@@ -58,19 +58,19 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
     );
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold">{t.title}</h1>
-          <p className="text-muted">{t.intro}</p>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
+          <ButtonLink href="/admin/gear/new" className="shrink-0">
+            <Plus aria-hidden className="size-5" />
+            {t.add}
+          </ButtonLink>
         </div>
-        <ButtonLink href="/admin/gear/new" size="lg" className="sm:w-auto">
-          <Plus aria-hidden className="size-5" />
-          {t.add}
-        </ButtonLink>
+        <p className="text-sm text-muted md:text-base">{t.intro}</p>
       </div>
 
-      <form className="flex flex-col gap-3" role="search">
+      <form className="flex flex-col gap-2" role="search">
         <div className="flex gap-2">
           <label htmlFor="admin-gear-q" className="sr-only">
             {t.search}
@@ -81,8 +81,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium">{t.filter.category}</span>
+          <label className="min-w-0">
+            <span className="sr-only">{t.filter.category}</span>
             <AutoSubmitSelect name="cat" defaultValue={cat} className={inputClass}>
               <option value="">{t.filter.all}</option>
               {cats.map(([slug, name]) => (
@@ -92,8 +92,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
               ))}
             </AutoSubmitSelect>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium">{t.filter.place}</span>
+          <label className="min-w-0">
+            <span className="sr-only">{t.filter.place}</span>
             <AutoSubmitSelect name="place" defaultValue={place} className={inputClass}>
               <option value="">{t.filter.allPlaces}</option>
               {(locs ?? []).map((l) => (
@@ -103,8 +103,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
               ))}
             </AutoSubmitSelect>
           </label>
-          <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-            <span className="text-sm font-medium">{t.filter.status}</span>
+          <label className="col-span-2 min-w-0 sm:col-span-1">
+            <span className="sr-only">{t.filter.status}</span>
             <AutoSubmitSelect name="status" defaultValue={status} className={inputClass}>
               <option value="">{t.filter.allStatus}</option>
               <option value="published">{t.status.published}</option>
@@ -130,14 +130,14 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
       {rows.length === 0 ? (
         <p className="rounded-card border border-line bg-surface p-5">{filtering ? t.filter.none : t.empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {rows.map((p) => {
             const img = [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
             const units = liveUnits(p);
             const status = p.archived_at ? "archived" : p.published ? "published" : "hidden";
             return (
               <li key={p.id}>
-                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 outline-2 outline-transparent hover:outline-magenta">
+                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 p-3 hover:bg-off-white">
                   <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element

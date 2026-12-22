@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
-import { CalendarPlus, CircleAlert, MapPin } from "lucide-react";
+import { CalendarPlus, ChevronDown, CircleAlert, MapPin } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -131,7 +131,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       : "";
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:gap-5 md:pt-10">
       {/* One large status, one next action */}
       <section className="flex flex-col gap-3">
         {done && s === "confirmed" && <ConfirmedLens size={72} />}
@@ -205,17 +205,6 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <p className="rounded-card border border-line bg-surface p-4">{bt.bankMissing}</p>
         ))}
 
-      {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
-        // Shown at the counter: it only identifies the booking to signed-in staff.
-        <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
-          <h2 className="font-semibold">{bt.counterQr}</h2>
-          <div className="w-40 bg-white p-2" dangerouslySetInnerHTML={{ __html: counterQr }} />
-          <p className="text-sm text-muted">{bt.counterCodeLabel}</p>
-          <p className="font-heading text-3xl font-bold tracking-widest tabular">{b.code}</p>
-          <p className="text-sm text-muted">{bt.counterQrHint}</p>
-        </section>
-      )}
-
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.items}</h2>
         <ul className="flex flex-col gap-1">
@@ -231,6 +220,17 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <dt className="text-muted">{bt.place}</dt>
           <dd>{b.location.name}</dd>
         </dl>
+        {showBring && (
+          <div className="mt-1 flex flex-col gap-1 border-t border-line pt-3">
+            <h3 className="font-semibold">{bt.bring}</h3>
+            <ul className="flex list-disc flex-col gap-1 pl-5">
+              <li>{bt.bringId}</li>
+              {b.depositTotal > 0 && <li>{fill(bt.bringDeposit, { deposit: formatRs(b.depositTotal) })}</li>}
+              {bringRental > 0 && <li>{fill(bt.bringBalance, { balance: formatRs(bringRental) })}</li>}
+            </ul>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-x-5">
         {b.location.mapUrl && (
           <a href={b.location.mapUrl} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <MapPin aria-hidden className="size-5" />
@@ -249,6 +249,45 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             {bt.addCalendar}
           </a>
         )}
+        </div>
+      </section>
+
+      {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
+        // Shown at the counter: it only identifies the booking to signed-in staff.
+        <section className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
+          <div className="w-28 shrink-0 bg-white p-1" dangerouslySetInnerHTML={{ __html: counterQr }} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="font-semibold">{bt.counterQr}</h2>
+            <p className="font-heading text-2xl font-bold tracking-wide whitespace-nowrap tabular">
+              <span className="sr-only">{bt.counterCodeLabel} </span>
+              {b.code}
+            </p>
+            <p className="text-sm text-muted">{bt.counterQrHint}</p>
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+        <h2 className="font-semibold">{bt.priceTitle}</h2>
+        <MoneySummary
+          days={b.chargedDays}
+          rentalFee={b.rentalFee}
+          discount={b.discount}
+          advance={b.advance}
+          advancePercent={settings.advance.percent}
+          depositTotal={over ? 0 : b.depositTotal}
+          coupon={b.coupon}
+          breakdown={bookingBreakdown(b)}
+          account={{
+            paid: rentalPaid,
+            checking,
+            now: payNow,
+            later: payLater,
+            laterLabel: s === "confirmed" || payNow > 0 ? t.cart.leftAtPickup : t.cart.leftToPay,
+            settled: !over && rentalOwed === 0,
+          }}
+        />
+        <PaymentList payments={b.payments} />
       </section>
 
       {ext && (
@@ -282,44 +321,15 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </div>
       )}
 
-      {showBring && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">{bt.bring}</h2>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            <li>{bt.bringId}</li>
-            {b.depositTotal > 0 && <li>{fill(bt.bringDeposit, { deposit: formatRs(b.depositTotal) })}</li>}
-            {bringRental > 0 && <li>{fill(bt.bringBalance, { balance: formatRs(bringRental) })}</li>}
-          </ul>
-        </section>
-      )}
-
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-        <h2 className="font-semibold">{bt.priceTitle}</h2>
-        <MoneySummary
-          days={b.chargedDays}
-          rentalFee={b.rentalFee}
-          discount={b.discount}
-          advance={b.advance}
-          advancePercent={settings.advance.percent}
-          depositTotal={over ? 0 : b.depositTotal}
-          coupon={b.coupon}
-          breakdown={bookingBreakdown(b)}
-          account={{
-            paid: rentalPaid,
-            checking,
-            now: payNow,
-            later: payLater,
-            laterLabel: s === "confirmed" || payNow > 0 ? t.cart.leftAtPickup : t.cart.leftToPay,
-            settled: !over && rentalOwed === 0,
-          }}
-        />
-        <PaymentList payments={b.payments} />
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-        <h2 className="font-semibold">{bt.timeline}</h2>
-        <EventTimeline events={b.events} deposit={b.depositTotal} />
-      </section>
+      <details className="group rounded-card border border-line bg-surface">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          {bt.timeline}
+          <ChevronDown aria-hidden className="size-5 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="border-t border-line p-4">
+          <EventTimeline events={b.events} deposit={b.depositTotal} />
+        </div>
+      </details>
 
       <ButtonLink href={whatsappLink(fill(bt.whatsappMessage, { code: b.code }))} variant="secondary">
         <WhatsAppIcon className="size-5" />

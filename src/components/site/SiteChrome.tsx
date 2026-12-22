@@ -62,7 +62,7 @@ export function SiteChrome({
       />
       <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
-      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} />}
+      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar"} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
@@ -71,9 +71,10 @@ export function SiteChrome({
 /**
  * Floating WhatsApp button (owner, 20 Dec 2026), in place of the header icon. Bottom right, above
  * the bottom nav or the page's own action bar, so it never covers a main button. Black with a white
- * icon (the one magenta button per view stays the page's main action); opens the free wa.me link.
+ * icon. On phones it steps aside while a page's own bar is there (choosing gear, booking), where it
+ * covered prices and buttons; WhatsApp is still in the menu and footer (the one magenta button per view stays the page's main action); opens the free wa.me link.
  */
-function WhatsAppButton({ raised }: { raised: boolean }) {
+function WhatsAppButton({ raised, besideBar }: { raised: boolean; besideBar: boolean }) {
   const t = useMessages();
   return (
     <a
@@ -82,6 +83,7 @@ function WhatsAppButton({ raised }: { raised: boolean }) {
       className={cn(
         "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6 md:bottom-6",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta",
+        besideBar && "max-md:hidden",
         raised ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(56px+16px+env(safe-area-inset-bottom))]",
       )}
     >

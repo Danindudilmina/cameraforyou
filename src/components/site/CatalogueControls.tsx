@@ -49,7 +49,7 @@ export function CatalogueButtons(props: Props) {
   const results = applyFilters(props.items, { ...draft, q: props.filters.q }, availabilityMap(props.free)).length;
 
   return (
-    <div className="grid grid-cols-2 gap-2 md:hidden">
+    <div className="ml-auto flex gap-2 md:hidden">
       <Button
         variant="secondary"
         onClick={() => {

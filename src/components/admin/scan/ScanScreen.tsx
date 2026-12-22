@@ -96,7 +96,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold">{m.title}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl">{m.title}</h1>
 
       <div role="tablist" aria-label={m.title} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-off-white p-1 sm:grid-cols-4">
         {(["lookup", "prepare", "stock", "move"] as const)

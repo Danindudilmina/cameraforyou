@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: getMessages().account.title, robots: 
 
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 md:pt-10">
       <Suspense fallback={<PageLoading />}>
         <Account searchParams={searchParams} />
       </Suspense>
@@ -43,7 +43,7 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
   return (
     <>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{a.title}</h1>
         <p className="text-muted">{a.intro}</p>
       </div>

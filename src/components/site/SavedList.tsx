@@ -19,10 +19,10 @@ export function SavedList({ items }: { items: SavedItem[] }) {
 
   if (saved.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-card border border-line bg-surface p-5">
-        <SavedIcon className="size-8 text-muted" />
-        <p>{t.saved.empty}</p>
-        <ButtonLink href="/gear" variant="secondary">
+      <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-3">
+        <SavedIcon className="mt-0.5 size-6 shrink-0 text-muted" />
+        <p className="flex-1 text-sm text-muted">{t.saved.empty}</p>
+        <ButtonLink href="/gear" variant="secondary" className="shrink-0">
           {t.saved.browse}
         </ButtonLink>
       </div>

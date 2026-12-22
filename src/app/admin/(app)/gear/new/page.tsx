@@ -16,7 +16,7 @@ export default async function NewGearPage() {
   return (
     <div className="flex flex-col gap-4">
       <BackBar href="/admin/gear" label={t.backToList} />
-      <h1 className="text-3xl font-bold">{t.newTitle}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl">{t.newTitle}</h1>
       <Halves>
         <ProductForm
           categories={o.categories}

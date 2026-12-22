@@ -127,7 +127,7 @@ async function Cart() {
   return (
     <>
       <DateBar />
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-4 pb-10 sm:px-6 md:pt-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:gap-6 md:pt-10">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">{t.cart.title}</h1>
@@ -140,17 +140,9 @@ async function Cart() {
               const swap = line.ok ? null : swapFor(line);
               const swapPrice = swap ? swap.dailyPrice : 0;
               return (
-                <li key={line.product.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
-                  <LineHead product={line.product} />
-                  {line.ok ? (
-                    <p className="tabular">
-                      <span className="font-semibold">{formatRs(line.lineTotal)}</span>{" "}
-                      <span className="text-muted">
-                        {daysLabel}
-                        {line.qty > 1 && `, ${fill(t.cart.perUnit, { price: formatRs(line.price.total) })}`}
-                      </span>
-                    </p>
-                  ) : (
+                <li key={line.product.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+                  <LineHead product={line.product}>{line.ok && <LinePrice total={line.lineTotal} each={line.price.total} qty={line.qty} days={daysLabel} />}</LineHead>
+                  {!line.ok && (
                     <div className="flex flex-col gap-1">
                       <p className="flex items-center gap-2 font-semibold text-danger">
                         <CircleX aria-hidden className="size-5 shrink-0" />
@@ -172,17 +164,9 @@ async function Cart() {
               );
             })}
             {quote.kits.map((line) => (
-              <li key={line.kit.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
-                <KitLineHead kit={line.kit} />
-                {line.ok ? (
-                  <p className="tabular">
-                    <span className="font-semibold">{formatRs(line.lineTotal)}</span>{" "}
-                    <span className="text-muted">
-                      {daysLabel}
-                      {line.qty > 1 && `, ${fill(t.cart.perUnit, { price: formatRs(line.price.total) })}`}
-                    </span>
-                  </p>
-                ) : (
+              <li key={line.kit.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+                <KitLineHead kit={line.kit}>{line.ok && <LinePrice total={line.lineTotal} each={line.price.total} qty={line.qty} days={daysLabel} />}</KitLineHead>
+                {!line.ok && (
                   <div className="flex flex-col gap-1">
                     <p className="flex items-center gap-2 font-semibold text-danger">
                       <CircleX aria-hidden className="size-5 shrink-0" />
@@ -296,7 +280,20 @@ function AddMore() {
   );
 }
 
-function LineHead({ product: p }: { product: { name: string; summary: string | null; images: { src: string; srcSet: string; alt: string }[]; categorySlug: string; slug: string } }) {
+/** What this line costs for the chosen dates, under its name. */
+function LinePrice({ total, each, qty, days }: { total: number; each: number; qty: number; days: string }) {
+  return (
+    <span className="tabular">
+      <span className="font-semibold">{formatRs(total)}</span>{" "}
+      <span className="text-sm text-muted">
+        {days}
+        {qty > 1 && `, ${fill(getMessages().cart.perUnit, { price: formatRs(each) })}`}
+      </span>
+    </span>
+  );
+}
+
+function LineHead({ product: p, children }: { children?: React.ReactNode; product: { name: string; summary: string | null; images: { src: string; srcSet: string; alt: string }[]; categorySlug: string; slug: string } }) {
   const img = p.images[0];
   return (
     <Link href={productHref(p)} className="flex items-center gap-3">
@@ -313,12 +310,13 @@ function LineHead({ product: p }: { product: { name: string; summary: string | n
       <span className="flex min-w-0 flex-col">
         <span className="font-semibold">{p.name}</span>
         {p.summary && <span className="text-sm text-muted">{p.summary}</span>}
+        {children}
       </span>
     </Link>
   );
 }
 
-function KitLineHead({ kit }: { kit: Kit }) {
+function KitLineHead({ kit, children }: { kit: Kit; children?: React.ReactNode }) {
   const t = getMessages();
   const img = kit.items.find((i) => i.product.images[0])?.product.images[0];
   return (
@@ -332,6 +330,7 @@ function KitLineHead({ kit }: { kit: Kit }) {
       <span className="flex min-w-0 flex-col">
         <span className="font-semibold">{kit.name}</span>
         <span className="text-sm text-muted">{fill(t.kits.cartNote, { items: kitContents(kit) })}</span>
+        {children}
       </span>
     </Link>
   );

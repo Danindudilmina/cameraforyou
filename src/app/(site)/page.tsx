@@ -6,16 +6,13 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { JsonLd } from "@/components/site/JsonLd";
 import { siteUrl } from "@/lib/booking/token";
-import { business, whatsappLink } from "@/config/business";
+import { business } from "@/config/business";
 import { CameraIcon } from "@/components/brand/Logo";
-import { WhatsAppIcon } from "@/components/layout/icons";
-import { ButtonLink } from "@/components/ui/Button";
 import { HomeDatePanel } from "@/components/site/HomeDatePanel";
 import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
 import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, rulesFor, type ProductDetail } from "@/lib/catalogue/data";
 import { MAIN_PLACE } from "@/lib/catalogue/place";
-import { placesHoursLabel } from "@/lib/catalogue/hours";
 import { getFeatures } from "@/lib/features";
 import { getPublishedReviews } from "@/lib/reviews-data";
 import { Stars } from "@/components/site/Stars";
@@ -75,21 +72,21 @@ export default async function Home() {
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-content flex-col gap-10 px-4 py-8 sm:px-6 md:gap-14 md:py-12">
+      <div className="mx-auto flex max-w-content flex-col gap-8 px-4 py-6 sm:px-6 md:gap-14 md:py-12">
         <section aria-labelledby="h-categories" className="flex flex-col gap-3">
           <h2 id="h-categories" className="text-2xl font-bold">
             {t.home.categories}
           </h2>
-          <ul className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4">
+          <ul className="grid auto-rows-fr grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
             {catalogue.categories.map((c) => {
               const Icon = categoryIcons[c.slug] ?? Camera;
               return (
                 <li key={c.slug}>
                   <Link
                     href={`/gear/${c.slug}`}
-                    className="flex h-full min-h-24 flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4 font-semibold outline-2 outline-transparent hover:outline-magenta"
+                    className="flex h-full min-h-14 items-center gap-3 rounded-card border border-line bg-surface p-3 font-semibold md:min-h-20 md:p-4 outline-2 outline-transparent hover:outline-magenta"
                   >
-                    <Icon aria-hidden className="size-7 text-ink" strokeWidth={1.75} />
+                    <Icon aria-hidden className="size-6 shrink-0 text-ink md:size-7" strokeWidth={1.75} />
                     <span className="leading-snug">{c.name}</span>
                   </Link>
                 </li>
@@ -124,13 +121,13 @@ export default async function Home() {
           <h2 id="h-how" className="text-2xl font-bold">
             {t.home.howTitle}
           </h2>
-          <ol className="grid gap-3 md:grid-cols-3">
+          <ol className="divide-y divide-line rounded-card border border-line bg-surface md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
             {t.home.how.map((step, i) => (
-              <li key={step.title} className="flex gap-4 rounded-card border border-line bg-surface p-4">
-                <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-black font-heading text-lg font-bold text-white">
+              <li key={step.title} className="flex gap-3 p-3 md:gap-4 md:p-4">
+                <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-black font-heading font-bold text-white">
                   {i + 1}
                 </span>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col">
                   <h3 className="text-base font-semibold [font-stretch:100%]">{step.title}</h3>
                   <p className="text-muted">{fill(step.body, { deposit: features.deposits ? "yes" : "" })}</p>
                 </div>
@@ -152,9 +149,9 @@ export default async function Home() {
           <h2 id="h-find" className="text-2xl font-bold">
             {t.home.findUs}
           </h2>
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {places.map((p) => (
-              <li key={p.slug} className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+              <li key={p.slug} className="flex min-h-12 items-center justify-between gap-3 px-3 md:px-4">
                 <p className="flex items-center gap-2 font-semibold">
                   <MapPin aria-hidden className="size-5" />
                   {p.name}
@@ -167,14 +164,6 @@ export default async function Home() {
               </li>
             ))}
           </ul>
-          <p className="text-muted">
-            {t.site.footerHours}: {placesHoursLabel((slug) => rulesFor(settings, slug), await getPlaces(), t)}
-          </p>
-          <p>{t.home.whatsappLine}</p>
-          <ButtonLink href={whatsappLink()} variant="secondary" className="self-start">
-            <WhatsAppIcon className="size-5" />
-            {t.site.messageUs}
-          </ButtonLink>
         </section>
       </div>
     </>
@@ -196,7 +185,7 @@ async function Popular({ products }: { products: ProductDetail[] }) {
           {t.home.seeAll}
         </Link>
       </div>
-      <GearGrid products={here} limit={8} />
+      <GearGrid products={here} limit={8} phoneLimit={4} />
     </section>
   );
 }

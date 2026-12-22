@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
@@ -18,7 +18,7 @@ type Form = Required<DetailsInput>;
  * straight to Review; a new one also asks for a name, email (required, owner 20 Dec 2026) and
  * WhatsApp consent (unticked by default). A known number with no email on file is asked for one. What is typed is kept on this phone, so coming back never loses it.
  */
-export function DetailsForm({ place }: { place: string }) {
+export function DetailsForm() {
   const t = useMessages().checkout;
   const d = t.details;
   const [v, setV] = useState<Form>({ fullName: "", phone: "", email: "", whatsapp: false, purpose: "", note: "" });
@@ -147,10 +147,10 @@ export function DetailsForm({ place }: { place: string }) {
           </div>
         </>
       )}
-      <div className="flex flex-col gap-1.5">
-        <span className="font-medium">{d.location}</span>
-        <span className="flex min-h-12 items-center rounded-card bg-off-white px-3">{place}</span>
-      </div>
+      <p className="flex items-start gap-2 text-sm text-muted">
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
+        {t.firstBooking}
+      </p>
 
       {error && !error.field && (
         <p role="alert" className="flex items-start gap-2 font-medium text-danger">

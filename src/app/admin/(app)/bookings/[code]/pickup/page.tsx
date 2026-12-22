@@ -23,7 +23,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
   if (b.status !== "confirmed") {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold">{t.admin.counter.pickupTitle}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.admin.counter.pickupTitle}</h1>
         <p>{t.booking.statusHeading[b.status]}</p>
         <Link href={`/admin/bookings/${b.code}`} className="flex min-h-11 items-center font-medium underline underline-offset-4">
           {t.admin.today.open} {b.code}

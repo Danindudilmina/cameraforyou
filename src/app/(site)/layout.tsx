@@ -27,13 +27,15 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           {children}
         </main>
         <footer className="bg-black text-white">
-          <div className="mx-auto grid max-w-content gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 md:grid-cols-3">
-            <div className="flex flex-col gap-3">
-              <Wordmark on="dark" title={t.brand.name} className="h-5 w-auto self-start" />
-              <p className="text-sm tracking-wide text-white/70">{t.brand.taglineShort}</p>
+          <div className="mx-auto grid max-w-content gap-4 px-4 py-6 sm:grid-cols-2 sm:px-6 md:grid-cols-3 md:gap-8 md:py-10">
+            <div className="flex flex-wrap content-start items-center justify-between gap-x-3 gap-y-2 md:flex-col md:items-start md:justify-start md:gap-3">
+              <Wordmark on="dark" title={t.brand.name} className="h-5 w-auto" />
+              <p className="text-xs tracking-wide text-white/70 md:text-sm">{t.brand.taglineShort}</p>
             </div>
             <div className="flex flex-col gap-1">
               <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
+              {/* One line on phones, a list on computers. */}
+              <div className="flex flex-wrap gap-x-5 md:flex-col">
               {places.map((p) =>
                 p.mapUrl ? (
                   <a key={p.slug} href={p.mapUrl} className="flex min-h-11 items-center gap-2 text-white/80 underline underline-offset-4">
@@ -47,6 +49,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                   </p>
                 ),
               )}
+              </div>
               <p className="text-white/80">
                 {t.site.footerHours}: {hours}
               </p>
@@ -66,7 +69,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               </a>
             </div>
           </div>
-          <nav aria-label={t.policies.footer} className="mx-auto flex max-w-content flex-wrap gap-x-6 border-t border-white/15 px-4 py-4 text-sm sm:px-6">
+          <nav aria-label={t.policies.footer} className="mx-auto flex max-w-content flex-wrap gap-x-6 border-t border-white/15 px-4 py-2 text-sm md:py-4 sm:px-6">
             <Link href="/terms" className="flex min-h-11 items-center text-white/80 underline-offset-4 hover:underline">
               {t.policies.titles.rental_terms}
             </Link>

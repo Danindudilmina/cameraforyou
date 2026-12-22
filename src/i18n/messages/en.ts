@@ -831,6 +831,7 @@ export const en = {
       move: "Move gear between places",
       password: "Change password",
       staff: "Staff accounts",
+      groups: { counter: "Work with gear", catalogue: "Gear and offers", business: "Business", settings: "Settings" },
     },
     unitPage: {
       back: "Gear",
@@ -944,7 +945,7 @@ export const en = {
       filter: {
         go: "Search",
         category: "Category",
-        all: "All",
+        all: "All categories",
         place: "Place",
         allPlaces: "All places",
         status: "Show",
@@ -1191,7 +1192,7 @@ export const en = {
       add: "Add kit",
       none: "No kits yet.",
       saved: "Kit saved.",
-      line: "{n} items · {price} a day · deposit {deposit}",
+      line: "{n} items · {price} a day{deposit? · deposit {deposit}|}",
       onSite: "On the site",
       hidden: "Hidden",
       archived: "Archived",
@@ -1439,7 +1440,6 @@ export const en = {
       "A deposit is money you leave with us while you have the gear. It is not a fee. You get all of it back when the gear comes back on time and in the same condition. Each item shows its deposit before you book.",
     findUs: "Find us",
     mapLink: "Open in Google Maps",
-    whatsappLine: "Questions? We answer on WhatsApp.",
   },
   catalogue: {
     select: {
@@ -1468,7 +1468,7 @@ export const en = {
     maxPrice: "To (Rs)",
     freeOnly: "Only gear free on my dates",
     freeOnlyNeedsDates: "Choose dates first to use this.",
-    hiddenNotFree: { one: "1 more item isn't free on your dates.", other: "{n} more items aren't free on your dates." },
+    hiddenNotFree: { one: "1 more isn't free on your dates.", other: "{n} more aren't free on your dates." },
     showNotFree: "Show them",
     showingAll: "Showing gear that isn't free on your dates too.",
     onlyFreeLink: "Only free gear",
@@ -1689,7 +1689,7 @@ export const en = {
   checkout: {
     steps: { cart: "Booking", details: "Details", review: "Review" },
     stepOf: "Step {n} of {total}",
-    firstBooking: "Just your WhatsApp number to start. We check your NIC or passport when you collect.",
+    firstBooking: "Bring your original NIC or passport when you collect. We check it then.",
     holdingUntil: "Your gear is held for you until {time}.",
     holdExpired: "Your hold ran out and the gear was released. Start again to check it is still free.",
     startAgain: "Start again",

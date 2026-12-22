@@ -43,7 +43,7 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
     <div className="flex flex-col gap-5">
       <BackBar href="/admin/gear" label={t.backToList} />
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{fill(t.editTitle, { name: p.name })}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{fill(t.editTitle, { name: p.name })}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <StatusLabel tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
           {status === "published" && (

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banknote, CircleCheck, FileText, Phone } from "lucide-react";
+import { Banknote, ChevronDown, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
@@ -11,7 +11,8 @@ import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { moneyState, shownPayments } from "@/lib/booking/counter";
-import { itemLines, loadBooking, paidAdvance, paidSlip, pendingSlip } from "@/lib/booking/service";
+import { loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
+import { bookingBreakdown } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
 import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
@@ -118,6 +119,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     }
   }
 
+  const over = ["expired", "rejected", "cancelled", "no_show"].includes(b.status);
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   const guard = await waGuard(now);
@@ -152,7 +154,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-5">
       <BackBar href="/admin/bookings" label={a.back} />
       {done && (
         <p role="status" className="rounded-card border border-success/30 bg-success-tint p-3 font-semibold text-success">
@@ -160,10 +162,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         </p>
       )}
       {/* Header: who and what state on the left; the one main action on the right (full width on phones). */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-3xl font-bold break-words">
-            {b.customer.fullName} <span className="tracking-wide text-muted">{b.code}</span>
+          <h1 className="text-2xl font-bold md:text-3xl break-words">
+            {b.customer.fullName} <span className="tracking-wide whitespace-nowrap text-muted">{b.code}</span>
           </h1>
           <div className="flex flex-wrap gap-2">
             <StatusLabel tone={b.status === "picked_up" && new Date(b.returnAt) < now ? "danger" : "info"}>{t.booking.statusHeading[b.status]}</StatusLabel>
@@ -206,7 +208,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         (money.rentalOwed > 0 ? (
           <a
             href="#money"
-            className="flex items-start gap-3 rounded-card border-l-4 border-warning bg-warning-tint p-4 text-warning hover:opacity-90"
+            className="flex items-start gap-3 rounded-card border-l-4 border-warning bg-warning-tint p-3 text-warning hover:opacity-90"
           >
             <Banknote aria-hidden className="mt-0.5 size-6 shrink-0" />
             <span className="flex flex-col gap-0.5">
@@ -224,24 +226,46 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           </p>
         ))}
 
-      {/* Key facts at a glance. */}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-4">
+      {/* When, at a glance. What is owed is in the line above; the deposit only when there is one. */}
+      <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line", b.depositTotal > 0 && "md:grid-cols-3")}>
         {[
           [t.calendar.pickup, formatDayTime(new Date(b.pickupAt))],
           [t.calendar.return, formatDayTime(new Date(b.returnAt))],
-          [t.admin.counter.rentalOwed, formatRs(money.rentalOwed)],
-          [t.admin.counter.deposit, formatRs(b.depositTotal)],
+          ...(b.depositTotal > 0 ? [[t.admin.counter.deposit, formatRs(b.depositTotal)]] : []),
         ].map(([k, v]) => (
-          <div key={k} className="flex flex-col gap-0.5 bg-surface p-3">
+          <div key={k} className={cn("flex flex-col bg-surface px-3 py-2", k === t.admin.counter.deposit && "max-md:col-span-2 max-md:flex-row max-md:items-baseline max-md:justify-between")}>
             <dt className="text-sm text-muted">{k}</dt>
-            <dd className={cn("font-semibold tabular", k === t.admin.counter.rentalOwed && money.rentalOwed > 0 && "text-warning")}>{v}</dd>
+            <dd className="font-semibold tabular">{v}</dd>
           </div>
         ))}
       </dl>
 
-      {/* Two independent columns on tablet/computer (no empty gaps under short cards); one column on phones. */}
-      <div className="grid gap-5 md:grid-cols-2 md:items-start">
-        <div className="flex min-w-0 flex-col gap-5">
+      {/* Two independent columns on tablet/computer (no empty gaps under short cards). On phones one column:
+          gear, customer, WhatsApp, money, payments, then the history folded away. */}
+      <div className="grid gap-4 md:grid-cols-2 md:gap-5 md:items-start">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{t.admin.gear.title}</h2>
+              <div className="flex flex-col gap-2">
+                {b.items.map((i) => (
+                  <div key={i.id} className="flex flex-col gap-1">
+                    <span className="tabular">
+                      <span className="font-medium">{i.name}</span> · {i.unitLabel ? `${i.unitLabel} · ` : ""}
+                      {i.serial ?? t.admin.today.unitNotSet}
+                      {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
+                    </span>
+                    {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                  </div>
+                ))}
+              </div>
+              {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
+                  {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
+                </div>
+              )}
+            </section>
+
             <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{a.customer}</h2>
               <p className="break-all">{b.customer.email ?? a.noEmail}</p>
@@ -277,6 +301,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               waiting={!b.customer.isDemo && quickBlock === "notYet"}
             />
 
+        </div>
+        <div className="flex min-w-0 flex-col gap-4 md:gap-5">
             <section id="money" className="flex scroll-mt-32 flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{t.admin.money.title}</h2>
               <MoneySummary
@@ -287,14 +313,22 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 advancePercent={settings.advance.percent}
                 depositTotal={b.depositTotal}
                 coupon={b.coupon}
-                paid={paidAdvance(b)}
+                breakdown={bookingBreakdown(b)}
+                account={{
+                  paid: money.rentalPaid,
+                  checking: 0,
+                  now: 0,
+                  later: over ? 0 : money.rentalOwed,
+                  laterLabel: t.admin.counter.rentalOwed,
+                  settled: !over && money.rentalOwed === 0,
+                }}
               />
-              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3 tabular">
-                <dt>{t.admin.counter.rentalOwed}</dt>
-                <dd className="text-right">{formatRs(money.rentalOwed)}</dd>
-                <dt>{t.admin.counter.depositHeld}</dt>
-                <dd className="text-right">{formatRs(money.depositHeld)}</dd>
-              </dl>
+              {(b.depositTotal > 0 || money.depositHeld > 0) && (
+                <dl className="grid grid-cols-[1fr_auto] gap-x-3 border-t border-line pt-3 tabular">
+                  <dt>{t.admin.counter.depositHeld}</dt>
+                  <dd className="text-right">{formatRs(money.depositHeld)}</dd>
+                </dl>
+              )}
               {owedBack.map((p) => (
                 <div key={p.id} className="flex flex-col gap-2 rounded-card border border-info/40 bg-info-tint p-3">
                   <span className="font-semibold">
@@ -311,35 +345,6 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 </a>
               )}
             </section>
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <ul className="font-semibold">
-                {itemLines(b).map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
-              <div className="flex flex-col gap-2 border-t border-line pt-3">
-                <h3 className="font-semibold">{x.units}</h3>
-                {b.items.map((i) => (
-                  <div key={i.id} className="flex flex-col gap-1">
-                    <span className="tabular">
-                      {i.name} · {i.unitLabel ? `${i.unitLabel} · ` : ""}
-                      {i.serial ?? t.admin.today.unitNotSet}
-                      {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
-                    </span>
-                    {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
-                  </div>
-                ))}
-              </div>
-              {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
-                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                  <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
-                  {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
-                </div>
-              )}
-            </section>
-
             <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{a.payments}</h2>
               {b.payments.length === 0 ? (
@@ -360,13 +365,13 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               )}
             </section>
 
-            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 className="font-semibold">{t.booking.timeline}</h2>
+            <Fold title={t.booking.timeline}>
               <EventTimeline events={b.events} deposit={b.depositTotal} showReasons />
-            </section>
+            </Fold>
 
-            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 className="font-semibold">{x.messages}</h2>
+            {/* Opens by itself when an email didn't go out. */}
+            {emails.length > 0 && (
+            <Fold title={x.messages} count={emails.length} open={emails.some((m) => m.status === "failed")}>
               <ul className="flex flex-col gap-1">
                 {emails.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
@@ -380,7 +385,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                   </li>
                 ))}
               </ul>
-            </section>
+            </Fold>
+            )}
         </div>
       </div>
       <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
@@ -388,5 +394,19 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         {a.openCustomerView}
       </a>
     </div>
+  );
+}
+
+/** History that is only needed now and then: closed until tapped. */
+function Fold({ title, count, open = false, children }: { title: string; count?: number; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="group rounded-card border border-line bg-surface">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 [&::-webkit-details-marker]:hidden">
+        <h2 className="font-semibold">{title}</h2>
+        {count !== undefined && <span className="text-muted">({count})</span>}
+        <ChevronDown aria-hidden className="ml-auto size-5 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="border-t border-line p-4">{children}</div>
+    </details>
   );
 }

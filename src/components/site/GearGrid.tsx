@@ -3,8 +3,7 @@ import { fill, plural } from "@/i18n/fill";
 import { ProductCard, type CardAvailability } from "@/components/booking/ProductCard";
 import { getAvailability, getChosenDates, getPublicSettings, priceFor, type ProductDetail, forChosenPlace } from "@/lib/catalogue/data";
 import { sortProducts, type Availability } from "@/lib/catalogue/search";
-import { colomboDateKey } from "@/lib/format";
-import { shortDayLabel } from "@/lib/dates";
+import { formatDayTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { SelectGear } from "./SelectGear";
 
@@ -17,7 +16,7 @@ export function productHref(p: Pick<ProductDetail, "categorySlug" | "slug">) {
 /** Label for when an item is next free, or that it can't be rented at the moment. */
 export function nextFreeLabel(a: Availability | undefined): string {
   const t = getMessages();
-  return a?.nextFree ? fill(t.product.nextFree, { date: shortDayLabel(colomboDateKey(new Date(a.nextFree))) }) : t.product.noUnits;
+  return a?.nextFree ? fill(t.product.nextFree, { date: formatDayTime(new Date(a.nextFree)) }) : t.product.noUnits;
 }
 
 /**
@@ -28,6 +27,7 @@ export function nextFreeLabel(a: Availability | undefined): string {
 export async function GearGrid({
   products,
   limit,
+  phoneLimit,
   priorityCount = 0,
   keepOrder = false,
   selectable = false,
@@ -35,6 +35,8 @@ export async function GearGrid({
 }: {
   products: ProductDetail[];
   limit?: number;
+  /** Fewer cards on phones ("See all" leads to the rest). */
+  phoneLimit?: number;
   priorityCount?: number;
   /** Keep the given order (the catalogue already sorted it). */
   keepOrder?: boolean;
@@ -65,7 +67,7 @@ export async function GearGrid({
           }
         }
         return (
-          <li key={p.id} className="flex">
+          <li key={p.id} className={cn("flex", phoneLimit !== undefined && i >= phoneLimit && "max-sm:hidden")}>
             <ProductCard
               href={productHref(p)}
               name={p.name}

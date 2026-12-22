@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
@@ -58,8 +58,10 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
           {x.search}
         </label>
         <input id="admin-bookings-q" name="q" type="search" defaultValue={q} placeholder={x.search} className={`${inputClass} min-w-0 flex-1`} enterKeyHint="search" />
-        <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-4 font-semibold hover:border-ink sm:px-5">
-          {x.searchGo}
+        <button type="submit" className="flex min-h-12 shrink-0 items-center justify-center rounded-card border border-muted/70 bg-surface px-3 font-semibold hover:border-ink sm:px-5">
+          {/* Icon only on phones: leaves room to read what you type. */}
+          <Search aria-hidden className="size-5 sm:hidden" />
+          <span className="max-sm:sr-only">{x.searchGo}</span>
         </button>
         <label htmlFor="admin-bookings-status" className="sr-only">
           {x.statusFilter}
@@ -85,8 +87,8 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   if (filtering) {
     const found = await search(q, status);
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-3xl font-bold">{a.title}</h1>
+      <div className="flex flex-col gap-4 md:gap-6">
+        <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
         {searchForm}
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-bold">
@@ -114,8 +116,8 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-bold">{a.title}</h1>
+    <div className="flex flex-col gap-4 md:gap-6">
+      <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
       {searchForm}
       {groups.map((g) =>
         g.rows.length || g.empty ? (
@@ -138,21 +140,24 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
 function RowList({ rows, t }: { rows: Row[]; t: ReturnType<typeof getMessages> }) {
   const a = t.admin.bookings;
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.code}>
-          <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 hover:bg-off-white">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-semibold">
-                {one(r.customers)?.full_name} <span className="font-normal tracking-wide text-muted">{r.code}</span>
+          <Link href={`/admin/bookings/${r.code}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white">
+            {/* Who and what state on one line; code, day and price under it at full width. */}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-center justify-between gap-2">
+                <span className="min-w-0 font-semibold break-words">{one(r.customers)?.full_name}</span>
+                <StatusLabel tone={r.status === "awaiting_review" || r.status === "payment_review" ? "info" : "neutral"} className="shrink-0">
+                  {a.action[r.status] ?? t.booking.statusHeading[r.status]}
+                </StatusLabel>
               </span>
-              <span className="text-sm text-muted tabular">
-                {formatDayTime(new Date(r.pickup_at))} · {formatRs(r.rental_fee)}
+              <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted tabular">
+                <span className="tracking-wide whitespace-nowrap">{r.code}</span>
+                <span className="whitespace-nowrap">{formatDayTime(new Date(r.pickup_at))}</span>
+                <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>
+                {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">DEMO</span>}
               </span>
-            </span>
-            <span className="flex flex-col items-end gap-1">
-              <StatusLabel tone={r.status === "awaiting_review" || r.status === "payment_review" ? "info" : "neutral"}>{a.action[r.status] ?? t.booking.statusHeading[r.status]}</StatusLabel>
-              {r.is_demo && <StatusLabel tone="neutral">DEMO</StatusLabel>}
             </span>
             <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
           </Link>

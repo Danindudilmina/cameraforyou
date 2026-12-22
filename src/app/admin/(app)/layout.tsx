@@ -29,7 +29,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <AdminNav role={session.role} />
         </div>
       </div>
-      <main id="main" className="mx-auto w-full max-w-content px-4 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 md:pb-[max(32px,env(safe-area-inset-bottom))]">
+      <main id="main" className="mx-auto w-full max-w-content px-4 pt-4 md:pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 md:pb-[max(32px,env(safe-area-inset-bottom))]">
         {children}
       </main>
       <WaPhoneSheet />

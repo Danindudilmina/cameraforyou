@@ -228,9 +228,9 @@ export function WizardFrame({
   const t = useMessages();
   const c = t.admin.counter;
   return (
-    <div className="flex flex-col gap-5 pb-32 md:pb-0">
+    <div className="flex flex-col gap-4 pb-24 md:gap-5 md:pb-0">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold">
+        <h1 className="text-2xl font-bold md:text-3xl">
           {title} <span className="tracking-wide text-muted">{code}</span>
         </h1>
         <p className="text-sm text-muted">{c.savedOnPhone}</p>

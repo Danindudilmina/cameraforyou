@@ -29,7 +29,7 @@ export default async function StaffPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="max-w-[65ch] text-muted">{t.intro}</p>
       </div>
       <StaffManager rows={rows} />

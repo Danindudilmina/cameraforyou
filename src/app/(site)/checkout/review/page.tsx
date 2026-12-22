@@ -47,9 +47,10 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
   const groups = kitGroups(b);
   const review = needsReview(b.customer);
+  const breakdown = bookingBreakdown(b);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-6 sm:px-6 md:pt-8">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 md:pt-8">
       <Link href="/checkout" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
         <ArrowLeft aria-hidden className="size-5" />
         {t.checkout.back}
@@ -61,6 +62,14 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
       {!expired && (
         <>
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+            <div>
+              <p className="font-semibold tabular">
+                {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
+              </p>
+              <p className="text-sm text-muted">{fill(r.pickupFrom, { place: b.location.name })}</p>
+            </div>
+            {/* The price list below names every item; this list is only for what is inside a kit, or when there is no price list. */}
+            {(groups.kits.length > 0 || !breakdown) && (
             <ul className="flex flex-col gap-2">
               {groups.kits.map((k) => (
                 <li key={k.name} className="flex flex-col gap-1">
@@ -81,10 +90,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
                 </li>
               ))}
             </ul>
-            <p className="tabular">
-              {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
-            </p>
-            <p className="text-sm text-muted">{fill(r.pickupFrom, { place: b.location.name })}</p>
+            )}
           </section>
 
           <section className="rounded-card border border-line bg-surface p-4">
@@ -96,7 +102,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
               advancePercent={settings.advance.percent}
               depositTotal={b.depositTotal}
               coupon={b.coupon}
-              breakdown={bookingBreakdown(b)}
+              breakdown={breakdown}
               choosing
             />
             {review && <p className="mt-3 font-medium">{r.nothingYet}</p>}

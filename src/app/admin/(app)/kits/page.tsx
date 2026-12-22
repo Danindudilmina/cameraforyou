@@ -5,7 +5,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getFeatures } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
-import { formatRs } from "@/lib/format";
+import { depositText, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { ButtonLink } from "@/components/ui/Button";
@@ -25,7 +25,7 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <ButtonLink href="/admin/kits/new" className="sm:w-auto">
           <Plus aria-hidden className="size-5" />
           {t.add}
@@ -43,13 +43,14 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
           {data.map((k) => (
             <li key={k.id}>
-              <Link href={`/admin/kits/${k.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-off-white">
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white md:px-4">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold break-words">{k.name}</span>
                   <span className="text-sm text-muted tabular">
-                    {fill(t.line, { n: (k.kit_items ?? []).reduce((n, i) => n + i.quantity, 0), price: formatRs(k.daily_price), deposit: formatRs(k.deposit) })}
+                    {fill(t.line, { n: (k.kit_items ?? []).reduce((n, i) => n + i.quantity, 0), price: formatRs(k.daily_price), deposit: depositText(k.deposit) })}
                   </span>
-                  <span className="flex flex-wrap gap-1.5">
+                </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
                     {k.archived_at ? (
                       <StatusLabel tone="neutral">{t.archived}</StatusLabel>
                     ) : k.published ? (
@@ -59,7 +60,6 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
                     )}
                     {k.is_demo && <StatusLabel tone="info">DEMO</StatusLabel>}
                   </span>
-                </span>
                 <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
               </Link>
             </li>

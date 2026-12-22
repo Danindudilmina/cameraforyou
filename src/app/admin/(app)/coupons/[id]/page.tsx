@@ -22,7 +22,7 @@ export default async function EditCouponPage({ params }: PageProps<"/admin/coupo
   const { count } = await createAdminClient().from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", id).not("status", "in", "(expired,rejected,cancelled)");
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold">{getMessages().admin.coupons.edit}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl">{getMessages().admin.coupons.edit}</h1>
       <Halves>
         <CouponForm
           value={{

@@ -21,7 +21,7 @@ export default async function EditKitPage({ params }: PageProps<"/admin/kits/[id
   if (!kit) notFound();
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold break-words">{kit.name}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl break-words">{kit.name}</h1>
       {kit.archived_at && <p className="text-muted">{getMessages().admin.kits.archivedNote}</p>}
       <Halves>
         <KitForm

@@ -33,7 +33,7 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <ButtonLink href="/admin/coupons/new" className="sm:w-auto">
           <Plus aria-hidden className="size-5" />
           {t.add}
@@ -55,8 +55,8 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
             const usedUp = c.max_uses !== null && n >= c.max_uses;
             return (
               <li key={c.id}>
-                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-off-white">
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white md:px-4">
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold tracking-wide break-all">{c.code}</span>
                     <span className="text-sm text-muted tabular">
                       {c.kind === "percent" ? fill(t.offPercent, { n: c.value }) : fill(t.offAmount, { amount: formatRs(c.value) })}
@@ -64,7 +64,8 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
                       {c.valid_to && ` · ${fill(t.untilShort, { date: formatDay(new Date(c.valid_to)) })}`}
                     </span>
                     <span className="text-sm text-muted tabular">{c.max_uses ? fill(t.usesOf, { n, max: c.max_uses }) : fill(t.uses, { n })}</span>
-                    <span>
+                  </span>
+                    <span className="shrink-0">
                       {!c.active ? (
                         <StatusLabel tone="neutral">{t.off}</StatusLabel>
                       ) : expired ? (
@@ -75,7 +76,6 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
                         <StatusLabel tone="success">{t.live}</StatusLabel>
                       )}
                     </span>
-                  </span>
                   <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
                 </Link>
               </li>

@@ -49,7 +49,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
     <div className="flex flex-col gap-5">
       <BackBar href={`/admin/gear/${unit.product_id}`} label={u.edit} />
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold">{one(unit.products)?.name}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{one(unit.products)?.name}</h1>
         <p className="text-muted tabular">
           {unit.label ? `${unit.label} · ` : ""}
           {fill(u.serial, { serial: unit.serial_number })}

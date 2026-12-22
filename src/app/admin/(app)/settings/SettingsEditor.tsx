@@ -22,7 +22,7 @@ export function SettingsEditor({ rows, places = [], canEdit }: { rows: SettingRo
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const groups = groupOrder.filter((g) => settingLayout.some((s) => s.group === g && byKey.has(s.key)));
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-6 md:gap-8">
       {/* Long page: jump straight to a section. */}
       <nav aria-label={t.jumpTo} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar">
         {groups.map((g) => (

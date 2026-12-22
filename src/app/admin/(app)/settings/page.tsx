@@ -44,7 +44,7 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="text-muted">{t.intro}</p>
         <div className="flex flex-wrap items-center gap-2">
           <StatusLabel tone={confirmedCount === rows.length ? "success" : "info"}>
