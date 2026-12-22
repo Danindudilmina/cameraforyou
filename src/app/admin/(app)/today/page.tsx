@@ -174,11 +174,11 @@ export default async function TodayPage() {
           {s.lines.length === 0 ? (
             <p className="text-muted">{s.empty}</p>
           ) : (
-            <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {s.lines.map((l) => (
-                // Phones: name and button, then the status with the details beside it. Wider: two lines, with the status and button centred on the row.
-                <li key={l.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-y-0.5">
-                  <Link href={`/admin/bookings/${l.code}`} className="col-span-2 flex min-w-0 flex-col gap-x-2 gap-y-0.5 sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-center">
+                // Phones: name and button, then the status with the details beside it. Wider: two lines, with the status and button centred on the row. The name's link covers the whole row; the button sits above it.
+                <li key={l.key} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center hover:bg-hover gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-y-0.5">
+                  <Link href={`/admin/bookings/${l.code}`} className="col-span-2 flex min-w-0 flex-col outline-offset-[-2px] after:absolute after:inset-0 gap-x-2 gap-y-0.5 sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="font-semibold break-words">{l.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2 text-sm">
                       <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
@@ -189,7 +189,7 @@ export default async function TodayPage() {
                   {l.booking && (
                     <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="row-start-2 self-start whitespace-nowrap sm:col-start-2 sm:self-center sm:row-span-2 sm:row-start-1 sm:justify-self-end" />
                   )}
-                  <ButtonLink href={l.href} variant="secondary" className="col-start-3 row-start-1 whitespace-nowrap sm:col-start-3 sm:row-span-2">
+                  <ButtonLink href={l.href} variant="secondary" className="relative z-1 col-start-3 row-start-1 whitespace-nowrap sm:col-start-3 sm:row-span-2">
                     {l.button}
                   </ButtonLink>
                   <Link href={`/admin/bookings/${l.code}`} tabIndex={-1} className={cn("row-start-2 flex min-w-0 flex-col gap-0.5 sm:col-span-1 sm:col-start-1", l.booking ? "col-span-2 col-start-2" : "col-span-3")}>
