@@ -1835,6 +1835,22 @@ export const en = {
       no_show: "Not collected",
     },
     overdue: "Return is overdue",
+    /** Short words for the small tag in "Your bookings". */
+    statusTag: {
+      held: "Not finished",
+      awaiting_review: "Checking booking",
+      awaiting_payment: "Pay to confirm",
+      payment_review: "Checking payment",
+      confirmed: "Booked",
+      picked_up: "With you",
+      returned: "Returned",
+      closed: "Finished",
+      expired: "Expired",
+      rejected: "Not approved",
+      cancelled: "Cancelled",
+      no_show: "Not collected",
+      overdue: "Overdue",
+    },
     next: {
       held: "Finish your booking before the hold runs out.",
       awaiting_review: "We'll reply by {time}. Your gear is held until then.",
