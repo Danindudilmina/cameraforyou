@@ -6,6 +6,7 @@ import { sortProducts, type Availability } from "@/lib/catalogue/search";
 import { colomboDateKey } from "@/lib/format";
 import { shortDayLabel } from "@/lib/dates";
 import { cn } from "@/lib/cn";
+import { SelectGear } from "./SelectGear";
 
 export const gridClass = "grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4";
 
@@ -29,6 +30,7 @@ export async function GearGrid({
   limit,
   priorityCount = 0,
   keepOrder = false,
+  selectable = false,
   className,
 }: {
   products: ProductDetail[];
@@ -36,6 +38,8 @@ export async function GearGrid({
   priorityCount?: number;
   /** Keep the given order (the catalogue already sorted it). */
   keepOrder?: boolean;
+  /** A Select button on each card that is free on the chosen dates. */
+  selectable?: boolean;
   className?: string;
 }) {
   const t = getMessages();
@@ -71,6 +75,7 @@ export async function GearGrid({
               priority={i < priorityCount}
               availability={card}
               isDemo={p.isDemo}
+              action={selectable && card.kind === "available" ? <SelectGear id={p.id} name={p.name} /> : undefined}
               labels={{ perDay: t.common.perDay, chooseDates: t.availability.chooseDates, forDays, notFree: t.availability.notFree, demo: t.common.demo }}
             />
           </li>

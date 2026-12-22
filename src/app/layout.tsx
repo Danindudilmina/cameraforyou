@@ -47,7 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       </head>
-      <body className="min-h-dvh antialiased">
+      {/* Browser extensions (colour pickers, grammar checkers) add attributes to <body>: not our error. */}
+      <body className="min-h-dvh antialiased" suppressHydrationWarning>
         <I18nProvider messages={getMessages("en")}>{children}</I18nProvider>
       </body>
     </html>

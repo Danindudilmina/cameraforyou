@@ -1438,6 +1438,14 @@ export const en = {
     whatsappLine: "Questions? We answer on WhatsApp.",
   },
   catalogue: {
+    select: {
+      off: "Select",
+      on: "Selected",
+      onMany: "Selected × {n}",
+      label: "Select {name}",
+      count: { one: "1 selected", other: "{n} selected" },
+      someNotFree: "Not all free",
+    },
     title: "Gear",
     allGear: "All gear",
     all: "All",

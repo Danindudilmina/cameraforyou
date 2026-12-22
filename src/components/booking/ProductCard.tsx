@@ -27,16 +27,18 @@ export type ProductCardProps = {
     demo?: string;
   };
   isDemo?: boolean;
+  /** A button under the card's link, for example Select in the gear list. */
+  action?: React.ReactNode;
 };
 
-/** Whole card is one link. Hover or keyboard focus: 2px magenta outline (not a ring). */
-export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image, priority, availability, labels, isDemo }: ProductCardProps) {
-  return (
+/** Whole card is one link (with `action`: everything above the button). Hover or keyboard focus: 2px magenta outline (not a ring). */
+export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image, priority, availability, labels, isDemo, action }: ProductCardProps) {
+  const card = (
     <Link
       href={href}
       className={cn(
-        "group flex w-full min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface text-ink",
-        "outline-2 outline-offset-0 outline-transparent hover:outline-magenta focus-visible:outline-magenta",
+        "group flex w-full min-w-0 flex-col overflow-hidden bg-surface text-ink outline-2 outline-transparent hover:outline-magenta focus-visible:outline-magenta",
+        action ? "flex-1 rounded-t-card -outline-offset-2" : "rounded-card border border-line outline-offset-0",
       )}
     >
       <div className="relative aspect-[4/3] bg-off-white">
@@ -91,5 +93,12 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
         </div>
       </div>
     </Link>
+  );
+  if (!action) return card;
+  return (
+    <div className="flex w-full min-w-0 flex-col rounded-card border border-line bg-surface">
+      {card}
+      <div className="p-2 pt-0">{action}</div>
+    </div>
   );
 }

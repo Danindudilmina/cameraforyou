@@ -14,6 +14,10 @@ import { DateBar } from "./DateBar";
 import { CatalogueButtons, CatalogueSidebar, CatalogueSortSelect, type Facets } from "./CatalogueControls";
 import { GearGrid, GearGridSkeleton } from "./GearGrid";
 import { logSearch } from "@/lib/search-log";
+import { serializeCart } from "@/lib/booking/cart";
+import { getCartLines, quoteCart } from "@/lib/booking/quote";
+import { formatRs } from "@/lib/format";
+import { SelectionBar } from "./SelectGear";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -54,8 +58,25 @@ export async function CatalogueView({ category, searchParams }: { category: stri
         <Suspense fallback={<GearGridSkeleton count={4} />}>
           <Results category={category} searchParams={searchParams} />
         </Suspense>
+        <Suspense fallback={null}>
+          <Selection />
+        </Suspense>
       </div>
     </>
+  );
+}
+
+/** The bar with what is selected so far, priced on the server for the chosen dates. */
+async function Selection() {
+  const t = getMessages();
+  const [lines, dates] = await Promise.all([getCartLines(), getChosenDates()]);
+  const quote = lines.length && dates ? await quoteCart(lines, dates) : null;
+  return (
+    <SelectionBar
+      cart={serializeCart(lines)}
+      total={quote ? `${formatRs(quote.rentalFee)}, ${plural(t.common.days, quote.days)}` : null}
+      allFree={!quote || quote.allFree}
+    />
   );
 }
 
@@ -153,7 +174,7 @@ async function Results({ category, searchParams }: { category: string | null; se
           </div>
         ) : (
           <>
-            <GearGrid products={shown.map((p) => byId.get(p.id)!)} keepOrder priorityCount={2} className="md:grid-cols-3" />
+            <GearGrid products={shown.map((p) => byId.get(p.id)!)} keepOrder selectable priorityCount={2} className="md:grid-cols-3" />
             {sorted.length > shown.length && (
               <ButtonLink href={`${base}${filtersToSearch(filters, sort)}${filtersToSearch(filters, sort) ? "&" : "?"}show=${show + PAGE}`} scroll={false} variant="secondary" className="self-center">
                 {t.catalogue.showMore}

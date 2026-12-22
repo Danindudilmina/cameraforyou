@@ -41,13 +41,16 @@ function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
     <li className="flex flex-col gap-1">
       <Link href={`/booking/${b.code}?k=${b.k}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 hover:bg-off-white">
         <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <StatusLabel tone={tone}>{t.booking.statusHeading[b.status]}</StatusLabel>
+          <span className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <StatusLabel tone={tone}>{t.booking.statusHeading[b.status]}</StatusLabel>
+            <span className="font-heading text-xl font-bold whitespace-nowrap tabular">{formatRs(b.rentalFee)}</span>
+          </span>
           <span className="font-semibold break-words">{b.items.join(", ")}</span>
           <span className="text-sm text-muted tabular">
             {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
           </span>
           <span className="text-sm text-muted">
-            {b.place} · <span className="whitespace-nowrap">{b.code}</span> · <span className="tabular whitespace-nowrap">{formatRs(b.rentalFee)}</span>
+            {b.place} · <span className="whitespace-nowrap">{b.code}</span>
           </span>
         </span>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />

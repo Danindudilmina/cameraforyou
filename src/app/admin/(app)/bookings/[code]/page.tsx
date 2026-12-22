@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banknote, Check, CircleCheck, FileText, Phone } from "lucide-react";
+import { Banknote, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
@@ -18,6 +18,7 @@ import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsa
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { WaQueue, type WaRow } from "@/components/admin/WaQueue";
 import { WaQuickLinks } from "@/components/admin/WaQuickLinks";
+import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ButtonLink } from "@/components/ui/Button";
@@ -359,30 +360,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
             <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{t.booking.timeline}</h2>
-              {/* A proper timeline: a dot on a line for each step, newest step ringed (the lens ring = progress). */}
-              <ol className="flex flex-col">
-                {b.events.map((e, i) => {
-                  const last = i === b.events.length - 1;
-                  return (
-                    <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
-                      {!last && <span aria-hidden className="absolute top-5 bottom-0 left-[9px] w-0.5 bg-line" />}
-                      <span
-                        aria-hidden
-                        className={cn("relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full", last ? "border-2 border-magenta bg-surface" : "bg-ink")}
-                      >
-                        {last ? <span className="size-2 rounded-full bg-magenta" /> : <Check className="size-3 text-surface" strokeWidth={3} />}
-                      </span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className={cn("font-medium", last && "font-semibold")}>{fill(t.booking.events[e.toStatus] ?? "", { deposit: b.depositTotal })}</span>
-                        <span className="text-sm text-muted tabular">
-                          {formatDayTime(new Date(e.createdAt))}
-                          {e.reason ? ` · ${e.reason}` : ""}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
+              <EventTimeline events={b.events} deposit={b.depositTotal} showReasons />
             </section>
 
             <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">

@@ -44,15 +44,15 @@ async function Cart() {
 
   if (!known.length) {
     return (
-      <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-10 sm:px-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
         <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
         {placedCount ? (
-          <div className="flex w-full max-w-xl flex-col gap-4">
+          <>
             <MyBookings {...placed} />
             <ButtonLink href="/gear" size="lg">
               {t.cart.newBooking}
             </ButtonLink>
-          </div>
+          </>
         ) : (
           <>
             <p>{t.cart.empty}</p>
@@ -67,7 +67,7 @@ async function Cart() {
 
   if (!dates) {
     return (
-      <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 pt-6 pb-28 sm:px-6 md:pb-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
         <h1 className="text-3xl font-bold">{t.cart.title}</h1>
         <SeePlaced count={placedCount} />
         {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
@@ -127,7 +127,7 @@ async function Cart() {
   return (
     <>
       <DateBar />
-      <div className="mx-auto grid w-full max-w-content gap-6 px-4 pt-4 pb-28 sm:px-6 md:grid-cols-[minmax(0,1fr)_360px] md:pt-8 md:pb-12">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-4 pb-10 sm:px-6 md:pt-10">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">{t.cart.title}</h1>
@@ -215,7 +215,7 @@ async function Cart() {
           )}
         </div>
 
-        <aside className="flex flex-col gap-4 self-start rounded-card border border-line bg-surface p-4 md:sticky md:top-20">
+        <aside className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
           <h2 className="text-xl font-bold">{t.cart.summary}</h2>
           <MoneySummary
             days={quote.days}
