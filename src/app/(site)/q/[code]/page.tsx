@@ -28,7 +28,7 @@ export default async function LabelPage({ params }: PageProps<"/q/[code]">) {
         <WhatsAppIcon className="size-5" />
         {t.whatsapp}
       </a>
-      <a href={`tel:${business.phoneE164}`} className="flex min-h-13 items-center justify-center gap-2 rounded-card border border-ink px-4 font-semibold text-ink hover:bg-off-white">
+      <a href={`tel:${business.phoneE164}`} className="flex min-h-13 items-center justify-center gap-2 rounded-card border border-ink px-4 font-semibold text-ink hover:bg-hover">
         <Phone aria-hidden className="size-5" />
         {fill(t.call, { phone: business.phoneDisplay })}
       </a>

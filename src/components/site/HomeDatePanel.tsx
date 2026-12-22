@@ -18,7 +18,7 @@ export function HomeDatePanel() {
       type="button"
       onClick={onTap}
       disabled={!onTap}
-      className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line text-left last:border-b-0 enabled:hover:bg-off-white"
+      className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line text-left last:border-b-0 enabled:hover:bg-hover"
     >
       <span className="text-sm text-muted">{label}</span>
       <span className={value ? "font-semibold tabular" : "font-medium text-magenta-dark underline underline-offset-4"}>

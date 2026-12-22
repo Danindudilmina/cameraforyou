@@ -51,7 +51,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 md:pt-8">
-      <Link href="/checkout" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-off-white">
+      <Link href="/checkout" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-hover">
         <ArrowLeft aria-hidden className="size-5" />
         {t.checkout.back}
       </Link>

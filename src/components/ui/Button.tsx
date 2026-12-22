@@ -14,7 +14,7 @@ const variants: Record<Variant, string> = {
   primary:
     "bg-magenta text-white hover:bg-magenta-dark active:bg-magenta-dark disabled:bg-line disabled:text-muted aria-disabled:bg-line aria-disabled:text-muted",
   secondary:
-    "border border-ink bg-surface text-ink hover:bg-off-white active:bg-line disabled:border-line disabled:text-muted",
+    "border border-ink bg-surface text-ink hover:bg-hover active:bg-line disabled:border-line disabled:text-muted",
   // Delete and cancel: outlined in danger, never magenta.
   danger: "border border-danger bg-surface text-danger hover:bg-danger-tint active:bg-danger-tint-strong disabled:opacity-50",
   ghost: "text-ink underline-offset-4 hover:underline disabled:text-muted",

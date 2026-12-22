@@ -89,13 +89,13 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
                       {r.picks.map((id, i) => (
                         <li key={id} className="flex items-center gap-1 py-1 pr-1 pl-3">
                           <span className="min-w-0 flex-1 break-words">{name.get(id) ?? f.gone}</span>
-                          <button type="button" aria-label={f.up} disabled={i === 0} onClick={() => move(k, i, -1)} className="flex size-11 items-center justify-center rounded-card hover:bg-off-white disabled:opacity-30">
+                          <button type="button" aria-label={f.up} disabled={i === 0} onClick={() => move(k, i, -1)} className="flex size-11 items-center justify-center rounded-card hover:bg-hover disabled:opacity-30">
                             <ArrowUp aria-hidden className="size-5" />
                           </button>
-                          <button type="button" aria-label={f.down} disabled={i === r.picks.length - 1} onClick={() => move(k, i, 1)} className="flex size-11 items-center justify-center rounded-card hover:bg-off-white disabled:opacity-30">
+                          <button type="button" aria-label={f.down} disabled={i === r.picks.length - 1} onClick={() => move(k, i, 1)} className="flex size-11 items-center justify-center rounded-card hover:bg-hover disabled:opacity-30">
                             <ArrowDown aria-hidden className="size-5" />
                           </button>
-                          <button type="button" aria-label={f.remove} onClick={() => setType(k, { picks: r.picks.filter((x) => x !== id) })} className="flex size-11 items-center justify-center rounded-card hover:bg-off-white">
+                          <button type="button" aria-label={f.remove} onClick={() => setType(k, { picks: r.picks.filter((x) => x !== id) })} className="flex size-11 items-center justify-center rounded-card hover:bg-hover">
                             <X aria-hidden className="size-5" />
                           </button>
                         </li>

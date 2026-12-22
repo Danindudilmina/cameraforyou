@@ -43,7 +43,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
                   type="button"
                   disabled={busy}
                   onClick={() => act(() => skipWa(r.id))}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-card px-3 font-medium text-muted hover:bg-off-white"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-card px-3 font-medium text-muted hover:bg-hover"
                 >
                   <X aria-hidden className="size-4" />
                   {t.skip}
@@ -65,7 +65,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
                     openWhatsApp(e, r.href!);
                     act(() => markWaOpened(r.id));
                   }}
-                  className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-off-white"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-hover"
                 >
                   <WhatsAppIcon className="size-5" />
                   {t.open}
@@ -78,7 +78,7 @@ export function FreeAgainQueue({ rows }: { rows: FreeAgainRow[] }) {
                   type="button"
                   disabled={busy}
                   onClick={() => act(() => skipWa(r.id))}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-card px-3 font-medium text-muted hover:bg-off-white"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-card px-3 font-medium text-muted hover:bg-hover"
                 >
                   <X aria-hidden className="size-4" />
                   {t.skip}

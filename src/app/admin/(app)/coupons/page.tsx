@@ -48,14 +48,14 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
       {data.length === 0 ? (
         <p className="text-muted">{t.none}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {data.map((c) => {
             const expired = c.valid_to && new Date(c.valid_to).getTime() < now;
             const n = used.get(c.id) ?? 0;
             const usedUp = c.max_uses !== null && n >= c.max_uses;
             return (
               <li key={c.id}>
-                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white md:px-4">
+                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold tracking-wide break-all">{c.code}</span>
                     <span className="text-sm text-muted tabular">

@@ -64,7 +64,7 @@ export function LabelPicker({ fresh, recent, preselect, perSheet }: { fresh: Uni
 
       {recent.length > 0 && (
         <details className="group flex flex-col gap-2" open={!fresh.length}>
-          <summary className="flex min-h-12 w-fit cursor-pointer list-none items-center gap-2 rounded-card border border-line bg-surface px-4 font-semibold hover:bg-off-white [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 w-fit cursor-pointer list-none items-center gap-2 rounded-card border border-line bg-surface px-4 font-semibold hover:bg-hover [&::-webkit-details-marker]:hidden">
             <History aria-hidden className="size-5" />
             {fill(t.recent, { n: recent.length })}
             <ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none" />

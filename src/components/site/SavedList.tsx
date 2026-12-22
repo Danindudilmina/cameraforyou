@@ -56,7 +56,7 @@ export function SavedList({ items }: { items: SavedItem[] }) {
             type="button"
             onClick={() => setSaved(item.id, false)}
             aria-label={fill(t.product.unsaveLabel, { name: item.name })}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-card text-magenta-dark hover:bg-off-white"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-card text-magenta-dark hover:bg-hover"
           >
             <SavedIcon filled className="size-6" />
           </button>

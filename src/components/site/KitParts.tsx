@@ -93,10 +93,10 @@ export async function KitGrid({ kits }: { kits: Kit[] }) {
 export function KitContentsList({ kit }: { kit: Kit }) {
   const t = getMessages();
   return (
-    <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {kit.items.map((i) => (
         <li key={i.product.id}>
-          <Link href={productHref(i.product)} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white">
+          <Link href={productHref(i.product)} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover">
             {i.product.images[0] && (
               <div className="size-12 shrink-0 overflow-hidden rounded-card border border-line bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

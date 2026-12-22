@@ -15,7 +15,7 @@ export function ShootTypeRow() {
           <li key={k} className="shrink-0 snap-start">
             <Link
               href={`/gear?shoot=${k}`}
-              className="flex min-h-11 items-center rounded-full border border-ink bg-surface px-4 font-medium whitespace-nowrap hover:bg-off-white"
+              className="flex min-h-11 items-center rounded-full border border-ink bg-surface px-4 font-medium whitespace-nowrap hover:bg-hover"
             >
               {t.shootTypes[k]}
             </Link>

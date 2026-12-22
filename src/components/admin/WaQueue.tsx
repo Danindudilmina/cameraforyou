@@ -103,7 +103,7 @@ export function WaQueue({
                       openWhatsApp(e, r.href!);
                       act(() => markWaOpened(r.id));
                     }}
-                    className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-off-white"
+                    className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-hover"
                   >
                     <WhatsAppIcon className="size-5" />
                     {t.open}

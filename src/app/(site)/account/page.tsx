@@ -68,7 +68,7 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
       {mine.length > 0 && <ForgetPhone />}
 
-      <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
         <ThemeRow />
       </ul>
     </>

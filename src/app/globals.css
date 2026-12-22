@@ -12,6 +12,8 @@
   --color-magenta-tint: #fbeaf2;
   --color-off-white: #faf8f9;
   --color-surface: #ffffff;
+  /* Under the mouse: rows and outlined buttons. Never the page colour, or they seem to disappear. */
+  --color-hover: #f1ecef;
   --color-line: #e6e1e4;
   --color-muted: #5c565a;
   --color-success: #1e7a46;
@@ -52,6 +54,7 @@
   color-scheme: dark;
   --color-ink: #f2eef0;
   --color-surface: #1f1c1e;
+  --color-hover: #2d292c;
   --color-off-white: #110f10;
   --color-line: #4a4347;
   --color-muted: #b4abb0;
@@ -72,6 +75,7 @@
     color-scheme: dark;
     --color-ink: #f2eef0;
     --color-surface: #1f1c1e;
+    --color-hover: #2d292c;
     --color-off-white: #110f10;
     --color-line: #4a4347;
     --color-muted: #b4abb0;

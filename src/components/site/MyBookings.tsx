@@ -45,7 +45,7 @@ function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
     <li>
       <Link
         href={`/booking/${b.code}?k=${b.k}`}
-        className="flex flex-col gap-0.5 px-3 py-2.5 outline-offset-[-2px] hover:bg-off-white"
+        className="flex flex-col gap-0.5 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 font-semibold">

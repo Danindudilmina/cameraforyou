@@ -229,7 +229,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                 key={n}
                 href={href(base, p, { span: n })}
                 aria-current={span === n ? "true" : undefined}
-                className={cn("flex min-h-9 items-center rounded px-3 text-sm font-medium", span === n ? "bg-ink text-surface" : "hover:bg-off-white")}
+                className={cn("flex min-h-9 items-center rounded px-3 text-sm font-medium", span === n ? "bg-ink text-surface" : "hover:bg-hover")}
               >
                 {n === 7 ? c.oneWeek : n === 14 ? c.twoWeeks : c.fourWeeks}
               </Link>

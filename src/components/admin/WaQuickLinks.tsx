@@ -18,7 +18,7 @@ export function WaQuickLinks({ code, choices }: { code: string; choices: { kind:
             openWhatsApp(e, w.href);
             void logQuickWa(code, w.kind, w.label);
           }}
-          className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white"
+          className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover"
         >
           <WhatsAppIcon className="size-5" />
           {w.label}

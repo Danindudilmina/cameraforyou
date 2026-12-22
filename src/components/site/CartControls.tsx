@@ -8,7 +8,7 @@ import { fill } from "@/i18n/fill";
 import { MAX_QTY } from "@/lib/booking/cart";
 import { replaceInCart, setCartQty } from "./cart-store";
 
-const btn = "flex size-11 items-center justify-center rounded-card border border-line hover:bg-off-white disabled:opacity-40";
+const btn = "flex size-11 items-center justify-center rounded-card border border-line hover:bg-hover disabled:opacity-40";
 
 /** Quantity stepper and remove. The server re-checks availability and prices after each change. */
 export function CartQty({ id, name, qty }: { id: string; name: string; qty: number }) {
@@ -38,7 +38,7 @@ export function CartQty({ id, name, qty }: { id: string; name: string; qty: numb
         onClick={() => set(0)}
         disabled={pending}
         aria-label={fill(t.remove, { name })}
-        className="flex min-h-11 items-center gap-2 rounded-card px-3 font-medium text-danger hover:bg-off-white"
+        className="flex min-h-11 items-center gap-2 rounded-card px-3 font-medium text-danger hover:bg-hover"
       >
         <Trash2 aria-hidden className="size-5" />
         {t.removeShort}
@@ -60,7 +60,7 @@ export function SwapButton({ from, to, label, note }: { from: string; to: string
           router.refresh();
         })
       }
-      className="flex min-h-11 flex-col items-start rounded-card border border-ink px-3 py-2 text-left hover:bg-off-white"
+      className="flex min-h-11 flex-col items-start rounded-card border border-ink px-3 py-2 text-left hover:bg-hover"
     >
       <span className="font-semibold">{label}</span>
       <span className="text-sm text-muted">{note}</span>

@@ -84,7 +84,7 @@ export function PickupIdPhotos({ code, onSaved }: { code: string; onSaved: () =>
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the photo just taken
             <img src={files[part]!.preview} alt={label(part)} className="max-h-48 w-full rounded border border-line bg-off-white object-contain" />
           )}
-          <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 font-medium hover:bg-off-white">
+          <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 font-medium hover:bg-hover">
             <Camera aria-hidden className="size-5" />
             {files[part] ? c.idPhotoRetake : c.idPhotoTake}
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void pick(part, e.currentTarget.files?.[0])} />

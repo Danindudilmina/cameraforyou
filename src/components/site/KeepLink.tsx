@@ -29,7 +29,7 @@ export function KeepLink({ url, phoneDigits }: { url: string; phoneDigits: strin
           {copied ? <Check aria-hidden className="size-5" /> : <Copy aria-hidden className="size-5" />}
           {copied ? bt.keep.copied : bt.keep.copy}
         </Button>
-        <a href={wa} className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-off-white">
+        <a href={wa} className="flex min-h-12 items-center justify-center gap-2 rounded-card border border-ink bg-surface px-4 font-semibold hover:bg-hover">
           <WhatsAppIcon className="size-5" />
           {bt.keep.whatsapp}
         </a>

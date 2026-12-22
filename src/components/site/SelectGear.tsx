@@ -33,7 +33,7 @@ export function SelectGear({ id, name }: { id: string; name: string }) {
       }}
       className={cn(
         "flex min-h-11 w-full items-center justify-center gap-2 rounded-card border px-2 font-semibold touch-manipulation",
-        line ? "border-ink bg-ink text-surface" : "border-ink bg-surface text-ink hover:bg-off-white",
+        line ? "border-ink bg-ink text-surface" : "border-ink bg-surface text-ink hover:bg-hover",
       )}
     >
       {line ? <Check aria-hidden className="size-5 shrink-0" /> : <Plus aria-hidden className="size-5 shrink-0" />}

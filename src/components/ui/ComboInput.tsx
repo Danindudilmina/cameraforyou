@@ -90,7 +90,7 @@ export function ComboInput({ value, onChange, options, onPick, className, onBlur
                 e.preventDefault();
                 pick(o);
               }}
-              className={cn("flex min-h-11 cursor-pointer items-center px-3", i === active ? "bg-off-white" : "hover:bg-off-white", o === value && "font-semibold")}
+              className={cn("flex min-h-11 cursor-pointer items-center px-3", i === active ? "bg-hover" : "hover:bg-hover", o === value && "font-semibold")}
             >
               {o}
             </li>

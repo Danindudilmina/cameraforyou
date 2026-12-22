@@ -9,7 +9,7 @@ import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { setSaved, useSaved } from "./saved-store";
 
-const iconBtn = "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-card px-2 font-medium hover:bg-off-white";
+const iconBtn = "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-card px-2 font-medium hover:bg-hover";
 
 /** "<- Back" on the left; save (bookmark) and share on the right. */
 export function ProductTopBar({ productId, name, backHref, backLabel }: { productId: string; name: string; backHref: string; backLabel: string }) {

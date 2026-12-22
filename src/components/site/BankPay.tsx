@@ -32,7 +32,7 @@ function CopyRow({ label, value, copy }: Row) {
             } catch {}
           }}
           aria-label={fill(t.copyLabel, { what: label })}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-card border border-line px-3 text-sm font-medium hover:bg-off-white"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-card border border-line px-3 text-sm font-medium hover:bg-hover"
         >
           {copied ? <Check aria-hidden className="size-4 text-success" /> : <Copy aria-hidden className="size-4" />}
           <span aria-live="polite">{copied ? t.copied : t.copy}</span>

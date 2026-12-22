@@ -100,7 +100,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
                   <button
                     type="button"
                     onClick={() => setRows(rows.filter((x) => x.key !== r.key))}
-                    className="flex min-h-11 items-center gap-2 rounded-card px-3 font-medium text-danger hover:bg-off-white"
+                    className="flex min-h-11 items-center gap-2 rounded-card px-3 font-medium text-danger hover:bg-hover"
                   >
                     <Trash2 aria-hidden className="size-5" />
                     {t.removeItem}

@@ -302,10 +302,10 @@ export function UnitsEditor({
                 </details>
                 {x.id && (
                   <div className="flex flex-wrap gap-2">
-                    <Link href={`/admin/units/${x.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                    <Link href={`/admin/units/${x.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover">
                       {u.history}
                     </Link>
-                    <a href={`/admin/labels?unit=${x.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-off-white">
+                    <a href={`/admin/labels?unit=${x.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover">
                       <QrCode aria-hidden className="size-5" />
                       {u.qrLabel}
                     </a>
@@ -327,7 +327,7 @@ export function UnitsEditor({
             href={`/admin/labels?units=${saved.join(",")}`}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-12 items-center gap-2 rounded-card border border-line px-4 font-semibold hover:bg-off-white"
+            className="flex min-h-12 items-center gap-2 rounded-card border border-line px-4 font-semibold hover:bg-hover"
           >
             <QrCode aria-hidden className="size-5" />
             {u.qrLabels}

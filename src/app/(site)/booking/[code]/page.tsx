@@ -185,7 +185,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             href={`/booking/${b.code}/pay${kParam}`}
             className={cn(
               "flex min-h-13 items-center justify-center rounded-card px-4 font-semibold",
-              bankReady ? "border-2 border-ink bg-surface text-ink hover:bg-off-white" : "bg-magenta text-white hover:bg-magenta-dark",
+              bankReady ? "border-2 border-ink bg-surface text-ink hover:bg-hover" : "bg-magenta text-white hover:bg-magenta-dark",
             )}
           >
             {fill(bt.card.button, { amount: formatRs(b.advance - paid) })}

@@ -49,7 +49,7 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <a href={`/admin/labels?unit=${unitId}`} className="flex min-h-11 items-center gap-2 rounded-card border border-ink px-4 font-semibold hover:bg-off-white">
+        <a href={`/admin/labels?unit=${unitId}`} className="flex min-h-11 items-center gap-2 rounded-card border border-ink px-4 font-semibold hover:bg-hover">
           <Printer aria-hidden className="size-5" />
           {t.labels.print}
         </a>

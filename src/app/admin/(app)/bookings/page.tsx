@@ -145,7 +145,7 @@ function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; n
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.code}>
-          <Link href={`/admin/bookings/${r.code}`} className="grid min-h-14 grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 hover:bg-off-white">
+          <Link href={`/admin/bookings/${r.code}`} className="grid min-h-14 grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 outline-offset-[-2px] hover:bg-hover">
             {/* Phones: the status beside the name, details at full width under both. Wider: the status centred on the row. */}
             <span className="min-w-0 font-semibold break-words">{one(r.customers)?.full_name}</span>
             <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} className="sm:row-span-2" />

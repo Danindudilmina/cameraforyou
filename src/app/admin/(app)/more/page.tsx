@@ -59,7 +59,7 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
             <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {g.links.map(({ href, label, Icon }) => (
                 <li key={href}>
-                  <Link href={href} className="flex min-h-12 items-center gap-3 px-4 font-semibold hover:bg-off-white">
+                  <Link href={href} className="flex min-h-12 items-center gap-3 px-4 font-semibold outline-offset-[-2px] hover:bg-hover">
                     <Icon aria-hidden className="size-5 text-muted" />
                     <span className="flex-1">{label}</span>
                     <ChevronRight aria-hidden className="size-5 text-muted" />

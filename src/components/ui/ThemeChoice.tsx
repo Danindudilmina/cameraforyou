@@ -52,7 +52,7 @@ export function ThemeRow() {
 
   return (
     <li>
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold hover:bg-off-white">
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold outline-offset-[-2px] hover:bg-hover">
         <SunMoon aria-hidden className="size-5 text-muted" />
         <span className="flex-1">{t.title}</span>
         {current && <span className="font-normal text-muted">{current.label}</span>}
@@ -60,7 +60,7 @@ export function ThemeRow() {
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={t.title}>
         <div className="flex flex-col gap-3 pb-2">
-          <ul role="radiogroup" aria-label={t.title} className="flex flex-col divide-y divide-line rounded-card border border-line">
+          <ul role="radiogroup" aria-label={t.title} className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line">
             {options.map(({ c, label, Icon }) => (
               <li key={c}>
                 <button
@@ -68,7 +68,7 @@ export function ThemeRow() {
                   role="radio"
                   aria-checked={choice === c}
                   onClick={() => pick(c)}
-                  className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold hover:bg-off-white"
+                  className="flex min-h-14 w-full items-center gap-3 px-4 text-left font-semibold outline-offset-[-2px] hover:bg-hover"
                 >
                   <Icon aria-hidden className="size-5 text-muted" />
                   <span className="flex-1">{label}</span>

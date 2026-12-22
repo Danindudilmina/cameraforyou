@@ -137,7 +137,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
             const status = p.archived_at ? "archived" : p.published ? "published" : "hidden";
             return (
               <li key={p.id}>
-                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 p-3 hover:bg-off-white">
+                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 p-3 outline-offset-[-2px] hover:bg-hover">
                   <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element

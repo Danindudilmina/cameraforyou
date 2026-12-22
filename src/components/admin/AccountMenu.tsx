@@ -25,7 +25,7 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
           <span className="text-sm text-muted">{role}</span>
         </div>
         <form action={signOut}>
-          <button type="submit" className="flex min-h-13 w-full items-center gap-3 px-4 font-semibold hover:bg-off-white">
+          <button type="submit" className="flex min-h-13 w-full items-center gap-3 px-4 font-semibold hover:bg-hover">
             <LogOut aria-hidden className="size-5 text-muted" />
             {t.signOut}
           </button>

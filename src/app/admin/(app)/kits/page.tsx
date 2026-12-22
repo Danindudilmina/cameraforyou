@@ -41,10 +41,10 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
       {data.length === 0 ? (
         <p className="text-muted">{t.none}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {data.map((k) => (
             <li key={k.id}>
-              <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-off-white md:px-4">
+              <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex flex-wrap items-center gap-x-2">
                     <span className="min-w-0 font-semibold break-words">{k.name}</span>

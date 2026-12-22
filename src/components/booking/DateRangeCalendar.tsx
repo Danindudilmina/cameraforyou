@@ -236,7 +236,7 @@ export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, 
                             "relative mx-auto flex size-11 items-center justify-center rounded-full text-base tabular",
                             "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-magenta",
                             lens && "font-bold text-white shadow-[inset_0_0_0_3px_#BF3C7E,inset_0_0_0_7px_#000]",
-                            lens ? "bg-magenta" : between ? "text-ink" : "hover:bg-off-white",
+                            lens ? "bg-magenta" : between ? "text-ink" : "hover:bg-hover",
                             (out || closed) && !lens && "cursor-not-allowed text-muted/50",
                             unavailable && !lens && "cursor-not-allowed text-muted line-through decoration-2",
                           )}

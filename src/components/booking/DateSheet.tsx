@@ -187,7 +187,7 @@ export default function DateSheet({
                 key={pl.slug}
                 className={cn(
                   "flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-card border px-3 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-magenta",
-                  placeSlug === pl.slug ? "border-2 border-magenta bg-magenta-tint text-ink" : "border-line bg-surface text-ink hover:bg-off-white",
+                  placeSlug === pl.slug ? "border-2 border-magenta bg-magenta-tint text-ink" : "border-line bg-surface text-ink hover:bg-hover",
                 )}
               >
                 <input type="radio" name="cfy-place" value={pl.slug} checked={placeSlug === pl.slug} onChange={() => setPlaceSlug(pl.slug)} className="sr-only" />

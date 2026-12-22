@@ -129,10 +129,10 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
         {r.deposits.length === 0 ? (
           <p className="text-muted">{t.deposits.none}</p>
         ) : (
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {r.deposits.map((d) => (
               <li key={d.booking_id}>
-                <Link href={`/admin/bookings/${d.code}`} className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 md:px-4 hover:bg-off-white">
+                <Link href={`/admin/bookings/${d.code}`} className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 md:px-4 outline-offset-[-2px] hover:bg-hover">
                   <span className="flex min-w-0 flex-col">
                     <span className="font-semibold">{d.code}</span>
                     <span className="text-sm break-words text-muted">{d.customer}</span>
