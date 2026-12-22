@@ -132,19 +132,21 @@ export default async function Home() {
                 </span>
                 <div className="flex flex-col gap-1">
                   <h3 className="text-base font-semibold [font-stretch:100%]">{step.title}</h3>
-                  <p className="text-muted">{step.body}</p>
+                  <p className="text-muted">{fill(step.body, { deposit: features.deposits ? "yes" : "" })}</p>
                 </div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="h-deposit" className="flex flex-col gap-2 rounded-card bg-magenta-tint p-5">
-          <h2 id="h-deposit" className="text-2xl font-bold">
-            {t.home.depositTitle}
-          </h2>
-          <p className="max-w-[65ch]">{t.home.depositBody}</p>
-        </section>
+        {features.deposits && (
+          <section aria-labelledby="h-deposit" className="flex flex-col gap-2 rounded-card bg-magenta-tint p-5">
+            <h2 id="h-deposit" className="text-2xl font-bold">
+              {t.home.depositTitle}
+            </h2>
+            <p className="max-w-[65ch]">{t.home.depositBody}</p>
+          </section>
+        )}
 
         <section aria-labelledby="h-find" className="flex flex-col gap-3">
           <h2 id="h-find" className="text-2xl font-bold">

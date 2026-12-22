@@ -2,6 +2,7 @@ import "server-only";
 import { isPublicUrl, isTestNumber, waHoursOk, type WaBlock } from "./wa-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
+import { choose } from "@/i18n/fill";
 
 /*
  * WhatsApp, level 1 (QR/WhatsApp add-on, part C): one-tap links. When a customer message goes out
@@ -114,7 +115,7 @@ export async function waTemplate(template: string): Promise<string | null> {
 
 /** Fills {placeholders}; lists that are one item per line in emails become comma lists. */
 export function fillWa(text: string, vars: Record<string, string | number>): string {
-  return text
+  return choose(text, vars)
     .replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
     .replace(/\{(\w+)\}/g, "")
     .replace(/[ \t]{2,}/g, " ")

@@ -7,7 +7,7 @@ import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
 import { waReady } from "@/lib/messages/whatsapp";
 import { KeepLink, SaveToPhone } from "@/components/site/KeepLink";
-import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
+import { colomboLocalInput, depositText, formatDayTime, formatRs } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ExtendRequest } from "@/components/site/ExtendRequest";
 import { PaymentWatch } from "@/components/site/PaymentWatch";
@@ -80,7 +80,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       : s === "awaiting_payment"
         ? fill(bt.next.awaiting_payment, { amount: formatRs(b.advance - paid), time: deadline ? formatDayTime(new Date(deadline)) : "" })
         : s === "confirmed"
-          ? fill(bt.next.confirmed, { date: formatDayTime(new Date(b.pickupAt)), place: b.location.name, deposit: formatRs(b.depositTotal) })
+          ? fill(bt.next.confirmed, { date: formatDayTime(new Date(b.pickupAt)), place: b.location.name, deposit: depositText(b.depositTotal) })
           : ((bt.next as Record<string, string>)[s] ?? null);
 
   const bank = settings.bank;
@@ -277,7 +277,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           <h2 className="font-semibold">{bt.bring}</h2>
           <ul className="flex list-disc flex-col gap-1 pl-5">
             <li>{bt.bringId}</li>
-            <li>{fill(bt.bringDeposit, { deposit: formatRs(b.depositTotal) })}</li>
+            {b.depositTotal > 0 && <li>{fill(bt.bringDeposit, { deposit: formatRs(b.depositTotal) })}</li>}
             <li>{fill(bt.bringBalance, { balance: formatRs(b.rentalFee - b.advance) })}</li>
           </ul>
         </section>
@@ -302,7 +302,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         <ol className="flex flex-col gap-2 border-l-2 border-line pl-4">
           {b.events.map((e, i) => (
             <li key={i} className="flex flex-col">
-              <span className="font-medium">{bt.events[e.toStatus]}</span>
+              <span className="font-medium">{fill(bt.events[e.toStatus] ?? "", { deposit: b.depositTotal })}</span>
               <span className="text-sm text-muted tabular">{formatDayTime(new Date(e.createdAt))}</span>
             </li>
           ))}

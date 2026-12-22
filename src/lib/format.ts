@@ -15,6 +15,14 @@ export function formatRs(amount: number): string {
   return `${sign}Rs ${rsFormat.format(Math.abs(rounded))}`;
 }
 
+/**
+ * A deposit for a message: "Rs 25,000", or "" when there is none (deposits switched off, or none
+ * on this booking). Messages use "{deposit?…|…}" to leave the deposit words out when it is "".
+ */
+export function depositText(amount: number): string {
+  return amount > 0 ? formatRs(amount) : "";
+}
+
 function parts(date: Date) {
   const p = new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,

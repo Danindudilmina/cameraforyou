@@ -151,6 +151,9 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
   const kitById = new Map(kits.map((k) => [k.id, k]));
   const days = chargedDays(pickupAt(dates), returnAt(dates), s.graceHours);
+  // Deposits switched off (Settings → New features): every deposit is Rs 0, and that is what the
+  // booking saves. Switched on again, each item's own deposit is used.
+  const dep = (amount: number) => (features.deposits ? amount : 0);
 
   const keptGear = gear.filter((l) => byId.has(l.id) && live.has(l.id));
   const keptKits = kitCart.filter((l) => kitById.has(l.id) && liveKits.has(l.id));
@@ -169,11 +172,11 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const a = availability.get(l.id);
     lines.push({
-      product: { ...shown, dailyPrice: row.daily_price, deposit: row.deposit },
+      product: { ...shown, dailyPrice: row.daily_price, deposit: dep(row.deposit) },
       qty: l.qty,
       price,
       lineTotal: price.total * l.qty,
-      deposit: row.deposit * l.qty,
+      deposit: dep(row.deposit) * l.qty,
       freeUnits: a?.freeUnits ?? 0,
       nextFree: a?.nextFree ?? null,
       ok: enough(l.id),
@@ -181,10 +184,10 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   }
   const kitLines: KitQuoteLine[] = keptKits.map((l) => {
     const row = liveKits.get(l.id)!;
-    const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: row.deposit };
+    const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: dep(row.deposit) };
     const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const short = kit.items.find((i) => !enough(i.product.id));
-    return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: row.deposit * l.qty, shortOf: short?.product.name ?? null, ok: !short };
+    return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: dep(row.deposit) * l.qty, shortOf: short?.product.name ?? null, ok: !short };
   });
 
   const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);

@@ -377,7 +377,7 @@ export function PickupWizard(p: PickupProps) {
 
       {s.step === 3 && (
         <>
-          <p className="text-lg">{c.moneyIntro}</p>
+          <p className="text-lg">{fill(c.moneyIntro, { deposit: p.money.depositTotal })}</p>
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-semibold">{c.balance}</span>
@@ -385,24 +385,27 @@ export function PickupWizard(p: PickupProps) {
             </div>
             {p.money.balance > 0 ? method("balance", s.balanceMethod, (m) => set({ balanceMethod: m })) : <p className="text-muted">{c.nothingDue}</p>}
           </section>
-          <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="font-semibold">{c.deposit}</span>
-              <span className="text-2xl font-bold tabular">{formatRs(depositToTake)}</span>
-            </div>
-            {depositToTake > 0 ? method("deposit", s.depositMethod, (m) => set({ depositMethod: m })) : <p className="text-muted">{c.nothingDue}</p>}
-            {p.isOwner && p.money.deposit > 0 && (
-              <>
-                <Checkbox label={c.lowerDeposit} checked={s.lower.on} onChange={(e) => set({ lower: { ...s.lower, on: e.currentTarget.checked } })} />
-                {s.lower.on && (
-                  <div className="flex flex-col gap-3">
-                    <TextField label={c.newDeposit} inputMode="numeric" value={s.lower.amount} onChange={(e) => set({ lower: { ...s.lower, amount: e.currentTarget.value.replace(/\D/g, "") } })} />
-                    <TextField label={c.lowerReason} value={s.lower.reason} onChange={(e) => set({ lower: { ...s.lower, reason: e.currentTarget.value } })} />
-                  </div>
-                )}
-              </>
-            )}
-          </section>
+          {/* No deposit on this booking (deposits switched off): nothing to show. */}
+          {p.money.depositTotal > 0 && (
+            <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-semibold">{c.deposit}</span>
+                <span className="text-2xl font-bold tabular">{formatRs(depositToTake)}</span>
+              </div>
+              {depositToTake > 0 ? method("deposit", s.depositMethod, (m) => set({ depositMethod: m })) : <p className="text-muted">{c.nothingDue}</p>}
+              {p.isOwner && p.money.deposit > 0 && (
+                <>
+                  <Checkbox label={c.lowerDeposit} checked={s.lower.on} onChange={(e) => set({ lower: { ...s.lower, on: e.currentTarget.checked } })} />
+                  {s.lower.on && (
+                    <div className="flex flex-col gap-3">
+                      <TextField label={c.newDeposit} inputMode="numeric" value={s.lower.amount} onChange={(e) => set({ lower: { ...s.lower, amount: e.currentTarget.value.replace(/\D/g, "") } })} />
+                      <TextField label={c.lowerReason} value={s.lower.reason} onChange={(e) => set({ lower: { ...s.lower, reason: e.currentTarget.value } })} />
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
         </>
       )}
 

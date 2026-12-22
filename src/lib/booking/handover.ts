@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { StaffSession } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { formatRs } from "@/lib/format";
+import { depositText, formatRs } from "@/lib/format";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, reviewInvite } from "@/lib/messages/templates";
 import { getFeatures } from "@/lib/features";
@@ -178,7 +178,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     await db.storage.from("agreements").upload(path, pdf, { contentType: "application/pdf", upsert: true });
     await db.from("handovers").update({ agreement_pdf_path: path, completed_at: new Date().toISOString() }).eq("id", h.id);
     await sendEmail({
-      ...customerEmails.pickedUp(facts(b), { deposit: formatRs(depositTarget) }),
+      ...customerEmails.pickedUp(facts(b), { deposit: depositText(depositTarget) }),
       template: "picked_up",
       to: b.customer.email,
       bookingId: b.id,
@@ -215,6 +215,8 @@ export async function returnQuote(b: BookingView, at = returnMoment(b)) {
 export function settlementText(s: ReturnType<typeof settleDeposit>, held: number, backMethod: string): string {
   const e = getMessages().emails;
   const m = getMessages().admin.counter.methods[backMethod]?.toLowerCase() ?? backMethod;
+  // No deposit on this booking (deposits switched off): only charges, if any, are mentioned.
+  if (held === 0) return s.customerPays > 0 ? fill(e.settlementChargesOnly, { charged: formatRs(s.customerPays) }) : "";
   if (s.charged === 0) return fill(e.settlementNone, { back: formatRs(s.depositBack), method: m });
   if (s.customerPays > 0) return fill(e.settlementPays, { charged: formatRs(s.charged), held: formatRs(held), pays: formatRs(s.customerPays) });
   return fill(e.settlementBack, { held: formatRs(held), charged: formatRs(s.charged), back: formatRs(s.depositBack), method: m });
@@ -293,7 +295,7 @@ export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unk
   await sendEmail(
     remaining.length
       ? { ...customerEmails.partReturn(f, { received, missing: remaining.map(line).join("\n") }), template: "part_return", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }
-      : { ...customerEmails.itemsBack(f, { received }), template: "items_back", to: b.customer.email, bookingId: b.id, customerId: b.customer.id },
+      : { ...customerEmails.itemsBack(f, { received, deposit: depositText(b.depositTotal) }), template: "items_back", to: b.customer.email, bookingId: b.id, customerId: b.customer.id },
   );
   return { ok: true };
 }
@@ -413,7 +415,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   freeAlertsSoon(b.items.map((i) => i.productId));
   await audit(me.userId, "handover.return", b.code, { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, damages: v.damages.length, ...s });
   await sendEmail({
-    ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod), ...invite }),
+    ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod), deposit: depositText(q.depositHeld), ...invite }),
     template: "returned",
     to: b.customer.email,
     bookingId: b.id,

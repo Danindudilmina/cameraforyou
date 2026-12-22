@@ -4,7 +4,7 @@ import { payhereConfig, readNotification, signatureValid, wholeRupees } from "@/
 import { customerEmails, ownerEmails } from "@/lib/messages/templates";
 import { ownerEmail, sendEmail } from "@/lib/messages/send";
 import { siteUrl } from "@/lib/booking/token";
-import { formatRs } from "@/lib/format";
+import { depositText, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
   }
   await Promise.all([
     sendEmail({
-      ...customerEmails.confirmed(facts(b), { paid: money, deposit: formatRs(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
+      ...customerEmails.confirmed(facts(b), { paid: money, deposit: depositText(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
       template: "confirmed",
       to: b.customer.email,
       bookingId: b.id,

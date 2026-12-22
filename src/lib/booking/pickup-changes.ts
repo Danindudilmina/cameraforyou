@@ -4,6 +4,7 @@ import { rentalPrice } from "@/lib/pricing";
 import { getBookingSettings } from "./quote";
 import { priceForDates } from "./changes";
 import type { BookingView } from "./service";
+import { getFeatures } from "@/lib/features";
 import type { StaffSession } from "@/lib/auth";
 
 /*
@@ -29,13 +30,15 @@ export async function addScannedUnit(b: BookingView, me: StaffSession, unitId: s
   const p = Array.isArray(u?.products) ? u.products[0] : u?.products;
   if (!u || !p || p.archived_at) return { ok: false, error: "not_rentable" };
   const { line, days } = await extraPrice(b, p.daily_price);
-  const { data: itemId, error } = await db.rpc("add_pickup_unit", { p_booking: b.id, p_unit: u.id, p_daily: p.daily_price, p_deposit: p.deposit, p_line: line, p_by: me.userId });
+  // Deposits switched off: gear added at the counter carries no deposit either.
+  const deposit = (await getFeatures()).deposits ? p.deposit : 0;
+  const { data: itemId, error } = await db.rpc("add_pickup_unit", { p_booking: b.id, p_unit: u.id, p_daily: p.daily_price, p_deposit: deposit, p_line: line, p_by: me.userId });
   if (error || !itemId) {
     const m = error?.message ?? "";
     return { ok: false, error: /unavailable/.test(m) ? "unavailable" : /not_rentable/.test(m) ? "not_rentable" : /not_allowed/.test(m) ? "not_ready" : "failed" };
   }
-  await db.from("audit_log").insert({ actor_id: me.userId, action: "pickup.add_item", entity: "bookings", entity_id: b.code, details: { product: p.name, unit: u.id, days, rental: line, deposit: p.deposit } });
-  return { ok: true, itemId: itemId as string, name: p.name, line, deposit: p.deposit };
+  await db.from("audit_log").insert({ actor_id: me.userId, action: "pickup.add_item", entity: "bookings", entity_id: b.code, details: { product: p.name, unit: u.id, days, rental: line, deposit } });
+  return { ok: true, itemId: itemId as string, name: p.name, line, deposit };
 }
 
 export async function removePickupItem(b: BookingView, me: StaffSession, itemId: string): Promise<{ ok: true } | { ok: false; error: "not_ready" | "scanned" | "not_found" | "failed" }> {

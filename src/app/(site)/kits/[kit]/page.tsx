@@ -95,7 +95,9 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
 async function KitBookingPanel({ kit }: { kit: Kit }) {
   const t = getMessages();
   const [dates, settings] = await Promise.all([getChosenDates(), getPublicSettings()]);
-  const deposit = { label: t.product.deposit, amount: kit.deposit };
+  // Deposits switched off (Settings → New features): no deposit line and no deposit note.
+  const showDeposit = (await getFeatures()).deposits && kit.deposit > 0;
+  const deposit = showDeposit ? [{ label: t.product.deposit, amount: kit.deposit }] : [];
   const ask = (
     <a href={whatsappLink(fill(t.product.whatsappMessage, { name: kit.name }))} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
       <WhatsAppIcon className="size-5" />
@@ -107,8 +109,12 @@ async function KitBookingPanel({ kit }: { kit: Kit }) {
     return (
       <>
         <p className="text-muted">{t.availability.chooseDates}</p>
-        <PriceLines lines={[deposit]} />
-        <p className="text-sm text-muted">{t.product.depositNote}</p>
+        {showDeposit && (
+          <>
+            <PriceLines lines={deposit} />
+            <p className="text-sm text-muted">{t.product.depositNote}</p>
+          </>
+        )}
         <div className="hidden md:block">
           <ProductDatesButton productName={kit.name} busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
@@ -152,13 +158,13 @@ async function KitBookingPanel({ kit }: { kit: Kit }) {
       <ProductDatesLine productName={kit.name} busyDays={[]} from={fromText} to={toText} />
       {free && (
         <>
-          <PriceLines lines={[{ label: fill(t.product.rental, { days: daysLabel }), amount: price.total }, deposit]} />
+          <PriceLines lines={[{ label: fill(t.product.rental, { days: daysLabel }), amount: price.total }, ...deposit]} />
           {price.cappedAtDays ? (
             <p className="text-sm text-muted">{fill(t.product.cappedNote, { days: price.cappedAtDays })}</p>
           ) : price.discountPercent > 0 ? (
             <p className="text-sm text-muted">{fill(t.product.discountNote, { percent: price.discountPercent })}</p>
           ) : null}
-          <p className="text-sm text-muted">{t.product.depositNote}</p>
+          {showDeposit && <p className="text-sm text-muted">{t.product.depositNote}</p>}
           <div className="hidden md:block">
             <AddToBooking productId={kitLineId(kit.id)} />
           </div>

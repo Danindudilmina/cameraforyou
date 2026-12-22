@@ -1,7 +1,7 @@
 import "server-only";
 import { pruneSearchLog } from "@/lib/search-log";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatRs } from "@/lib/format";
+import { depositText, formatRs } from "@/lib/format";
 import { siteUrl } from "@/lib/booking/token";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -48,7 +48,7 @@ export async function runReminders(now = new Date()) {
     const b = await loadBooking(r.code);
     if (!b) continue;
     const m = moneyState(b.rentalFee, b.payments);
-    await sendEmail({ ...customerEmails.pickupTomorrow(facts(b), { deposit: formatRs(b.depositTotal), balance: formatRs(m.rentalOwed) }), template: "pickup_tomorrow", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+    await sendEmail({ ...customerEmails.pickupTomorrow(facts(b), { deposit: depositText(b.depositTotal), balance: formatRs(m.rentalOwed) }), template: "pickup_tomorrow", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
     sent.pickup_tomorrow++;
   }
 

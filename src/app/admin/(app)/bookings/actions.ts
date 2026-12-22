@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
 import { facts, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
@@ -107,7 +107,7 @@ export async function approveSlip(code: string): Promise<Result> {
   }
   await audit(me.userId, "payment.approve", code, { payment: slip.id, amount: slip.amount });
   await sendEmail({
-    ...customerEmails.confirmed(facts(b), { paid: formatRs(slip.amount), deposit: formatRs(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
+    ...customerEmails.confirmed(facts(b), { paid: formatRs(slip.amount), deposit: depositText(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
     template: "confirmed",
     to: b.customer.email,
     bookingId: b.id,

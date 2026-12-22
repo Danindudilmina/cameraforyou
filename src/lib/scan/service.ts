@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { StaffSession } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { colomboDateKey, colomboDateTime, formatDayTime, formatRs } from "@/lib/format";
+import { colomboDateKey, colomboDateTime, depositText, formatDayTime, formatRs } from "@/lib/format";
 import { parseRange } from "@/lib/booking/range";
 import { siteUrl } from "@/lib/booking/token";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
@@ -399,7 +399,7 @@ export async function addByScan(me: StaffSession, b: BookingView, input: ScanInp
     return reply({ tone: "bad", result: `add_${r.error}`, title });
   }
   const title = fill(m.addedTitle2, { name: r.name, unit: u.short_code });
-  const detail = fill(m.addedDetail, { rental: formatRs(r.line), deposit: formatRs(r.deposit) });
+  const detail = fill(m.addedDetail, { rental: formatRs(r.line), deposit: depositText(r.deposit) });
   return reply({ tone: "good", result: "added", title, detail }, { title, addedItem: r.itemId, rental: r.line, deposit: r.deposit });
 }
 

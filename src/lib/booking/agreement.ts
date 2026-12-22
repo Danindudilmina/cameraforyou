@@ -136,10 +136,13 @@ export async function buildAgreementPdf(a: AgreementInput): Promise<Uint8Array> 
   w.row("Rental fee", formatRs(a.money.rentalFee));
   w.row("Paid before pickup", formatRs(a.money.paidBefore));
   w.row(`Paid at pickup${a.money.balanceMethod ? ` (${method(a.money.balanceMethod)})` : ""}`, formatRs(a.money.balancePaid));
-  w.rule();
-  w.row(`Refundable deposit held${a.money.depositMethod ? ` (${method(a.money.depositMethod)})` : ""}`, formatRs(a.money.deposit), true);
-  if (a.money.depositNote) w.text(a.money.depositNote, { color: MUTED });
-  w.text("The deposit is returned when the gear comes back complete and undamaged, less any charges shown to you.", { color: MUTED, gap: 2 });
+  // No deposit (deposits switched off, or lowered to 0): the deposit lines are left out.
+  if (a.money.deposit > 0) {
+    w.rule();
+    w.row(`Refundable deposit held${a.money.depositMethod ? ` (${method(a.money.depositMethod)})` : ""}`, formatRs(a.money.deposit), true);
+    if (a.money.depositNote) w.text(a.money.depositNote, { color: MUTED });
+    w.text("The deposit is returned when the gear comes back complete and undamaged, less any charges shown to you.", { color: MUTED, gap: 2 });
+  }
 
   w.heading(`Rental terms (version ${a.terms.version})`);
   w.text(a.terms.body.replace(/\*\*/g, "").replace(/^#+\s*/gm, ""), { size: 9 });

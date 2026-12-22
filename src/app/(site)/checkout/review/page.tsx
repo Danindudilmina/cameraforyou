@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { getPolicy } from "@/lib/policies";
 import { fill } from "@/i18n/fill";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { kitGroups, needsReview } from "@/lib/booking/service";
@@ -119,7 +119,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
             </details>
           )}
 
-          <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={formatRs(b.depositTotal)} review={review} />
+          <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} />
         </>
       )}
     </div>

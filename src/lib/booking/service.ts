@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/auth";
 import { getChosenDates, getChosenPlace, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
 import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey } from "./mine";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
@@ -399,7 +399,7 @@ async function reserveForPickup(b: BookingView): Promise<{ ok: true } | { ok: fa
   if (error) return { ok: false, reason: error.message === "unavailable" ? "unavailable" : "generic" };
 
   const f = facts(b);
-  const money = { balance: formatRs(b.rentalFee), deposit: formatRs(b.depositTotal) };
+  const money = { balance: formatRs(b.rentalFee), deposit: depositText(b.depositTotal) };
   await Promise.all([
     sendEmail({ ...customerEmails.reserved(f, money), template: "reserved", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
     sendEmail({
@@ -446,7 +446,7 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
   await Promise.all([
     !confirmed.error &&
       sendEmail({
-        ...customerEmails.slipReceived(f, { paid: formatRs(b.advance), deposit: formatRs(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
+        ...customerEmails.slipReceived(f, { paid: formatRs(b.advance), deposit: depositText(b.depositTotal), balance: formatRs(b.rentalFee - b.advance) }),
         template: "slip_received",
         to: b.customer.email,
         bookingId: b.id,

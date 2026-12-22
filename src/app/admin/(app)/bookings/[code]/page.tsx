@@ -376,7 +376,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                         {last ? <span className="size-2 rounded-full bg-magenta" /> : <Check className="size-3 text-surface" strokeWidth={3} />}
                       </span>
                       <span className="flex min-w-0 flex-col">
-                        <span className={cn("font-medium", last && "font-semibold")}>{t.booking.events[e.toStatus]}</span>
+                        <span className={cn("font-medium", last && "font-semibold")}>{fill(t.booking.events[e.toStatus] ?? "", { deposit: b.depositTotal })}</span>
                         <span className="text-sm text-muted tabular">
                           {formatDayTime(new Date(e.createdAt))}
                           {e.reason ? ` · ${e.reason}` : ""}

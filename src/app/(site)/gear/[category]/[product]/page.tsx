@@ -216,14 +216,20 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
   const today = colomboDateKey(new Date());
   const busyDays = await getBusyDays(p.id, today, addDays(today, settings.rules.maxDaysAhead));
   const pageUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}${productHref(p)}`;
-  const deposit = { label: t.product.deposit, amount: p.deposit };
+  // Deposits switched off (Settings → New features): no deposit line and no deposit note.
+  const showDeposit = (await getFeatures()).deposits && p.deposit > 0;
+  const deposit = showDeposit ? [{ label: t.product.deposit, amount: p.deposit }] : [];
 
   if (!dates) {
     return (
       <>
         <p className="text-muted">{t.availability.chooseDates}</p>
-        <PriceLines lines={[deposit]} />
-        <p className="text-sm text-muted">{t.product.depositNote}</p>
+        {showDeposit && (
+          <>
+            <PriceLines lines={deposit} />
+            <p className="text-sm text-muted">{t.product.depositNote}</p>
+          </>
+        )}
         <div className="hidden md:block">
           <ProductDatesButton productName={p.name} busyDays={busyDays} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
@@ -282,13 +288,13 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
       <ProductDatesLine productName={p.name} busyDays={busyDays} from={fromText} to={toText} />
       {free && (
         <>
-          <PriceLines lines={[{ label: fill(t.product.rental, { days: daysLabel }), amount: price.total }, deposit]} />
+          <PriceLines lines={[{ label: fill(t.product.rental, { days: daysLabel }), amount: price.total }, ...deposit]} />
           {price.cappedAtDays ? (
             <p className="text-sm text-muted">{fill(t.product.cappedNote, { days: price.cappedAtDays })}</p>
           ) : price.discountPercent > 0 ? (
             <p className="text-sm text-muted">{fill(t.product.discountNote, { percent: price.discountPercent })}</p>
           ) : null}
-          <p className="text-sm text-muted">{t.product.depositNote}</p>
+          {showDeposit && <p className="text-sm text-muted">{t.product.depositNote}</p>}
           <div className="hidden md:block">
             <AddToBooking productId={p.id} />
           </div>

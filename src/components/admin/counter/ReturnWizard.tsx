@@ -235,11 +235,14 @@ export function ReturnWizard(p: ReturnProps) {
 
       {s.step === 3 && (
         <>
-          <p className="text-lg">{c.depositIntro}</p>
+          {/* No deposit held (deposits switched off): only the charges, if any. */}
+          <p className="text-lg">{p.quote.depositHeld > 0 ? c.depositIntro : c.noDepositIntro}</p>
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-            {row(c.depositHeld, p.quote.depositHeld)}
+            {p.quote.depositHeld > 0 && row(c.depositHeld, p.quote.depositHeld)}
             {row(c.charges, settle.charged)}
-            {settle.customerPays > 0 ? row(c.customerPays, settle.customerPays, true) : row(c.toReturn, settle.depositBack, true)}
+            {settle.customerPays > 0
+              ? row(c.customerPays, settle.customerPays, true)
+              : p.quote.depositHeld > 0 && row(c.toReturn, settle.depositBack, true)}
           </section>
           {settle.depositBack > 0 && (
             <section className="flex flex-col gap-2">

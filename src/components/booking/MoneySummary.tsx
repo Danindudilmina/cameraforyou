@@ -8,6 +8,8 @@ import { PriceLines } from "./PriceLines";
  * Owner decision (19 Dec 2026): customers pay the rental now by bank transfer or at pickup.
  * - `choosing` (cart, review): no choice made yet, so the rental is shown as "pay now or at pickup".
  * - a booking with nothing due before pickup (advance 0) shows the rental under "At pickup".
+ * - no deposit (deposits switched off, 20+ Dec 2026): the deposit line is left out, and so is an
+ *   "At pickup" heading with nothing under it.
  */
 export function MoneySummary({
   days,
@@ -46,17 +48,19 @@ export function MoneySummary({
         { label: t.cart.rentalAfterCoupon, amount: rentalFee },
       ]
     : [{ label: fill(t.cart.rental, { days: plural(t.common.days, days) }), amount: rentalFee }];
-  const deposit = { label: t.cart.deposit, amount: depositTotal, kind: "sub" as const };
+  const deposit = depositTotal > 0 ? [{ label: t.cart.deposit, amount: depositTotal, kind: "sub" as const }] : [];
   const tail = choosing
-    ? [{ label: t.cart.payNowOrPickup, amount: rentalFee, kind: "emphasis" as const }, { heading: t.cart.atPickup }, deposit]
+    ? [{ label: t.cart.payNowOrPickup, amount: rentalFee, kind: "emphasis" as const }, { heading: t.cart.atPickup }, ...deposit]
     : payLater
-      ? [{ heading: t.cart.atPickup }, { label: t.cart.rentalAtPickup, amount: rentalFee, kind: "emphasis" as const }, deposit]
+      ? [{ heading: t.cart.atPickup }, { label: t.cart.rentalAtPickup, amount: rentalFee, kind: "emphasis" as const }, ...deposit]
       : [
           paid > 0 ? { label: t.booking.paid, amount: paid } : { label: nowLabel, amount: left, kind: "emphasis" as const },
           { heading: t.cart.atPickup },
           ...(rentalFee - advance > 0 ? [{ label: t.cart.balance, amount: rentalFee - advance, kind: "sub" as const }] : []),
-          deposit,
+          ...deposit,
         ];
+  // A heading at the very end has nothing under it.
+  if (tail.length > 0 && "heading" in tail[tail.length - 1]) tail.pop();
   return (
     <div className={className}>
       <PriceLines lines={[...rentalLines, "divider", ...tail]} />
