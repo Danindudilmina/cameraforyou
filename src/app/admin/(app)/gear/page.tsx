@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { GearImport } from "@/components/admin/GearImport";
 import Link from "next/link";
-import { Download, Plus } from "lucide-react";
+import { ChevronRight, Download, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/cn";
@@ -161,21 +161,30 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
                     )}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="font-semibold">{p.name}</span>
-                    <span className="text-sm text-muted">
-                      {one(p.categories)?.name} · <span className="tabular">{formatRs(p.daily_price)}</span> {getMessages().common.perDay}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <StatusLabel size="tag" tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
-                      {units.length === 0 ? (
-                        <StatusLabel size="tag" tone="danger">{t.noUnits}</StatusLabel>
-                      ) : (
-                        <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{plural(t.units, units.length)}</span>
-                      )}
-                      {ownPhoto.has(p.id) && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{t.ownPhoto}</span>}
-                      {p.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
+                    <span className="font-semibold break-words">{p.name}</span>
+                    {/* Phones: details, then the status as a small tag. Wider: one line of details and the status on the right, like the other lists. */}
+                    <span className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                      <span className="text-sm text-muted">
+                        {one(p.categories)?.name} · <span className="tabular">{formatRs(p.daily_price)}</span> {getMessages().common.perDay}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="flex sm:hidden">
+                          <StatusLabel size="tag" tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
+                        </span>
+                        {units.length === 0 ? (
+                          <StatusLabel size="tag" tone="danger">{t.noUnits}</StatusLabel>
+                        ) : (
+                          <span className="rounded bg-off-white px-1.5 text-xs font-semibold tabular">{plural(t.units, units.length)}</span>
+                        )}
+                        {ownPhoto.has(p.id) && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{t.ownPhoto}</span>}
+                        {p.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
+                      </span>
                     </span>
                   </span>
+                  <span className="hidden shrink-0 sm:flex">
+                    <StatusLabel tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>
+                  </span>
+                  <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
                 </Link>
               </li>
             );
