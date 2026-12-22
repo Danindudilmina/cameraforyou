@@ -1677,6 +1677,7 @@ export const en = {
     addMore: "Add more gear",
     newBooking: "New booking",
     placed: {
+      more: "+ {n} more",
       title: "Your bookings",
       choosing: "Not sent yet",
       see: { one: "See your 1 placed booking", other: "See your {n} placed bookings" },

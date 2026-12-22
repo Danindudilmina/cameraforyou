@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, Info, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
-import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
+import { cn } from "@/lib/cn";
 import type { MyBooking } from "@/lib/booking/my-bookings";
 import { formatDayTime, formatRs } from "@/lib/format";
 
@@ -13,7 +13,7 @@ export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBo
   return (
     <div className="flex flex-col gap-4">
       {current.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {current.map((b) => (
             <Row key={b.code} b={b} />
           ))}
@@ -22,7 +22,7 @@ export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBo
       {past.length > 0 && (
         <details className="rounded-card border border-line bg-surface" open={!current.length}>
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">{fill(t.past, { n: past.length })}</summary>
-          <ul className="flex flex-col gap-3 border-t border-line p-3">
+          <ul className="divide-y divide-line border-t border-line">
             {past.map((b) => (
               <Row key={b.code} b={b} again />
             ))}
@@ -34,29 +34,47 @@ export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBo
   );
 }
 
+/** Three short lines, so four or more bookings fit on a phone screen. The full gear list and booking number are on the booking's own page. */
 function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
   const t = getMessages();
-  const tone = b.status === "confirmed" || b.status === "picked_up" ? "success" : again ? "neutral" : "info";
+  const good = b.status === "confirmed" || b.status === "picked_up";
+  const Icon = good ? CircleCheck : again ? Clock : Info;
+  const [first = "", ...others] = b.items;
   return (
-    <li className="flex flex-col gap-1">
-      <Link href={`/booking/${b.code}?k=${b.k}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 hover:bg-off-white">
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <span className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <StatusLabel tone={tone}>{t.booking.statusHeading[b.status]}</StatusLabel>
-            <span className="font-heading text-xl font-bold whitespace-nowrap tabular">{formatRs(b.rentalFee)}</span>
+    <li>
+      <Link
+        href={`/booking/${b.code}?k=${b.k}`}
+        className="flex flex-col gap-0.5 px-3 py-2.5 outline-offset-[-2px] hover:bg-off-white"
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 font-semibold">
+            <span className="truncate">{first}</span>
+            {others.length > 0 && (
+              <>
+                <span aria-hidden className="shrink-0 whitespace-pre"> {fill(t.cart.placed.more, { n: others.length })}</span>
+                <span className="sr-only">, {others.join(", ")}</span>
+              </>
+            )}
           </span>
-          <span className="font-semibold break-words">{b.items.join(", ")}</span>
-          <span className="text-sm text-muted tabular">
-            {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
-          </span>
-          <span className="text-sm text-muted">
-            {b.place} · <span className="whitespace-nowrap">{b.code}</span>
-          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
         </span>
-        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+        <span className="text-sm text-muted tabular">
+          {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
+        </span>
+        <span className="flex items-end justify-between gap-2 text-sm text-muted">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+            <span className={cn("inline-flex items-center gap-1 font-semibold", good ? "text-success" : again ? "text-ink" : "text-info")}>
+              <Icon aria-hidden className="size-4 shrink-0" />
+              {t.booking.statusHeading[b.status]}
+              <span aria-hidden className="font-normal text-muted">·</span>
+            </span>
+            <span>{b.place}</span>
+          </span>
+          <span className="shrink-0 font-heading text-lg leading-6 font-bold text-ink tabular">{formatRs(b.rentalFee)}</span>
+        </span>
       </Link>
       {(again || b.status === "returned") && (
-        <form action={bookAgain.bind(null, b.code)}>
+        <form action={bookAgain.bind(null, b.code)} className="px-3 pb-1">
           <button type="submit" aria-label={`${t.booking.bookAgain}: ${b.items.join(", ")}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <RotateCcw aria-hidden className="size-4 shrink-0" />
             {t.booking.bookAgain}
