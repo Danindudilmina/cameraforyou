@@ -4,13 +4,16 @@ import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { parseRange } from "@/lib/booking/range";
+import { getBookingSettings } from "@/lib/booking/quote";
+import type { BookingStatus } from "@/lib/booking/service";
+import { statusKind, type StatusKind } from "@/lib/booking/status-look";
 
 /*
  * Data for the admin Calendar (units down the side, days across). Kept apart from the page so the
  * development-only preview (/design/calendar) shows exactly the same screen with DEMO data.
  */
 
-export type CalKind = "rental" | "hold" | "maintenance" | "block" | "overdue";
+export type CalKind = StatusKind;
 
 export type CalBar = {
   id: string;
@@ -91,6 +94,7 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
   const winEnd = new Date(Math.max(end.getTime(), dayEnd.getTime()));
 
   const db = createAdminClient();
+  const { graceHours } = await getBookingSettings();
   const [{ data: units, error: unitsError }, { data: res, error: resError }, { data: locs }] = await Promise.all([
     db.from("units").select("id, serial_number, label, products (name), locations!units_location_id_fkey (slug, name)").eq("active", true).is("archived_at", null).order("created_at"),
     db
@@ -109,12 +113,11 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
   const bars: CalBar[] = (res ?? []).map((r) => {
     const range = parseRange(r.period as string);
     const b = one(r.bookings);
-    const overdue = b?.status === "picked_up" && new Date(b.return_at) < now;
     const fullName = one(b?.customers)?.full_name?.trim() ?? "";
     return {
       id: r.id,
       unitId: r.unit_id,
-      kind: overdue ? "overdue" : (r.kind as CalKind),
+      kind: b ? statusKind(b.status as BookingStatus, b.return_at, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block",
       from: range?.from ?? new Date(0),
       to: range?.to ?? new Date(0),
       who: b ? fullName.split(/\s+/)[0] || b.code : (r.reason ?? ""),

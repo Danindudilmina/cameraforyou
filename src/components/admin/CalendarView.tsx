@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Ban, Camera, Check, ChevronLeft, ChevronRight, Clock, TriangleAlert, Wrench } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarDatePicker } from "@/components/admin/CalendarDatePicker";
 import { cn } from "@/lib/cn";
 import { formatDayTime, formatTime } from "@/lib/format";
@@ -9,20 +8,24 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { BlockForm, EndBlockButton } from "@/components/admin/BlockForm";
 import { MAX_SPAN, type CalBar, type CalKind, type CalParams, type CalendarData } from "@/lib/calendar-data";
+import { STATUS_LOOK, type Tone } from "@/lib/booking/status-look";
 
 const DAY_MS = 86_400_000;
 const LANE_PX = 48;
 
 /** Each status: a tinted bar with a strong left edge and its own icon (never colour alone). */
-const barStyle: Record<CalKind, string> = {
-  rental: "border-l-4 border-success bg-success-tint text-success",
-  hold: "border-l-4 border-warning bg-warning-tint text-warning",
-  maintenance: "border-l-4 border-info bg-info-tint text-info",
-  block: "border-l-4 border-muted bg-off-white text-muted",
-  overdue: "border-l-4 border-danger bg-danger-tint text-danger",
+/** Colours by status, the same as the booking lists and the customer's side (status-look). */
+const toneBar: Record<Tone, string> = {
+  success: "border-l-4 border-success bg-success-tint text-success",
+  warning: "border-l-4 border-warning bg-warning-tint text-warning",
+  info: "border-l-4 border-info bg-info-tint text-info",
+  danger: "border-l-4 border-danger bg-danger-tint text-danger",
+  neutral: "border-l-4 border-muted bg-off-white text-muted",
 };
-
-const kindIcon: Record<CalKind, LucideIcon> = { rental: Camera, hold: Clock, maintenance: Wrench, block: Ban, overdue: TriangleAlert };
+const barStyle = (k: CalKind) => toneBar[STATUS_LOOK[k].tone];
+/** Always in the colour key; the others only when one is on screen. */
+const KEY: CalKind[] = ["waiting", "booked", "out", "overdue", "maintenance", "block"];
+const KEY_EXTRA: CalKind[] = ["back", "finished"];
 
 const SPANS = [7, 14, 28] as const;
 /** Wide enough to read each day; more days scroll sideways inside the box (the unit names stay). */
@@ -113,10 +116,10 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
           <div className="hidden flex-wrap items-center gap-2 md:flex">
             <span className="text-sm text-muted">{c.legend}</span>
             <ul aria-label={c.legend} className="flex flex-wrap items-center gap-2 text-sm">
-              {(Object.keys(barStyle) as CalKind[]).map((k) => {
-                const Icon = kindIcon[k];
+              {[...KEY, ...KEY_EXTRA.filter((k) => bars.some((b) => b.kind === k))].map((k) => {
+                const Icon = STATUS_LOOK[k].Icon;
                 return (
-                  <li key={k} className={cn("flex h-7 items-center gap-1.5 rounded pr-2.5 pl-2 font-medium", barStyle[k])}>
+                  <li key={k} className={cn("flex h-7 items-center gap-1.5 rounded pr-2.5 pl-2 font-medium", barStyle(k))}>
                     <Icon aria-hidden className="size-3.5 shrink-0" />
                     {c.kinds[k]}
                   </li>
@@ -171,7 +174,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                     </div>
                     {mine.length > 0 && (
                       mine.map((b) => {
-                        const Icon = kindIcon[b.kind];
+                        const Icon = STATUS_LOOK[b.kind].Icon;
                         const body = (
                           <>
                             <Icon aria-hidden className="size-4 shrink-0" />
@@ -185,7 +188,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                             </span>
                           </>
                         );
-                        const cls = cn("flex min-h-12 items-center gap-2 rounded px-2 py-1 text-sm", barStyle[b.kind]);
+                        const cls = cn("flex min-h-12 items-center gap-2 rounded px-2 py-1 text-sm", barStyle(b.kind));
                         return b.href ? (
                           <Link key={b.id} href={b.href} className={cls}>
                             {body}
@@ -293,11 +296,11 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                             ))}
                           </div>
                           {placed.map(({ b, s, e, lane }) => {
-                            const BarIcon = kindIcon[b.kind];
+                            const BarIcon = STATUS_LOOK[b.kind].Icon;
                             const cutStart = b.from < start;
                             const cutEnd = b.to > end;
                             const style = { left: `calc(${(s / span) * 100}% + 2px)`, width: `calc(${((e - s) / span) * 100}% - 4px)`, top: 4 + lane * LANE_PX, height: LANE_PX - 4 };
-                            const cls = cn("absolute flex items-center gap-1 overflow-hidden rounded px-1.5 text-xs leading-tight", barStyle[b.kind], b.href && "hover:outline-2 hover:outline-magenta focus-visible:outline-2 focus-visible:outline-magenta");
+                            const cls = cn("absolute flex items-center gap-1 overflow-hidden rounded px-1.5 text-xs leading-tight", barStyle(b.kind), b.href && "hover:outline-2 hover:outline-magenta focus-visible:outline-2 focus-visible:outline-magenta");
                             const body = (
                               <>
                                 {cutStart && <ArrowLeft aria-hidden className="size-3 shrink-0" />}

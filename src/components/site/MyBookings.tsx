@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ChevronRight, CircleCheck, Clock, Info, RotateCcw } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import type { MyBooking } from "@/lib/booking/my-bookings";
+import { STATUS_LOOK, TONE_TEXT } from "@/lib/booking/status-look";
 import { formatDayTime, formatRs } from "@/lib/format";
 
 /** Bookings already sent from this phone (Booking tab): current ones open, past ones folded away. */
@@ -37,8 +38,8 @@ export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBo
 /** Three short lines, so four or more bookings fit on a phone screen. The full gear list and booking number are on the booking's own page. */
 function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
   const t = getMessages();
-  const good = b.status === "confirmed" || b.status === "picked_up";
-  const Icon = good ? CircleCheck : again ? Clock : Info;
+  // Same colours as the shop sees (status-look).
+  const { tone, Icon } = STATUS_LOOK[b.kind];
   const [first = "", ...others] = b.items;
   return (
     <li>
@@ -63,9 +64,9 @@ function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
         </span>
         <span className="flex items-end justify-between gap-2 text-sm text-muted">
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-            <span className={cn("inline-flex items-center gap-1 font-semibold", good ? "text-success" : again ? "text-ink" : "text-info")}>
+            <span className={cn("inline-flex items-center gap-1 font-semibold", TONE_TEXT[tone])}>
               <Icon aria-hidden className="size-4 shrink-0" />
-              {t.booking.statusHeading[b.status]}
+              {b.kind === "overdue" ? t.booking.overdue : t.booking.statusHeading[b.status]}
               <span aria-hidden className="font-normal text-muted">·</span>
             </span>
             <span>{b.place}</span>

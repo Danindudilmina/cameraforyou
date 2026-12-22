@@ -2,10 +2,12 @@ import "server-only";
 import { one } from "@/lib/cn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readMine } from "./mine";
+import { getBookingSettings } from "./quote";
 import type { BookingStatus } from "./service";
+import { statusKind, type StatusKind } from "./status-look";
 import { tokenMatches } from "./token";
 
-export type MyBooking = { code: string; k: string; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[] };
+export type MyBooking = { code: string; k: string; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind };
 
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
@@ -24,6 +26,8 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
     .neq("status", "held")
     .order("pickup_at", { ascending: false });
   if (error) console.error("myBookings failed:", error.message);
+  const { graceHours } = await getBookingSettings();
+  const now = new Date();
   const all = (data ?? [])
     .map((b) => ({ ...b, k: mine.find((m) => m.code === b.code)!.k }))
     .filter((b) => tokenMatches(b.k, b.access_token_hash))
@@ -38,6 +42,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         code: b.code as string,
         k: b.k,
         status: b.status as BookingStatus,
+        kind: statusKind(b.status as BookingStatus, b.return_at as string, graceHours, now),
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,
         place: one(b.locations)?.name ?? "",

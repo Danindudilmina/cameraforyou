@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, Clock, Info, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { Tone } from "@/lib/booking/status-look";
 
-export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const tones: Record<Tone, { cls: string; Icon: typeof Info }> = {
   success: { cls: "border-success/30 bg-success-tint text-success", Icon: CircleCheck },

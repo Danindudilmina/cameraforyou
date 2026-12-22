@@ -10,6 +10,9 @@ import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { parseRange } from "@/lib/booking/range";
+import { getBookingSettings } from "@/lib/booking/quote";
+import type { BookingStatus } from "@/lib/booking/service";
+import { STATUS_LOOK, statusKind, type StatusKind } from "@/lib/booking/status-look";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { UnitLabelTools } from "@/components/admin/UnitLabelTools";
 import { Halves } from "@/components/admin/Halves";
@@ -30,9 +33,10 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const [{ data: items }, { data: maint }, { data: res }] = await Promise.all([
     db.from("booking_items").select("line_total, bookings (code, status, pickup_at, return_at, customers (full_name))").eq("unit_id", id).limit(200),
     db.from("maintenance").select("id, reason, started_at, ended_at, cost").eq("unit_id", id).order("started_at", { ascending: false }).limit(50),
-    db.from("unit_reservations").select("kind, period, bookings (code)").eq("unit_id", id).eq("active", true),
+    db.from("unit_reservations").select("kind, period, bookings (code, status, return_at)").eq("unit_id", id).eq("active", true),
   ]);
   const now = new Date();
+  const { graceHours } = await getBookingSettings();
   const rows = (items ?? [])
     .map((i) => ({ fee: i.line_total, b: one(i.bookings) }))
     .filter((x): x is { fee: number; b: NonNullable<typeof x.b> } => Boolean(x.b))
@@ -40,7 +44,11 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const earned = rows.filter((x) => ["picked_up", "returned", "closed"].includes(x.b.status));
   // Income: rental fee per item (deposits are never income).
   const income = earned.reduce((n, x) => n + x.fee, 0);
-  const ranges = (res ?? []).map((r) => ({ kind: r.kind, code: one(r.bookings)?.code ?? null, range: parseRange(r.period as string) })).filter((r) => r.range);
+  const ranges = (res ?? []).map((r) => {
+    const b = one(r.bookings);
+    const kind: StatusKind = b ? statusKind(b.status as BookingStatus, b.return_at, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block";
+    return { kind, code: b?.code ?? null, range: parseRange(r.period as string) };
+  }).filter((r) => r.range);
   const current = ranges.find((r) => r.range!.from <= now && r.range!.to > now);
   const next = ranges.filter((r) => r.range!.from > now).sort((x, y) => x.range!.from.getTime() - y.range!.from.getTime())[0];
   const cost = unit.purchase_cost;
@@ -105,7 +113,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
       >
         <div className="flex flex-wrap gap-2">
           {current ? (
-            <StatusLabel tone={current.kind === "maintenance" ? "info" : "neutral"}>
+            <StatusLabel {...STATUS_LOOK[current.kind]}>
               {u.now}: {t.calendar.kinds[current.kind]} {current.code ?? ""}
             </StatusLabel>
           ) : (

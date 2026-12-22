@@ -286,7 +286,8 @@ export const en = {
       prevDay: "Previous day",
       nextDay: "Next day",
       unit: "Unit",
-      kinds: { rental: "Booked", hold: "Pending payment", maintenance: "Maintenance", block: "Out of use", overdue: "Overdue" } as Record<string, string>,
+      // By status (status-look), plus the saved names "rental" and "hold" used by the Scan screen.
+      kinds: { waiting: "Not paid yet", booked: "Booked", out: "With customer", overdue: "Overdue", back: "Back, to check", finished: "Finished", ended: "Ended", maintenance: "Maintenance", block: "Out of use", rental: "Booked", hold: "Not paid yet" } as Record<string, string>,
       freeAllDay: "Free all day",
       busy: "Busy",
       noUnits: "No units yet. Add units in Gear.",
@@ -1830,6 +1831,7 @@ export const en = {
       cancelled: "Cancelled",
       no_show: "Not collected",
     },
+    overdue: "Return is overdue",
     next: {
       held: "Finish your booking before the hold runs out.",
       awaiting_review: "We'll reply by {time}. Your gear is held until then.",

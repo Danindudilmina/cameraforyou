@@ -18,6 +18,7 @@ import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
+import { STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { PaymentList } from "@/components/booking/PaymentList";
@@ -46,7 +47,6 @@ export default function BookingPage({ params, searchParams }: PageProps<"/bookin
 }
 
 const ENDED: BookingStatus[] = ["expired", "rejected", "cancelled", "no_show", "closed"];
-const tone = (s: BookingStatus) => (s === "confirmed" || s === "picked_up" || s === "closed" ? "success" : ENDED.includes(s) ? "neutral" : "info");
 
 async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const t = getMessages();
@@ -74,6 +74,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
   const settings = await getBookingSettings();
   const s = b.status;
+  const kind = statusKind(s, b.returnAt, settings.graceHours, new Date());
+  const look = STATUS_LOOK[kind];
   const cardReady = settings.payhereEnabled && payhereConfig() !== null;
   const paid = paidAdvance(b);
   // Paid, being checked and still to pay, from the payments themselves (also right after pickup).
@@ -138,9 +140,13 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         <p className="text-sm text-muted">
           {bt.code} <span className="font-semibold tracking-wide text-ink">{b.code}</span>
         </p>
-        <h1 className="text-3xl font-bold">{done && s === "awaiting_review" ? bt.thanksRequest : bt.statusHeading[s]}</h1>
+        <h1 className="flex items-center gap-2 text-3xl font-bold">
+          {/* The status icon in the same colour as the list and the shop's screens. */}
+          {!done && <look.Icon aria-hidden className={cn("size-7 shrink-0", TONE_TEXT[look.tone])} />}
+          {done && s === "awaiting_review" ? bt.thanksRequest : kind === "overdue" ? bt.overdue : bt.statusHeading[s]}
+        </h1>
         {done && s === "awaiting_review" && (
-          <StatusLabel tone={tone(s)} className="self-start">
+          <StatusLabel {...look} className="self-start">
             {bt.statusHeading[s]}
           </StatusLabel>
         )}
