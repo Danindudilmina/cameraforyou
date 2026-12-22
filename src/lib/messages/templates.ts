@@ -54,6 +54,7 @@ export const ownerEmails = {
   newBooking: (b: BookingFacts, v: { customer: string; phone: string; advance: string; deadline: string }) => build(e().owner.newBooking, b, v),
   newBookingPayLater: (b: BookingFacts, v: { customer: string; phone: string; rental: string; deposit: string }) => build(e().owner.newBookingPayLater, b, v),
   slipUploaded: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.slipUploaded, b, v),
+  slipToCheck: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.slipToCheck, b, v),
   cancelled: (b: BookingFacts, v: { customer: string; refund: string }) => build(e().owner.cancelled, b, v),
   overdue: (b: BookingFacts, v: { customer: string; phone: string }) => build(e().owner.overdue, b, v),
   nextAffected: (b: BookingFacts, v: { customer: string; next: string }) => build(e().owner.nextAffected, b, v),

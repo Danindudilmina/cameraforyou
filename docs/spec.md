@@ -363,7 +363,7 @@ A four-question gear finder: what are you shooting, photo or video, experience, 
 
 1. **Cart.** One set of dates for the whole booking. Changing dates rechecks every item and names any conflict with a replacement suggestion. Suggest a memory card or spare battery only if it is missing.
 2. **Details.** WhatsApp number first. A number we already know goes straight to Review. A new number also asks for full name, email (optional) and WhatsApp consent (unticked). Accept `0767003456` and `+94767003456`, and store one format. No password.
-3. **Review.** Full price summary, cancellation rules in two lines, rental terms with a tick box, and **when to pay**: "Pay now by bank transfer" (the whole rental fee; confirmed when the owner approves the slip) or "Pay when I collect" (confirmed at once, nothing paid until pickup). No advance for at least a year (owner, 19 Dec 2026): Settings → Advance is 100%.
+3. **Review.** Full price summary, cancellation rules in two lines, rental terms with a tick box, and **when to pay**: "Pay now by bank transfer" (the whole rental fee; confirmed and counted as paid as soon as the slip is uploaded: owner, 23 Dec 2026) or "Pay when I collect" (confirmed at once, nothing paid until pickup). No advance for at least a year (owner, 19 Dec 2026): Settings → Advance is 100%.
 5. **Done.** Booking code such as `CFY-7K4M`, pickup date, map, what to bring (original ID, deposit), add-to-calendar, WhatsApp link.
 
 ### ID at pickup (owner decision, 19 Dec 2026; replaces "verify first, pay second")
@@ -377,7 +377,7 @@ A four-question gear finder: what are you shooting, photo or video, experience, 
 | `held` | Checkout in progress, items held for a short time | confirmed (pay at pickup), awaiting payment (pay now), awaiting review (approve-each-time customers), expired |
 | `awaiting_review` | Owner is checking the booking (approve-each-time customers only) | awaiting payment, rejected, cancelled, expired |
 | `awaiting_payment` | Approved, payment due by a stated time | payment review, confirmed, expired, cancelled |
-| `payment_review` | Bank slip uploaded, owner is checking | confirmed, awaiting payment, cancelled |
+| `payment_review` | Bank slip uploaded but the gear is no longer free: staff decide | confirmed, awaiting payment, cancelled |
 | `confirmed` | Rental paid, or the customer chose to pay at pickup | picked up, cancelled, no show |
 | `picked_up` | Gear is with the customer | returned |
 | `returned` | Gear is back, being inspected | closed |
@@ -463,7 +463,7 @@ ALTER TABLE unit_reservations
 ## 9. Payments
 
 Support these from the start:
-1. **Bank transfer with slip upload.** Show account details from Settings, with the booking code as reference. Admin checks the money arrived, then approves.
+1. **Bank transfer with slip upload.** Show account details from Settings, with the booking code as reference. The upload confirms the booking and counts as paid; no admin check (owner, 23 Dec 2026). Staff can mark the money as not found later, which makes the rental due again.
 2. **Cash at pickup**, for the balance and deposit.
 3. **PayHere** for cards and local wallets, behind a Settings switch so the site can launch before the merchant account is approved.
 

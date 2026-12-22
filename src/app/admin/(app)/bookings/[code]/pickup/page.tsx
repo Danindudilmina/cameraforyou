@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
-import { loadBooking, pendingSlip } from "@/lib/booking/service";
+import { loadBooking } from "@/lib/booking/service";
 import { pickupDue } from "@/lib/booking/handover";
 import { confirmedScans } from "@/lib/scan/service";
 import { PickupWizard } from "@/components/admin/counter/PickupWizard";
@@ -27,19 +27,6 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
         <p>{t.booking.statusHeading[b.status]}</p>
         <Link href={`/admin/bookings/${b.code}`} className="flex min-h-11 items-center font-medium underline underline-offset-4">
           {t.admin.today.open} {b.code}
-        </Link>
-      </div>
-    );
-  }
-  if (pendingSlip(b)) {
-    return (
-      <div className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold">{t.admin.counter.pickupTitle}</h1>
-        <p role="alert" className="rounded-card border-l-4 border-warning bg-warning-tint p-3 font-medium text-warning">
-          {t.admin.counter.slipFirst}
-        </p>
-        <Link href={`/admin/bookings/${b.code}`} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-          {t.admin.counter.checkSlipLink}
         </Link>
       </div>
     );

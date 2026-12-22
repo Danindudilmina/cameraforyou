@@ -38,6 +38,12 @@ describe("moneyState", () => {
     after[after.length - 1] = { ...after[after.length - 1], status: "confirmed" };
     expect(moneyState(16000, after)).toMatchObject({ depositHeld: 0, owedBack: 0 });
   });
+  it("owes the rental again when a slip payment never reached the bank", () => {
+    const slip = [{ kind: "advance", method: "bank_transfer", amount: 16000, status: "confirmed" }];
+    expect(moneyState(16000, slip)).toMatchObject({ rentalPaid: 16000, rentalOwed: 0 });
+    const corrected = [...slip, { kind: "refund", method: "adjustment", amount: 16000, status: "confirmed" }];
+    expect(moneyState(16000, corrected)).toMatchObject({ rentalPaid: 0, rentalOwed: 16000, depositHeld: 0, owedBack: 0 });
+  });
   it("shows rental still owed after an extension", () => {
     expect(moneyState(24000, lines).rentalOwed).toBe(8000);
   });

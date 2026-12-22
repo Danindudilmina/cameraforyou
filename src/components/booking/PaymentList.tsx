@@ -16,13 +16,15 @@ export function PaymentList({ payments }: { payments: BookingView["payments"] })
       <ul className="flex flex-col divide-y divide-line">
         {rows.map((p) => {
           const back = p.kind === "refund";
+          // A correcting entry: the slip's money never reached our bank. Nothing was sent back.
+          const missing = back && p.method === "adjustment";
           const words = back ? t.refundStatus : t.status;
           return (
             <li key={p.id} className="flex items-start justify-between gap-3 py-2">
               <span className="flex min-w-0 flex-col items-start gap-1">
-                <span>{back ? t.refund : (t.methods[p.method] ?? p.method)}</span>
+                <span>{missing ? t.notReceived : back ? t.refund : (t.methods[p.method] ?? p.method)}</span>
                 <span className="text-sm text-muted tabular">{formatDayTime(new Date(p.createdAt))}</span>
-                <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "pending" ? "info" : "danger"}>{words[p.status] ?? p.status}</StatusLabel>
+                {!missing && <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "pending" ? "info" : "danger"}>{words[p.status] ?? p.status}</StatusLabel>}
               </span>
               <span className="tabular shrink-0 font-medium">{formatRs(back ? -p.amount : p.amount)}</span>
             </li>

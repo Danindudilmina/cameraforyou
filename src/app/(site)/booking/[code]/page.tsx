@@ -145,7 +145,6 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           </StatusLabel>
         )}
         {nextText && <p className="text-lg">{nextText}</p>}
-        {s === "confirmed" && pendingSlip(b) && <p className="text-muted">{bt.slipChecking}</p>}
         {(s === "rejected" || s === "cancelled") && b.statusReason && <p className="text-muted">{fill(bt.reason, { reason: b.statusReason })}</p>}
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>

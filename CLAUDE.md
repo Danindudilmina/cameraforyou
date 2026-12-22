@@ -19,7 +19,7 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 - Prices are calculated in whole rupees on the server. Never trust a price from the browser. Save prices, discounts, deposit and terms version on the booking.
 - Deposits are money owed back. Never count them as income.
 - Payments ledger: never edit or delete an entry; correct with a new entry.
-- A booking becomes paid only from a verified server notification (PayHere) or admin approval of a bank slip.
+- A booking becomes paid only from a verified server notification (PayHere), an uploaded bank slip (owner decision, 23 Dec 2026: no admin check) or money taken by staff.
 - Features not built yet are invisible: no empty pages, no "coming soon".
 - All interface text lives in language files (`src/i18n/`). English now, Sinhala and Tamil ready.
 - Currency `Rs 4,500` (no cents). Time zone Asia/Colombo for every date and time.
@@ -60,7 +60,7 @@ Where it differs from `docs/spec.md`, the add-on wins: it replaces the QR label 
 
 ## Owner decisions (Dec 2026, binding until the owner changes them)
 - Booking: WhatsApp number first; a known number goes straight to Review. New customers give name, WhatsApp number and **email (required, 20 Dec)**. No customer login (private booking link instead). No online ID upload: staff photograph the NIC/passport at pickup; ID images owner-only.
-- Payment: cash and bank transfer only (PayHere/cards switched off, code kept hidden). No advance: customers choose "Pay now by bank transfer" or "Pay when I collect". A bank slip upload confirms the booking at once; the slip stays unpaid until staff approve it, and pickup can't be finished before that. A rejected slip keeps the booking; the full rental is due at pickup.
+- Payment: cash and bank transfer only (PayHere/cards switched off, code kept hidden). No advance: customers choose "Pay now by bank transfer" or "Pay when I collect". A bank slip upload confirms the booking at once; **it counts as paid straight away and nobody has to check it** (23 Dec: it must never block the customer or pickup). Staff may tap "Money not found" later: a correcting entry makes the rental due again and the booking stays. Only a slip whose gear is no longer free waits for staff.
 - Deposits (22 Dec): **off for now**, by the switch Settings → New features → Refundable deposits. Off: new bookings save Rs 0 and customers, emails, WhatsApp texts and the agreement never mention a deposit. Keep the deposit code working for when the owner switches it on. Wording uses `{deposit?with|without}` choices.
 - Booking tab (22 Dec): shows gear not sent yet and the bookings placed on this phone (moved from Account). The bottom menu hides only when a page's own action bar is on screen, and in checkout. One set of dates and one place per booking; several bookings are made one after another. Prices show each item, discounts and payments. Customers select several items straight in the gear list (Select button, bar with total and Continue) once dates are chosen.
 - Places: Moratuwa, Bambalapitiya, Galle. Each has its own gear; return to the same place. All open 24 hours, 7 days (per-branch hours in Settings). One common staff login.

@@ -62,17 +62,11 @@ export default async function TodayPage() {
   ]);
   // Review and slip checks have no date limit: load them separately so none is missed.
   const { data: waiting } = await db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review"]).gte("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(100);
-  // Booked on slip upload (owner, 20 Dec 2026): the slip still needs checking before pickup.
-  const { data: slipRows } = await db.from("payments").select(`bookings (${sel})`).eq("status", "pending").eq("kind", "advance").not("slip_path", "is", null).limit(100);
-  const slipsToCheck = (slipRows ?? []).map((p) => one(p.bookings as unknown as Row | Row[] | null)).filter((r): r is Row => Boolean(r) && r!.status === "confirmed");
   const rows = [...((active ?? []) as Row[]), ...((waiting ?? []) as Row[])];
   const nextAffected = new Map((((blocked ?? []) as { booking_code: string; blocked_by: string }[])).map((x) => [x.booking_code, x.blocked_by]));
   const who = (r: { customers: Row["customers"] }) => one(r.customers)?.full_name ?? "";
 
   const needs: Line[] = [];
-  for (const r of slipsToCheck) {
-    needs.push({ key: `${r.code}-slip`, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}`, place: one(r.locations)?.name, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, button: a.checkSlip, tone: "info" });
-  }
   for (const r of rows) {
     const base = { key: r.code, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}`, place: one(r.locations)?.name };
     if (r.status === "awaiting_review" && me.role === "owner") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: base.href, button: a.checkId, tone: "info" });

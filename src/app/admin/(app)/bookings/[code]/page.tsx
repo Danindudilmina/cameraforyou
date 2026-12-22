@@ -11,7 +11,7 @@ import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { moneyState } from "@/lib/booking/counter";
-import { itemLines, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
+import { itemLines, loadBooking, paidAdvance, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
 import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
@@ -84,7 +84,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     }
   }
 
-  const slip = pendingSlip(b);
+  const refundWaiting = b.payments.some((p) => p.kind === "refund" && p.status === "pending");
+  const slip = pendingSlip(b) ?? (["confirmed", "picked_up"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? paidSlip(b) : null);
   let slipUrl: string | null = null;
   if (slip?.slipPath) {
     const { data } = await db.storage.from("slips").createSignedUrl(slip.slipPath, FIVE_MIN);
@@ -299,6 +300,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                   <span className="font-semibold">
                     {fill(t.admin.money.sendBack, { amount: formatRs(p.amount) })} · {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? p.method}
                   </span>
+                  {p.kind === "refund" && paidSlip(b) && <p className="font-medium text-warning">{t.admin.money.slipRefundCheck}</p>}
                   <MoneySentButton code={b.code} paymentId={p.id} label={t.admin.money.markSent} />
                 </div>
               ))}
@@ -347,7 +349,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                   {b.payments.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
                       <span>
-                        {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
+                        {p.kind === "refund" && p.method === "adjustment"
+                          ? a.slipNotInBank
+                          : `${a.paymentKind[p.kind]} · ${t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)}`}{" "}
+                        · {formatDayTime(new Date(p.createdAt))}
                       </span>
                       <span className="flex items-center gap-2 tabular">
                         {formatRs(p.amount)} <StatusLabel tone={p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{a.paymentStatus[p.status]}</StatusLabel>

@@ -31,6 +31,7 @@ export function emailCatalogue() {
     { id: "owner_new_booking", label: "New booking, paying now (to you)", to: "owner", ...o.newBooking },
     { id: "owner_new_booking_pay_later", label: "New booking, pays at pickup (to you)", to: "owner", ...o.newBookingPayLater },
     { id: "owner_slip_uploaded", label: "Slip uploaded (to you)", to: "owner", ...o.slipUploaded },
+    { id: "owner_slip_to_check", label: "Slip uploaded, gear not free (to you)", to: "owner", ...o.slipToCheck },
     { id: "owner_cancelled", label: "Customer cancelled (to you)", to: "owner", ...o.cancelled },
     { id: "owner_overdue", label: "Overdue (to you)", to: "owner", ...o.overdue },
     { id: "owner_lost_scanned", label: "Lost item scanned (to you)", to: "owner", ...o.lostScanned },

@@ -1,7 +1,6 @@
 /*
- * Bank slip (owner decision, 20 Dec 2026): uploading a slip confirms the booking at once and the
- * gear is reserved as a rental, while the slip payment stays "pending" (not counted as paid) until
- * staff check it. One DEMO booking is made and removed.
+ * Bank slip (owner decisions, 20 and 23 Dec 2026): uploading a slip confirms the booking at once,
+ * the gear is reserved as a rental and the slip counts as paid with no staff check. One DEMO booking is made and removed.
  * Run: npm run test:scan
  */
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -11,6 +10,7 @@ vi.mock("server-only", () => ({}));
 const { createAdminClient } = await import("@/lib/supabase/admin");
 const { addDays } = await import("@/lib/dates");
 const { colomboDateKey } = await import("@/lib/format");
+const { moneyState } = await import("@/lib/booking/counter");
 
 const db = createAdminClient();
 const bookingId = randomUUID();
@@ -22,7 +22,7 @@ afterAll(async () => {
 });
 
 describe("slip upload confirms the booking", () => {
-  it("awaiting_payment -> confirmed reserves the gear; the slip stays pending", async () => {
+  it("awaiting_payment -> confirmed reserves the gear; the slip counts as paid", async () => {
     const { data: products } = await db.from("products").select("id, daily_price, deposit, units (active, archived_at, condition)").eq("is_demo", true);
     const product = (products ?? []).find((p) => p.units.some((u) => u.active && !u.archived_at && u.condition !== "retired"))!;
     const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
@@ -47,7 +47,7 @@ describe("slip upload confirms the booking", () => {
     expect(error).toBeNull();
     expect((await db.rpc("move_booking", { p_booking: bookingId, p_to: "awaiting_payment" })).error).toBeNull();
 
-    // What recordSlip does: a pending payment, then straight to confirmed.
+    // What recordSlip does: a pending payment, the booking confirmed, then the payment counted.
     const { error: pe } = await db
       .from("payments")
       .insert({
@@ -61,8 +61,9 @@ describe("slip upload confirms the booking", () => {
         slip_path: `${bookingId}/slip.jpg`,
       });
     expect(pe).toBeNull();
-    const moved = await db.rpc("move_booking", { p_booking: bookingId, p_to: "confirmed", p_reason: "Slip uploaded, not checked yet" });
+    const moved = await db.rpc("move_booking", { p_booking: bookingId, p_to: "confirmed", p_reason: "Paid by bank transfer, slip uploaded" });
     expect(moved.error).toBeNull();
+    expect((await db.from("payments").update({ status: "confirmed" }).eq("booking_id", bookingId).eq("status", "pending")).error).toBeNull();
 
     const { data: b } = await db.from("bookings").select("status, hold_expires_at").eq("id", bookingId).single();
     expect(b).toMatchObject({ status: "confirmed", hold_expires_at: null });
@@ -70,6 +71,13 @@ describe("slip upload confirms the booking", () => {
     expect(r).toHaveLength(1);
     expect(r![0]).toMatchObject({ kind: "rental", expires_at: null });
     const { data: p } = await db.from("payments").select("status").eq("booking_id", bookingId);
-    expect(p).toEqual([{ status: "pending" }]);
+    expect(p).toEqual([{ status: "confirmed" }]);
+
+    // "Money not found" (rejectSlip): a correcting entry, the slip entry itself stays as it was.
+    const { data: slip } = await db.from("payments").select("id").eq("booking_id", bookingId).single();
+    const fix = await db.from("payments").insert({ booking_id: bookingId, customer_id: c!.id, kind: "refund", method: "adjustment", amount: fee, status: "confirmed", reference: "TEST", corrects_payment_id: slip!.id });
+    expect(fix.error).toBeNull();
+    const { data: all } = await db.from("payments").select("kind, method, amount, status").eq("booking_id", bookingId);
+    expect(moneyState(fee, all!)).toMatchObject({ rentalPaid: 0, rentalOwed: fee, owedBack: 0 });
   });
 });

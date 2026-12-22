@@ -4,7 +4,8 @@
  * Ledger meaning (payments are never edited; each line is one movement):
  *   advance, balance          rental money from the customer (income)
  *   late_fee, damage_charge   charges (income)
- *   refund                    rental money paid back (reduces income)
+ *   refund                    rental money paid back (reduces income); with method "adjustment" it
+ *                             cancels a slip payment that never reached the bank (nothing was sent)
  *   deposit_in, deposit_out   refundable deposit taken and given back (never income)
  * A charge or balance with method "adjustment" was taken out of the deposit, so it lowers the
  * deposit still held instead of being new money from the customer.
@@ -27,8 +28,13 @@ export type MoneyState = {
   owedBack: number;
 };
 
+/** Slip money that turned out not to be in the bank: a correcting entry, so it no longer counts as paid. */
+export function notReceived(lines: LedgerLine[]): number {
+  return sum(lines, (l) => ok(l) && l.kind === "refund" && l.method === "adjustment");
+}
+
 export function moneyState(rentalFee: number, lines: LedgerLine[]): MoneyState {
-  const rentalPaid = sum(lines, (l) => ok(l) && (l.kind === "advance" || l.kind === "balance"));
+  const rentalPaid = sum(lines, (l) => ok(l) && (l.kind === "advance" || l.kind === "balance")) - notReceived(lines);
   const depositIn = sum(lines, (l) => ok(l) && l.kind === "deposit_in");
   const depositOut = sum(lines, (l) => ok(l) && l.kind === "deposit_out");
   const takenFromDeposit = sum(lines, (l) => ok(l) && l.method === "adjustment" && ["balance", "late_fee", "damage_charge"].includes(l.kind));

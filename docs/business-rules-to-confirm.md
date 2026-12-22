@@ -35,7 +35,7 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 ## Payment
 
-- [x] **No advance (confirmed 19 Dec 2026, for at least a year):** the customer chooses "Pay now by bank transfer" (the whole rental fee; confirmed when you approve the slip) or "Pay when I collect" (confirmed at once). Settings → Advance is 100%.
+- [x] **No advance (confirmed 19 Dec 2026, for at least a year):** the customer chooses "Pay now by bank transfer" (the whole rental fee; confirmed and counted as paid when the slip is uploaded, changed 23 Dec 2026) or "Pay when I collect" (confirmed at once). Settings → Advance is 100%.
 - [x] **ID:** checked in person at pickup. Staff photograph the NIC (front and back) or passport; customers don't upload anything online (confirmed 19 Dec 2026).
 - [ ] **Deposit:** paid at pickup
 - [ ] **How customers pay:** cash or bank transfer only. Card payments (PayHere) are switched **off**.

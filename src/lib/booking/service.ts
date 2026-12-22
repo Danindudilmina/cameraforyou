@@ -7,6 +7,7 @@ import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates"
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey } from "./mine";
+import { notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
@@ -64,6 +65,11 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
   if (!/^CFY-[A-Z2-9]{4,6}$/.test(code)) return null;
   const { data: b } = await createAdminClient().from("bookings").select(SELECT).eq("code", code).maybeSingle();
   if (!b) return null;
+  // Slips count as paid without a check (owner, 23 Dec 2026). This settles any slip still waiting on a booked booking.
+  const waiting = (b.payments ?? []).filter((p) => p.kind === "advance" && p.status === "pending" && p.slip_path);
+  if (waiting.length && ["confirmed", "picked_up"].includes(b.status)) {
+    for (const p of waiting) if (await countSlipAsPaid(p.id)) p.status = "confirmed";
+  }
   const loc = one(b.locations)!;
   const c = one(b.customers)!;
   return {
@@ -131,9 +137,21 @@ export async function canViewBooking(b: BookingView, token: string | null | unde
 
 /** Advance money confirmed so far (refunds are separate entries). */
 export function paidAdvance(b: BookingView): number {
-  return b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0);
+  return Math.max(0, b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0) - notReceived(b.payments));
 }
 
+async function countSlipAsPaid(paymentId: string): Promise<boolean> {
+  const { error } = await createAdminClient().from("payments").update({ status: "confirmed" }).eq("id", paymentId).eq("status", "pending");
+  return !error;
+}
+
+/** A slip payment counted as paid, unless staff already said the money never came. */
+export function paidSlip(b: Pick<BookingView, "payments">) {
+  if (notReceived(b.payments) > 0) return null;
+  return b.payments.find((p) => p.kind === "advance" && p.status === "confirmed" && p.slipPath) ?? null;
+}
+
+/** A slip that could not book the gear (payment_review): the only slip staff must decide. */
 export function pendingSlip(b: BookingView) {
   return b.payments.find((p) => p.kind === "advance" && p.status === "pending") ?? null;
 }
@@ -414,10 +432,10 @@ async function reserveForPickup(b: BookingView): Promise<{ ok: true } | { ok: fa
 }
 
 // ---------------------------------------------------------------------------
-// Bank slip (owner decision 20 Dec 2026): uploading a slip confirms the booking at once and reserves
-// the gear. The money is NOT counted as paid until staff check the slip against the bank account
-// (approveSlip); pickup can't be finished before that. If the gear can't be reserved, the slip waits
-// for a check as before (payment_review).
+// Bank slip (owner decisions 20 and 23 Dec 2026): uploading a slip confirms the booking at once,
+// reserves the gear and counts as paid. Nobody has to check it. If the money never comes, staff can
+// say so later (rejectSlip), which adds a correcting entry. Only if the gear can't be reserved does
+// the slip wait for staff (payment_review).
 // ---------------------------------------------------------------------------
 
 export function slipFolder(b: Pick<BookingView, "id">) {
@@ -427,21 +445,28 @@ export function slipFolder(b: Pick<BookingView, "id">) {
 export async function recordSlip(b: BookingView, path: string): Promise<{ ok: boolean }> {
   if (b.status !== "awaiting_payment" || !path.startsWith(slipFolder(b)) || path.includes("..")) return { ok: false };
   const db = createAdminClient();
-  const { error } = await db.from("payments").insert({
-    booking_id: b.id,
-    customer_id: b.customer.id,
-    kind: "advance",
-    method: "bank_transfer",
-    amount: b.advance,
-    status: "pending",
-    reference: b.code,
-    slip_path: path,
-  });
+  const { data: slip, error } = await db
+    .from("payments")
+    .insert({
+      booking_id: b.id,
+      customer_id: b.customer.id,
+      kind: "advance",
+      method: "bank_transfer",
+      amount: b.advance,
+      status: "pending",
+      reference: b.code,
+      slip_path: path,
+    })
+    .select("id")
+    .single();
   if (error) return { ok: false };
-  const confirmed = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Slip uploaded, not checked yet" });
+  const confirmed = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Paid by bank transfer, slip uploaded" });
   if (confirmed.error) {
     const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
     if (moved.error) return { ok: false };
+  } else {
+    // If this fails, loadBooking settles it the next time the booking is opened.
+    await countSlipAsPaid(slip.id);
   }
   const f = facts(b);
   await Promise.all([
@@ -454,8 +479,8 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
         customerId: b.customer.id,
       }),
     sendEmail({
-      ...ownerEmails.slipUploaded({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, amount: formatRs(b.advance) }),
-      template: "owner_slip_uploaded",
+      ...(confirmed.error ? ownerEmails.slipToCheck : ownerEmails.slipUploaded)({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, amount: formatRs(b.advance) }),
+      template: confirmed.error ? "owner_slip_to_check" : "owner_slip_uploaded",
       to: ownerEmail(),
       bookingId: b.id,
     }),
@@ -472,7 +497,7 @@ export const CUSTOMER_CANCELLABLE: BookingStatus[] = ["awaiting_review", "awaiti
 export function refundIfCancelled(b: BookingView, settings: BookingSettings, now = new Date()) {
   const paid = paidAdvance(b);
   const percent = customerRefundPercent(settings.cancellation, hoursBefore(now, new Date(b.pickupAt)));
-  return { paid, percent, amount: refundAmount(paid, percent), slipPending: Boolean(pendingSlip(b)) };
+  return { paid, percent, amount: refundAmount(paid, percent), slip: Boolean(pendingSlip(b) ?? paidSlip(b)) };
 }
 
 export async function cancelByCustomer(b: BookingView, settings: BookingSettings): Promise<{ ok: boolean; refund: number }> {
@@ -500,7 +525,7 @@ export async function cancelByCustomer(b: BookingView, settings: BookingSettings
   await Promise.all([
     sendEmail({ ...customerEmails.cancelled(f, { refund: r.amount, refundText: refundText(refundStr) }), template: "cancelled", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
     sendEmail({
-      ...ownerEmails.cancelled({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, refund: r.slipPending ? `${refundStr ?? "Rs 0"} (a slip was still being checked)` : (refundStr ?? "Rs 0") }),
+      ...ownerEmails.cancelled({ ...f, link: adminLink(b.code) }, { customer: b.customer.fullName, refund: r.slip ? `${refundStr ?? "Rs 0"} (paid by bank slip: check the money reached your bank before sending any back)` : (refundStr ?? "Rs 0") }),
       template: "owner_cancelled",
       to: ownerEmail(),
       bookingId: b.id,

@@ -27,6 +27,9 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
   const [why, setWhy] = useState("");
   const [idProblem, setIdProblem] = useState(false);
 
+  // The gear could not be reserved, so staff must decide. Any other slip already counts as paid.
+  const waiting = status === "payment_review";
+
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
     setError(null);
     start(async () => {
@@ -95,28 +98,30 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
         </section>
       )}
 
-      {(status === "payment_review" || status === "confirmed") && slip && (
+      {slip && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
           <h2 className="text-xl font-bold">{a.slipTitle}</h2>
           <p>{fill(a.slipFor, { amount: slip.amount })}</p>
-          {status === "confirmed" && <p className="rounded-card border-l-4 border-warning bg-warning-tint p-3 text-sm font-medium text-warning">{a.slipBooked}</p>}
+          <p className="text-muted">{waiting ? a.slipWaiting : status === "cancelled" ? a.slipCancelled : a.slipPaid}</p>
           {slip.url &&
-            (slip.isPdf ? (
-              <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center font-medium underline underline-offset-4">
-                {a.openSlip}
-              </a>
-            ) : (
+            (waiting && !slip.isPdf ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={slip.url} alt={a.slipTitle} className="w-full rounded border border-line bg-off-white object-contain" referrerPolicy="no-referrer" />
+            ) : (
+              <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+                {a.openSlip}
+              </a>
             ))}
-          <p className="text-sm text-muted">{a.idNote}</p>
-          <Button size="lg" loading={pending && mode === null} onClick={() => run(() => approveSlip(code))}>
-            {a.approveSlip}
-          </Button>
+          {waiting && <p className="text-sm text-muted">{a.idNote}</p>}
+          {waiting && (
+            <Button size="lg" loading={pending && mode === null} onClick={() => run(() => approveSlip(code))}>
+              {a.approveSlip}
+            </Button>
+          )}
           {mode === "rejectSlip" ? (
-            reasonBox(a.rejectReason, a.rejectSlipConfirm, () => run(() => rejectSlip(code, why)))
+            reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run(() => rejectSlip(code, why)))
           ) : (
-            <Button variant="secondary" onClick={() => setMode("rejectSlip")}>
+            <Button variant="secondary" className="self-start" onClick={() => setMode("rejectSlip")}>
               {a.rejectSlip}
             </Button>
           )}

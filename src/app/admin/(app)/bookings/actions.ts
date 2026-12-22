@@ -7,7 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
-import { facts, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
+import { moneyState } from "@/lib/booking/counter";
+import { facts, loadBooking, paidAdvance, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -89,17 +90,16 @@ export async function rejectBooking(code: string, why: string, idProblem: boolea
   return done(code);
 }
 
-/** The money arrived: the advance is recorded and the booking is confirmed. */
+/** Only for a slip whose gear could not be reserved (payment_review): record the money and try to book again. */
 export async function approveSlip(code: string): Promise<Result> {
   const me = await requireStaff(["owner", "staff"]);
   const b = await loadBooking(code);
   const slip = b && pendingSlip(b);
-  if (!b || !["payment_review", "confirmed"].includes(b.status) || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
+  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
   const db = createAdminClient();
   const { error: pe } = await db.from("payments").update({ status: "confirmed", reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", slip.id).eq("status", "pending");
   if (pe) return { ok: false, error: pe.message };
-  // Booked straight away on upload (owner, 20 Dec 2026): then only the money is confirmed here.
-  const { error } = b.status === "confirmed" ? { error: null } : await move(b.id, "confirmed", me.userId, "Advance received");
+  const { error } = await move(b.id, "confirmed", me.userId, "Advance received");
   if (error) {
     // Money is in but the gear could not be reserved again: never lose the payment silently.
     await audit(me.userId, "payment.unreservable", code, { payment: slip.id });
@@ -116,28 +116,52 @@ export async function approveSlip(code: string): Promise<Result> {
   return done(code);
 }
 
-/** The money did not arrive: the slip is rejected and the customer gets a new deadline. */
+/**
+ * The money never came (optional: nobody has to check slips). A booked booking stays booked and the
+ * rental is owed again, through a correcting entry; the slip entry itself is never edited. On a
+ * cancelled booking the refund still waiting to be sent is dropped too.
+ */
 export async function rejectSlip(code: string, why: string): Promise<Result> {
   const me = await requireStaff(["owner", "staff"]);
   const r = reason.safeParse(why);
   if (!r.success) return { ok: false, error: "Write a short reason for the customer." };
   const b = await loadBooking(code);
-  const slip = b && pendingSlip(b);
-  if (!b || !["payment_review", "confirmed"].includes(b.status) || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
   const db = createAdminClient();
-  await db.from("payments").update({ status: "rejected", reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", slip.id).eq("status", "pending");
-  if (b.status === "confirmed") {
-    // Already booked on upload: the booking stays, and the whole rental is due at pickup instead.
-    await audit(me.userId, "payment.reject", code, { payment: slip.id, reason: r.data, booking: "stays confirmed" });
-    await sendEmail({
-      ...customerEmails.slipNotMatched(facts(b), { reason: r.data, balance: formatRs(b.rentalFee) }),
-      template: "slip_not_matched",
-      to: b.customer.email,
-      bookingId: b.id,
-      customerId: b.customer.id,
+  const reviewed = { status: "rejected", reviewed_by: me.userId, reviewed_at: new Date().toISOString() };
+  const paid = b && paidSlip(b);
+  if (b && paid && ["confirmed", "picked_up", "cancelled"].includes(b.status)) {
+    const refunds = b.payments.filter((p) => p.kind === "refund" && p.status === "pending");
+    if (b.status === "cancelled" && !refunds.length) return { ok: false, error: "There is no refund waiting on this booking." };
+    const entry = { kind: "refund", method: "adjustment", amount: paid.amount, status: "confirmed" };
+    const { error } = await db.from("payments").insert({
+      ...entry,
+      booking_id: b.id,
+      customer_id: b.customer.id,
+      reference: b.code,
+      corrects_payment_id: paid.id,
+      note: `Money not found in the bank: ${r.data}`,
+      recorded_by: me.userId,
     });
+    if (error) return { ok: false, error: error.message };
+    if (b.status === "cancelled") {
+      const { error: re } = await db.from("payments").update(reviewed).in("id", refunds.map((p) => p.id)).eq("status", "pending");
+      if (re) return { ok: false, error: re.message };
+    }
+    await audit(me.userId, "payment.reject", code, { payment: paid.id, reason: r.data, booking: `stays ${b.status}` });
+    if (b.status !== "cancelled") {
+      await sendEmail({
+        ...customerEmails.slipNotMatched(facts(b), { reason: r.data, balance: formatRs(moneyState(b.rentalFee, [...b.payments, entry]).rentalOwed) }),
+        template: "slip_not_matched",
+        to: b.customer.email,
+        bookingId: b.id,
+        customerId: b.customer.id,
+      });
+    }
     return done(code);
   }
+  const slip = b && pendingSlip(b);
+  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip payment on this booking." };
+  await db.from("payments").update(reviewed).eq("id", slip.id).eq("status", "pending");
   const settings = await getBookingSettings();
   const deadline = windowDeadline(new Date(), new Date(b.pickupAt), settings.paymentWindow);
   const { error } = await move(b.id, "awaiting_payment", me.userId, r.data, deadline);
