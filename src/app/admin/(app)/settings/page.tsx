@@ -11,7 +11,6 @@ import { SettingsEditor, type SettingRow } from "./SettingsEditor";
 import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 import { launchChecks } from "@/lib/launch";
 import { getFeatures } from "@/lib/features";
-import { noticeHours, type PlaceNotice } from "@/lib/catalogue/place-notice";
 import { FeatureSwitches } from "./FeatureSwitches";
 import { Halves } from "@/components/admin/Halves";
 
@@ -29,10 +28,7 @@ export default async function SettingsPage() {
   if (error) {
     return <StatusLabel tone="danger">{error.message}</StatusLabel>;
   }
-  const features = await getFeatures();
-  // Shared gear: its switch appears once the database update has run, its hours once it is switched on.
-  const sharedReady = (data ?? []).some((r) => r.key === "place_notice_hours");
-  const rows = ((data ?? []) as SettingRow[]).filter((r) => r.key !== "place_notice_hours" || features.shared_stock);
+  const rows = (data ?? []) as SettingRow[];
   // Every active branch gets a line in "Opening hours by branch", new ones starting from the old shop hours.
   const { data: locs } = await supabase.from("locations").select("slug, name").eq("active", true).order("name");
   const places = (locs ?? []).map((l) => ({ slug: l.slug as string, name: l.name as string }));
@@ -43,8 +39,6 @@ export default async function SettingsPage() {
     for (const p of places) v[p.slug] ??= { all_day: false, days: base?.days ?? [1, 2, 3, 4, 5, 6, 7], open: base?.open ?? "09:00", close: base?.close ?? "19:00" };
     bh.value = v;
   }
-  const travel = rows.find((r) => r.key === "place_notice_hours");
-  if (travel) travel.value = Object.fromEntries(places.map((p) => [p.slug, noticeHours((travel.value ?? {}) as PlaceNotice, p.slug)]));
   const confirmedCount = rows.filter((r) => r.confirmed).length;
 
   return (
@@ -76,7 +70,7 @@ export default async function SettingsPage() {
         )}
       </div>
       <Halves side={session.role === "owner" ? <LaunchChecklist checks={await launchChecks()} /> : null}>
-        <FeatureSwitches features={features} hidden={sharedReady ? [] : ["shared_stock"]} canEdit={session.role === "owner"} />
+        <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
         <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
       </Halves>
     </div>

@@ -33,8 +33,6 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
       return fill(t.notice.unavailable, { name: r.name ?? "" });
     case "tooSoon":
       return t.notice.tooSoon;
-    case "placeTooSoon":
-      return r.name ?? t.notice.tooSoon;
     case "couponGone":
       return fill(t.notice.couponGone, { code: r.name ?? "" });
     case "blocked":

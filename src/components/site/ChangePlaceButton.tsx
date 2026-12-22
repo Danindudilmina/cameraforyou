@@ -5,12 +5,12 @@ import { useMessages } from "@/i18n/client";
 import { useDates } from "./DatesProvider";
 
 /** Opens the date sheet, where the pickup place is chosen. */
-export function ChangePlaceButton({ label }: { label?: string }) {
+export function ChangePlaceButton() {
   const t = useMessages();
   const { openDates } = useDates();
   return (
     <Button variant="secondary" onClick={() => openDates()}>
-      {label ?? t.catalogue.changePlace}
+      {t.catalogue.changePlace}
     </Button>
   );
 }

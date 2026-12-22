@@ -7,7 +7,6 @@ import { formatDayTime } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
-import { readShared, tooSoonForPlace } from "@/lib/catalogue/place-notice";
 import { alertSend, type AlertSend } from "@/lib/alert-notice";
 
 /*
@@ -37,10 +36,9 @@ export async function checkFreeAlerts(productIds?: string[]): Promise<number> {
     if ((f?.value as { free_alerts?: boolean } | null)?.free_alerts !== true) return 0;
 
     // Minimum notice from Settings: nobody can book closer to pickup than the shorter one.
-    const { data: rows } = await db.from("settings").select("key, value").in("key", ["min_notice_hours_verified", "min_notice_hours_new", "features", "place_notice_hours"]);
-    const nv = Object.fromEntries((rows ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
-    const notice = { verified: (nv.min_notice_hours_verified as number | undefined) ?? 3, new: (nv.min_notice_hours_new as number | undefined) ?? 24 };
-    const { sharedStock, placeNotice } = readShared(nv);
+    const { data: rows } = await db.from("settings").select("key, value").in("key", ["min_notice_hours_verified", "min_notice_hours_new"]);
+    const nv = Object.fromEntries((rows ?? []).map((r) => [r.key, r.value as number]));
+    const notice = { verified: nv.min_notice_hours_verified ?? 3, new: nv.min_notice_hours_new ?? 24 };
     const soonest = new Date(Date.now() + notice.verified * 3_600_000).toISOString();
     let q = db
       .from("availability_alerts")
@@ -68,8 +66,6 @@ export async function checkFreeAlerts(productIds?: string[]): Promise<number> {
       const freeNow = new Map(((free ?? []) as { product_id: string; free_units: number }[]).map((r) => [r.product_id, r.free_units]));
       for (const a of list) {
         if ((freeNow.get(a.product_id) ?? 0) < 1) continue;
-        // Shared gear: no longer enough time to bring it to that place.
-        if (sharedStock && tooSoonForPlace(placeNotice, place, new Date(a.pickup_at))) continue;
         const how = alertSend((new Date(a.pickup_at).getTime() - Date.now()) / 3_600_000, await isKnownCustomer(a), notice);
         if (how && (await tell(a, how))) sent++;
       }

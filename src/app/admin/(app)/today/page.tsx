@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Truck } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn, one } from "@/lib/cn";
@@ -11,8 +10,6 @@ import { stillNeeded, waCleanBody, waGuard, waLink, WA_FREE_AGAIN_HOURS } from "
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
-import { getPlaces } from "@/lib/catalogue/data";
-import { MAIN_PLACE } from "@/lib/catalogue/place";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -25,7 +22,7 @@ export const metadata: Metadata = { title: "Today" };
 type Item = { id: string; unit_id: string | null; products: { name: string } | { name: string }[] | null; units: { serial_number: string } | { serial_number: string }[] | null };
 type Row = {
   id: string;
-  locations: { name: string; slug: string } | { name: string; slug: string }[] | null;
+  locations: { name: string } | { name: string }[] | null;
   code: string;
   status: string;
   pickup_at: string;
@@ -35,7 +32,7 @@ type Row = {
   booking_items: Item[] | null;
 };
 
-type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger"; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string; /** Shared gear: where it must be carried. */ move?: string };
+type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger"; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
 
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
@@ -58,7 +55,7 @@ export default async function TodayPage() {
   const settings = await getBookingSettings();
   const graceMs = settings.graceHours * 3_600_000;
 
-  const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name, slug), customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
+  const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
   const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
     db.from("payments").select("id, amount, kind, bookings (code, status, return_at, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
@@ -136,21 +133,16 @@ export default async function TodayPage() {
     return n ? { n, total: items.length } : undefined;
   };
 
-  // Shared gear is kept at the main place: say where each booking's gear must go, and bring it home after.
-  const elsewhere = (r: Row) => settings.sharedStock && one(r.locations)?.slug !== MAIN_PLACE;
-  const takeTo = (r: Row) => (elsewhere(r) ? fill(a.takeTo, { place: one(r.locations)?.name ?? "", time: formatTime(new Date(r.pickup_at)) }) : undefined);
-  const main = settings.sharedStock ? (await getPlaces()).find((p) => p.slug === MAIN_PLACE)?.name : undefined;
-
   const inDay = (iso: string, from: Date, to: Date) => new Date(iso) >= from && new Date(iso) < to;
   const pickups: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startToday, startTomorrow))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup, packed: packed(r), move: takeTo(r) }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/pickup`, button: a.startPickup, packed: packed(r) }));
   const returns: Line[] = rows
     .filter((r) => r.status === "picked_up" && inDay(r.return_at, startToday, startTomorrow) && new Date(r.return_at).getTime() + graceMs >= now.getTime())
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.return_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/return`, button: a.startReturn, move: main && elsewhere(r) ? fill(a.bringBack, { place: main }) : undefined }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: `${formatTime(new Date(r.return_at))} · ${gear(r).join(", ")}`, href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
   const prepare: Line[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startTomorrow, startDayAfter))
-    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r), move: takeTo(r) }));
+    .map((r) => ({ key: r.code, code: r.code, name: who(r), demo: r.is_demo, place: one(r.locations)?.name, detail: fill(a.at, { time: formatTime(new Date(r.pickup_at)) }), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
 
   const sections: { title: string; lines: Line[]; empty: string }[] = [
     { title: a.needsYou, lines: needs, empty: a.nothing },
@@ -207,12 +199,6 @@ export default async function TodayPage() {
                       </StatusLabel>
                     ) : (
                       <span className="text-sm text-muted tabular">{l.detail}</span>
-                    )}
-                    {l.move && (
-                      <span className="flex items-center gap-1.5 text-sm font-semibold tabular">
-                        <Truck aria-hidden className="size-4 shrink-0" />
-                        {l.move}
-                      </span>
                     )}
                     {l.packed && (
                       <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">

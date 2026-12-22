@@ -6,9 +6,8 @@ import { useRouter } from "next/navigation";
 import { useMessages } from "@/i18n/client";
 import { addDays, type DateKey } from "@/lib/dates";
 import { colomboDateKey } from "@/lib/format";
-import { checkDates, isOpenDay, pickupAt, type ChosenDates, type DateRules } from "@/lib/catalogue/dates";
+import { checkDates, isOpenDay, type ChosenDates, type DateRules } from "@/lib/catalogue/dates";
 import { pickPlace, type Place } from "@/lib/catalogue/place";
-import { placeNoticeText, tooSoonForPlace, type PlaceNotice } from "@/lib/catalogue/place-notice";
 import { useChosenDates, useChosenPlaceSlug, writeChosenDates, writeChosenPlace } from "./dates-store";
 
 // The calendar is only loaded when the sheet is opened (speed budget, spec 3A).
@@ -18,7 +17,7 @@ type OpenOptions = { productName?: string; busyDays?: { day: string; reason: "bo
 
 type Ctx = {
   dates: ChosenDates | null;
-  /** Chosen pickup place. */
+  /** Chosen pickup place (each place has its own gear). */
   place: Place;
   places: Place[];
   rules: DateRules;
@@ -37,9 +36,9 @@ export function useDates(): Ctx {
   return ctx;
 }
 
-type Props = { rules: DateRules; rulesByPlace?: Record<string, DateRules>; graceHours: number; places: Place[]; /** All gear at every place, each with its own notice. */ sharedStock?: boolean; placeNotice?: PlaceNotice; children: React.ReactNode };
+type Props = { rules: DateRules; rulesByPlace?: Record<string, DateRules>; graceHours: number; places: Place[]; children: React.ReactNode };
 
-export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours, places, sharedStock = false, placeNotice = {}, children }: Props) {
+export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours, places, children }: Props) {
   const t = useMessages();
   const router = useRouter();
   const dates = useChosenDates();
@@ -114,12 +113,9 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
           unavailableDays={mounted.busyDays ? new Set(mounted.busyDays.map((b) => b.day)) : undefined}
           productName={mounted.productName}
           graceHours={graceHours}
-          sharedStock={sharedStock}
           validate={(d, slug) => {
             const problem = checkDates(d, rulesFor(slug));
-            if (problem) return t.site.datesProblem[problem];
-            const at = pickPlace(slug, places);
-            return sharedStock && tooSoonForPlace(placeNotice, at.slug, pickupAt(d)) ? placeNoticeText(t, placeNotice, at, places) : null;
+            return problem ? t.site.datesProblem[problem] : null;
           }}
         />
       )}

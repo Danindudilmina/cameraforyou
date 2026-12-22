@@ -256,7 +256,7 @@ function blockWhy(kind: string) {
   return (c.blockKinds as Record<string, string>)[kind] ?? c.kinds[kind] ?? kind;
 }
 
-async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date, shared: boolean): Promise<ScanReply | null> {
+async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date): Promise<ScanReply | null> {
   const m = t();
   const { data: rows } = await db.from("unit_reservations").select("unit_id, kind, period, bookings (code)").eq("active", true).overlaps("period", `[${from.toISOString()},${to.toISOString()})`);
   const mine = (rows ?? []).filter((r) => r.unit_id === u.id).map((r) => ({ ...r, range: parseRange(r.period as string) })).sort((x, y) => (x.range?.from.getTime() ?? 0) - (y.range?.from.getTime() ?? 0));
@@ -271,19 +271,17 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date, 
   // Same item, same place, rentable, not on this booking and free for the whole time.
   const taken = new Set((rows ?? []).map((r) => r.unit_id));
   const onBooking = new Set(b.items.map((i) => i.unitId));
-  let sameQ = db
+  const { data: same } = await db
     .from("units")
     .select("id, short_code")
     .eq("product_id", u.product_id)
+    .eq("location_id", u.location_id)
     .eq("active", true)
     .is("archived_at", null)
     .is("lost_at", null)
     .not("condition", "in", "(retired,needs_repair)")
     .neq("id", u.id)
     .order("short_code");
-  // Shared gear: any of ours will do, wherever it is recorded.
-  if (!shared) sameQ = sameQ.eq("location_id", u.location_id);
-  const { data: same } = await sameQ;
   // Also skip units out with a customer right now (picked up early, so not covered by their dates).
   const ids = (same ?? []).map((x) => x.id);
   const { data: outNow } = ids.length
@@ -338,9 +336,9 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
     if (now.kind === "inspect") return reply({ tone: "bad", result: "not_inspected", title: fill(m.notInspected, { unit: u.short_code, code: now.code }) });
     if (!u.active || u.archived_at || ["retired", "needs_repair"].includes(u.condition)) return reply({ tone: "bad", result: "not_rentable", title: fill(m.notRentable, { unit: u.short_code }) });
     const { data: bk } = await db.from("bookings").select("pickup_at, return_at, location_id").eq("id", b.id).single();
-    const { prepGapHours: gapH, sharedStock } = await getBookingSettings();
-    if (bk && !sharedStock && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
-    const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000), sharedStock) : null;
+    if (bk && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
+    const gapH = (await getBookingSettings()).prepGapHours;
+    const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : null;
     if (busy) return reply(busy);
     return reply({ tone: "warn", result: "swap_possible", title: fill(m.swapOffer, { unit: u.short_code, other: sameModel.shortCode ?? sameModel.serial ?? "" }), swap: { itemId: sameModel.id, unitId: u.id, clientId: input.clientId, shortCode: u.short_code } });
   }
@@ -391,9 +389,9 @@ export async function addByScan(me: StaffSession, b: BookingView, input: ScanInp
   if (now.kind === "inspect") return reply({ tone: "bad", result: "not_inspected", title: fill(m.notInspected, { unit: u.short_code, code: now.code }) });
   if (!u.active || u.archived_at || ["retired", "needs_repair"].includes(u.condition)) return reply({ tone: "bad", result: "not_rentable", title: fill(m.notRentable, { unit: u.short_code }) });
   const { data: bk } = await db.from("bookings").select("pickup_at, return_at, location_id").eq("id", b.id).single();
-  const { prepGapHours: gapH, sharedStock } = await getBookingSettings();
-  if (bk && !sharedStock && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
-  const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000), sharedStock) : null;
+  if (bk && bk.location_id !== u.location_id) return reply({ tone: "bad", result: "other_location", title: m.otherLocation });
+  const gapH = (await getBookingSettings()).prepGapHours;
+  const busy = bk ? await busyReply(db, u, b, new Date(bk.pickup_at), new Date(new Date(bk.return_at).getTime() + gapH * 3_600_000)) : null;
   if (busy) return reply(busy);
 
   const r = await addScannedUnit(b, me, u.id);

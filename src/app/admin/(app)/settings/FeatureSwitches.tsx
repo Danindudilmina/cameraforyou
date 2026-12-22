@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { saveFeature } from "./actions";
 
 /** Phase 6 switches. Each saves on its own straight away. Off = hidden from customers. */
-export function FeatureSwitches({ features, hidden = [], canEdit }: { features: Features; /** Switches the database is not ready for yet. */ hidden?: FeatureKey[]; canEdit: boolean }) {
+export function FeatureSwitches({ features, canEdit }: { features: Features; canEdit: boolean }) {
   const t = useMessages().admin.settings.features;
   const [state, setState] = useState(features);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function FeatureSwitches({ features, hidden = [], canEdit }: { features: 
       </h2>
       <p className="text-sm text-muted">{t.intro}</p>
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-        {FEATURE_KEYS.filter((key) => !hidden.includes(key)).map((key) => (
+        {FEATURE_KEYS.map((key) => (
           <li key={key}>
             <label className={cn("flex min-h-14 items-center justify-between gap-4 px-4 py-3", canEdit && "cursor-pointer")}>
               <span className="flex flex-col">

@@ -23,12 +23,6 @@ export async function clashFor(b: BookingView, pickup: Date, ret: Date): Promise
   const s = await getBookingSettings();
   const units = b.items.map((i) => i.unitId).filter((u): u is string => Boolean(u));
   if (!units.length) return null;
-  if (s.sharedStock) {
-    // Shared gear: the database also looks at the time to carry it between places.
-    const { data, error } = await createAdminClient().rpc("booking_clash", { p_booking: b.id, p_pickup: pickup.toISOString(), p_return: ret.toISOString() });
-    if (error) throw new Error(error.message);
-    return (data as string | null) ?? null;
-  }
   const end = new Date(ret.getTime() + s.prepGapHours * 3_600_000);
   const { data } = await createAdminClient()
     .from("unit_reservations")

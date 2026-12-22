@@ -94,7 +94,7 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
   const winEnd = new Date(Math.max(end.getTime(), dayEnd.getTime()));
 
   const db = createAdminClient();
-  const { graceHours, sharedStock } = await getBookingSettings();
+  const { graceHours } = await getBookingSettings();
   const [{ data: units, error: unitsError }, { data: res, error: resError }, { data: locs }] = await Promise.all([
     db.from("units").select("id, serial_number, label, products (name), locations!units_location_id_fkey (slug, name)").eq("active", true).is("archived_at", null).order("created_at"),
     db
@@ -106,8 +106,7 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
   ]);
 
   if (unitsError || resError) throw new Error(`Calendar could not load: ${(unitsError ?? resError)!.message}`);
-  // Shared gear belongs to no one place: no place filter or labels.
-  const places = sharedStock ? [] : (locs ?? []);
+  const places = locs ?? [];
   const place = p.place && places.some((l) => l.slug === p.place) ? p.place : null;
   const params = { ...p, place };
 
