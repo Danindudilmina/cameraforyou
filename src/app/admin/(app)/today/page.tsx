@@ -34,6 +34,9 @@ type Row = {
 
 type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger"; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
 
+/** Lines that take the full width under the row on a phone. */
+const hasExtra = (l: Line) => Boolean(l.packed || l.warn || l.items);
+
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
     const name = one(i.products)?.name ?? "";
@@ -176,9 +179,10 @@ export default async function TodayPage() {
           ) : (
             <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {s.lines.map((l) => (
-                // Phones: name and button, then the status with the details beside it. Wider: two lines, with the status and button centred on the row. The name's link covers the whole row; the button sits above it.
-                <li key={l.key} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center hover:bg-hover gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-y-0.5">
-                  <Link href={`/admin/bookings/${l.code}`} className="col-span-2 flex min-w-0 flex-col outline-offset-[-2px] after:absolute after:inset-0 gap-x-2 gap-y-0.5 sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-center">
+                // Text on the left; status and button on the right (stacked to one width on phones, side by side wider).
+                // The name's link covers the whole row; the button sits above it.
+                <li key={l.key} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2.5 hover:bg-hover sm:py-2">
+                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-col gap-x-2 gap-y-0.5 self-end outline-offset-[-2px] after:absolute after:inset-0 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="font-semibold break-words">{l.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2 text-sm">
                       <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
@@ -186,34 +190,32 @@ export default async function TodayPage() {
                       {l.demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </Link>
-                  {l.booking && (
-                    <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="row-start-2 self-start whitespace-nowrap sm:col-start-2 sm:self-center sm:row-span-2 sm:row-start-1 sm:justify-self-end" />
+                  <div className={cn("col-start-2 row-span-2 row-start-1 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3", hasExtra(l) && "sm:row-span-3")}>
+                    {l.booking && <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="justify-center whitespace-nowrap" />}
+                    <ButtonLink href={l.href} variant="secondary" className="relative z-1 whitespace-nowrap">
+                      {l.button}
+                    </ButtonLink>
+                  </div>
+                  <div className="col-start-1 row-start-2 flex min-w-0 self-start">
+                    {l.tone === "danger" ? <StatusLabel tone="danger">{l.detail}</StatusLabel> : <span className="text-sm text-muted tabular">{l.detail}</span>}
+                  </div>
+                  {hasExtra(l) && (
+                    <div className="col-span-2 row-start-3 flex min-w-0 flex-col gap-0.5 sm:col-span-1">
+                      {l.packed && (
+                        <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
+                          {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
+                        </StatusLabel>
+                      )}
+                      {l.warn && <span className="text-sm font-medium text-danger">{l.warn}</span>}
+                      {l.items && (
+                        <ul className="text-sm tabular">
+                          {l.items.map((i, n) => (
+                            <li key={n}>{i}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   )}
-                  <ButtonLink href={l.href} variant="secondary" className="relative z-1 col-start-3 row-start-1 whitespace-nowrap sm:col-start-3 sm:row-span-2">
-                    {l.button}
-                  </ButtonLink>
-                  <Link href={`/admin/bookings/${l.code}`} tabIndex={-1} className={cn("row-start-2 flex min-w-0 flex-col gap-0.5 sm:col-span-1 sm:col-start-1", l.booking ? "col-span-2 col-start-2" : "col-span-3")}>
-                    {l.tone === "danger" ? (
-                      <StatusLabel tone="danger" className="self-start">
-                        {l.detail}
-                      </StatusLabel>
-                    ) : (
-                      <span className="text-sm text-muted tabular">{l.detail}</span>
-                    )}
-                    {l.packed && (
-                      <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
-                        {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
-                      </StatusLabel>
-                    )}
-                    {l.warn && <span className="text-sm font-medium text-danger">{l.warn}</span>}
-                    {l.items && (
-                      <ul className="text-sm tabular">
-                        {l.items.map((i, n) => (
-                          <li key={n}>{i}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </Link>
                 </li>
               ))}
             </ul>
