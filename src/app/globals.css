@@ -147,6 +147,17 @@ select:not([multiple]) {
   --font-heading: var(--font-noto-sinhala), var(--font-archivo), sans-serif;
 }
 
+/* Free space under everything fixed to the bottom: the phone's own safe area, or the "Powered by Netlify"
+   badge that the free hosting plan adds to every page (64px, bottom right, above everything). The badge
+   must stay visible, so our bars make room for it; without it this is just the safe area.
+   Use var(--safe-bottom), never env(safe-area-inset-bottom), except inside a <dialog> (it covers the badge). */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+:root:has(#nl-badge-frame) {
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 64px);
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

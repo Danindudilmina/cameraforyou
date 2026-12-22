@@ -74,7 +74,7 @@ export function SelectionBar({ cart, total, allFree }: { cart: string; total: st
         </ButtonLink>
       </ActionBar>
       {/* Wider screens: stays in view at the bottom of the list, clear of the WhatsApp button. */}
-      <div className="sticky bottom-4 z-20 mr-20 hidden items-center gap-6 self-end rounded-card whitespace-nowrap border border-ink bg-surface p-3 pl-4 md:flex">
+      <div className="sticky bottom-[calc(16px+var(--safe-bottom))] z-20 mr-20 hidden items-center gap-6 self-end rounded-card whitespace-nowrap border border-ink bg-surface p-3 pl-4 md:flex">
         {summary}
         <ButtonLink href="/cart" className="min-w-44 shrink-0">
           {messages.cart.continue}

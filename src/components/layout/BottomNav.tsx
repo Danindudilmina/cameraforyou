@@ -64,7 +64,7 @@ export function BottomNav({
   return (
     <nav
       aria-label={t.nav.mainNav}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[var(--safe-bottom)] md:hidden"
     >
       <ul className="mx-auto grid h-14 max-w-content grid-flow-col auto-cols-fr">
         {items.map(({ href, label, Icon, badge, badgeLabel }) => {
@@ -105,7 +105,7 @@ export function BottomNav({
 export function ActionBar({ children }: { children: React.ReactNode }) {
   useRegisterActionBar();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-31 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-31 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] md:hidden">
       <div className="mx-auto flex max-w-content items-center gap-3">
         {children}
       </div>

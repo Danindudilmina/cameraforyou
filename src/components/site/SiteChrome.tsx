@@ -60,7 +60,7 @@ export function SiteChrome({
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-24 md:pb-0" : "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0")}>{children}</div>
+      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
       {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar"} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -81,10 +81,10 @@ function WhatsAppButton({ raised, besideBar }: { raised: boolean; besideBar: boo
       href={whatsappLink()}
       aria-label={t.nav.whatsapp}
       className={cn(
-        "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6 md:bottom-6",
+        "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6 md:bottom-[calc(24px+var(--safe-bottom))]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta",
         besideBar && "max-md:hidden",
-        raised ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(56px+16px+env(safe-area-inset-bottom))]",
+        raised ? "bottom-[calc(96px+var(--safe-bottom))]" : "bottom-[calc(56px+16px+var(--safe-bottom))]",
       )}
     >
       <WhatsAppIcon className="size-7" />

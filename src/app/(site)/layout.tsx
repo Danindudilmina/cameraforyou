@@ -28,7 +28,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <main id="main" className="flex-1">
           {children}
         </main>
-        <footer className="bg-black text-white">
+        <footer className="bg-black text-white md:pb-[var(--safe-bottom)]">
           <div className="mx-auto grid max-w-content gap-4 px-4 py-6 sm:grid-cols-2 sm:px-6 md:grid-cols-3 md:gap-8 md:py-10">
             <div className="flex flex-wrap content-start items-center justify-between gap-x-3 gap-y-2 md:flex-col md:items-start md:justify-start md:gap-3">
               <Wordmark on="dark" title={t.brand.name} className="h-5 w-auto" />

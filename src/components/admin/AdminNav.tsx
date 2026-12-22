@@ -62,7 +62,7 @@ export function AdminNav({ role }: { role: "owner" | "staff" | "partner" }) {
 
       {/* Phones: one bar at the bottom */}
       {!hidesAdminNav(pathname) && (
-        <nav aria-label={t.adminNav} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label={t.adminNav} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[var(--safe-bottom)] md:hidden">
           <ul className="mx-auto grid h-16 max-w-content auto-cols-fr grid-flow-col">
             {items.map((i) => {
               const active = isActive(i.href);

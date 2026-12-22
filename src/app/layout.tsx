@@ -30,6 +30,12 @@ export const viewport: Viewport = {
   themeColor: "#000000",
 };
 
+/*
+ * Netlify adds an empty line and a comment ("This site is hosted on Netlify…") inside <head>. React stops at the line
+ * (error 418), builds the whole page again and loses the theme and splash marks on <html>. Both go before React starts.
+ */
+const HEAD_SCRIPT = `try{[].slice.call(document.head.childNodes).forEach(function(n){if(n.nodeType===3&&!n.data.trim()||n.nodeType===8&&/hosted on Netlify/.test(n.data))n.remove()})}catch(e){}`;
+
 const THEME_SCRIPT = `try{var t=localStorage.getItem("cfy_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 /*
@@ -43,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} ${inter.variable} ${notoSinhala.variable}`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
         {/* Light / Dark choice saved on this phone, applied before the page paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />

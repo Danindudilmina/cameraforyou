@@ -175,7 +175,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
 
       {lost && (
         // Full-screen warning: a unit reported lost or stolen.
-        <div role="alertdialog" aria-modal="true" aria-labelledby="lost-title" className="fixed inset-0 z-50 flex flex-col justify-center gap-4 bg-danger p-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-white">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="lost-title" className="fixed inset-0 z-50 flex flex-col justify-center gap-4 bg-danger p-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,var(--safe-bottom))] text-white">
           <CircleAlert aria-hidden className="size-16" />
           <h2 id="lost-title" className="text-3xl font-bold">
             {lost.title}

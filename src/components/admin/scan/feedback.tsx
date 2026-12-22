@@ -158,7 +158,7 @@ export function ScanSheet({ shown, onClose, autoClose = false, children }: { sho
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
           <ScanResult shown={shown}>{children}</ScanResult>
         </div>
-        <div className="px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="px-4 pt-3 pb-[max(12px,var(--safe-bottom))]">
           <Button size="lg" className="w-full" onClick={onClose}>
             {m.scanNext}
           </Button>

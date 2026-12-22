@@ -248,7 +248,7 @@ export function WizardFrame({
           {error}
         </p>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:static md:border-0 md:bg-transparent md:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] md:static md:border-0 md:bg-transparent md:p-0">
         <div className="mx-auto flex w-full max-w-content items-center gap-3">
           {back && (
             <Button variant="secondary" onClick={back} className="min-h-13 flex-1">
