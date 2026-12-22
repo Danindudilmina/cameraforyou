@@ -37,7 +37,7 @@ export function SavedList({ items }: { items: SavedItem[] }) {
             <span className="flex aspect-[4/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-xs text-muted">
               {item.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.image} alt="" width={96} height={72} className="h-full w-full object-contain" loading="lazy" />
+                <img src={item.image} alt="" width={96} height={72} className="h-full w-full bg-white object-contain" loading="lazy" />
               ) : (
                 <span aria-hidden className="p-1">
                   {item.name}

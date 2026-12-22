@@ -37,8 +37,9 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
     <Link
       href={href}
       className={cn(
-        "group flex w-full min-w-0 flex-col overflow-hidden bg-surface text-ink outline-2 outline-transparent hover:outline-magenta focus-visible:outline-magenta",
-        action ? "flex-1 rounded-t-card -outline-offset-2" : "rounded-card border border-line outline-offset-0",
+        "group flex w-full min-w-0 flex-col overflow-hidden bg-surface text-ink",
+        // With a button below, the outline goes round the whole card (the wrapper), not just this part.
+        action ? "flex-1 rounded-t-card outline-none" : "rounded-card border border-line outline-2 outline-offset-0 outline-transparent hover:outline-magenta focus-visible:outline-magenta",
       )}
     >
       <div className="relative aspect-[4/3] bg-off-white">
@@ -52,14 +53,15 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
             width={image.width}
             height={image.height}
             alt=""
-            className="h-full w-full object-contain"
+            // Out of the flow, so a square or tall photo never stretches the 4:3 frame. White behind it, so a dark see-through photo shows in dark mode too.
+            className="absolute inset-0 h-full w-full bg-white object-contain"
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
             decoding="async"
           />
         ) : imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="h-full w-full object-contain" loading="lazy" />
+          <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full bg-white object-contain" loading="lazy" />
         ) : (
           <div aria-hidden className="flex h-full items-center justify-center p-3 text-center text-sm font-medium text-muted">{name}</div>
         )}
@@ -96,7 +98,7 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
   );
   if (!action) return card;
   return (
-    <div className="flex w-full min-w-0 flex-col rounded-card border border-line bg-surface">
+    <div className="flex w-full min-w-0 flex-col rounded-card border border-line bg-surface outline-2 outline-offset-0 outline-transparent hover:outline-magenta has-[a:focus-visible]:outline-magenta has-[[aria-pressed=true]]:border-ink">
       {card}
       <div className="p-2 pt-0">{action}</div>
     </div>

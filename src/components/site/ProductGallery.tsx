@@ -50,7 +50,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
                 width={img.width}
                 height={img.height}
                 alt={img.alt}
-                className="h-full w-full object-contain"
+                className="h-full w-full bg-white object-contain"
                 loading={i === 0 ? "eager" : "lazy"}
                 fetchPriority={i === 0 ? "high" : undefined}
               />
@@ -91,7 +91,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
             </div>
             <div className="flex-1 overflow-auto [touch-action:pinch-zoom_pan-x_pan-y]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={images[zoom].srcSet.split(", ").at(-1)!.split(" ")[0]} alt={images[zoom].alt} className="mx-auto h-full w-full object-contain" />
+              <img src={images[zoom].srcSet.split(", ").at(-1)!.split(" ")[0]} alt={images[zoom].alt} className="mx-auto h-full w-full bg-white object-contain" />
             </div>
           </div>
         )}

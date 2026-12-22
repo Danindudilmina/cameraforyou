@@ -7,14 +7,22 @@ import { chargedDays } from "@/lib/rental-days";
 import { pickupAt, returnAt, type ChosenDates } from "@/lib/catalogue/dates";
 import { useDates } from "./DatesProvider";
 
-/** "Sat 19 Dec to Mon 21 Dec, 2 days" */
-export function DatesSummary({ dates }: { dates: ChosenDates }) {
+/** "Sat 19 Dec to Mon 21 Dec, 2 days". `short`: the number of days shows only on wide screens. */
+export function DatesSummary({ dates, short = false }: { dates: ChosenDates; short?: boolean }) {
   const t = useMessages();
   const { graceHours } = useDates();
   const days = chargedDays(pickupAt(dates), returnAt(dates), graceHours);
+  const range = { from: shortDayLabel(dates.start), to: shortDayLabel(dates.end) };
+  if (short)
+    return (
+      <span className="tabular">
+        {fill(t.site.datesRange, range)}
+        <span className="hidden xl:inline"> · {plural(t.common.days, days)}</span>
+      </span>
+    );
   return (
     <span className="tabular">
-      {fill(t.site.datesSummary, { from: shortDayLabel(dates.start), to: shortDayLabel(dates.end), days: plural(t.common.days, days) })}
+      {fill(t.site.datesSummary, { ...range, days: plural(t.common.days, days) })}
     </span>
   );
 }

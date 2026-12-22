@@ -85,13 +85,13 @@ export function SiteHeader({
           >
             <Wordmark on="dark" title="" className="h-[18px] w-auto sm:h-5" />
           </Link>
-          <nav aria-label={t.nav.mainNav} className="ml-8 hidden md:block">
+          <nav aria-label={t.nav.mainNav} className="ml-2 hidden md:block xl:ml-8">
             <ul className="flex items-center gap-1">
               {links.map((l) => (
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    className="flex h-11 items-center rounded-card px-3 font-medium text-white hover:bg-white/10"
+                    className="flex h-11 items-center rounded-card px-2 font-medium whitespace-nowrap text-white hover:bg-white/10 xl:px-3"
                   >
                     {l.label}
                   </Link>
@@ -101,7 +101,7 @@ export function SiteHeader({
           </nav>
           <div className="ml-auto flex items-center gap-1">
             {desktopExtras && (
-              <div className="hidden items-center gap-2 md:flex">
+              <div className="hidden items-center gap-2 lg:flex">
                 {desktopExtras}
               </div>
             )}

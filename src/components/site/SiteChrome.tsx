@@ -97,10 +97,10 @@ function HeaderDates() {
     <button
       type="button"
       onClick={() => openDates()}
-      className="flex h-11 items-center gap-2 rounded-card border border-white/30 px-3 text-sm font-medium text-white hover:bg-white/10"
+      className="flex h-11 items-center gap-2 rounded-card border border-white/30 px-3 text-sm font-medium whitespace-nowrap text-white hover:bg-white/10"
     >
       <CalendarDays aria-hidden className="size-5" />
-      {dates ? <DatesSummary dates={dates} /> : t.site.datesChoose}
+      {dates ? <DatesSummary dates={dates} short /> : t.site.datesChoose}
     </button>
   );
 }

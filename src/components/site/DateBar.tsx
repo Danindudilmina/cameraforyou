@@ -5,12 +5,12 @@ import { useMessages } from "@/i18n/client";
 import { useDates } from "./DatesProvider";
 import { DatesTwoLines } from "./DatesSummary";
 
-/** "19 Dec to 21 Dec, 2 days [Edit]" bar that stays at the top of the catalogue on phones. */
+/** "19 Dec to 21 Dec, 2 days [Edit]" bar that stays at the top of the catalogue on phones and tablets (the header shows the dates on computers). */
 export function DateBar() {
   const t = useMessages();
   const { dates, place, places, openDates } = useDates();
   return (
-    <div className="sticky top-0 z-20 border-b border-line bg-surface md:hidden">
+    <div className="sticky top-0 z-20 border-b border-line bg-surface md:top-14 lg:hidden">
       <button type="button" onClick={() => openDates()} className="mx-auto flex min-h-12 w-full max-w-content items-center gap-3 px-4 text-left">
         <CalendarDays aria-hidden className="size-5 shrink-0" />
         {/* Place on its own line, so the full dates fit at 360px instead of being cut off. */}

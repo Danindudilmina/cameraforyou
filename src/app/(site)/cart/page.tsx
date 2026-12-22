@@ -303,7 +303,7 @@ function LineHead({ product: p }: { product: { name: string; summary: string | n
       <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full object-contain" />
+          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full bg-white object-contain" />
         ) : (
           <span aria-hidden className="p-1">
             {p.name}
@@ -326,7 +326,7 @@ function KitLineHead({ kit }: { kit: Kit }) {
       <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white">
         {img && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full object-contain" />
+          <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full bg-white object-contain" />
         )}
       </span>
       <span className="flex min-w-0 flex-col">
