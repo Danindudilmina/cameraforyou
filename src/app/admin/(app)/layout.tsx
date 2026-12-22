@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { getMessages } from "@/i18n";
 import { AccountMenu } from "@/components/admin/AccountMenu";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { NoticeBell } from "@/components/admin/NoticeBell";
 import { ThemeButton } from "@/components/ui/ThemeButton";
 import { WaPhoneSheet } from "@/components/admin/WaPhoneSheet";
 
@@ -16,12 +17,13 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <header className="sticky top-0 z-30 bg-black pt-[env(safe-area-inset-top)] text-white">
-        <div className="mx-auto flex h-14 max-w-content items-center gap-3 pr-1 pl-4 sm:pr-3 sm:pl-6">
+        <div className="mx-auto flex h-14 max-w-content items-center gap-2 pr-1 pl-4 sm:gap-3 sm:pr-3 sm:pl-6">
           <Link href="/admin" className="flex h-11 items-center gap-2" aria-label={t.title}>
-            <Wordmark on="dark" title="" className="h-[18px] w-auto" />
+            <Wordmark on="dark" title="" className="h-4 w-auto min-[400px]:h-[18px]" />
             <span className="rounded bg-white/15 px-1.5 py-0.5 text-xs font-semibold tracking-wide">{t.title.toUpperCase()}</span>
           </Link>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center sm:gap-1">
+            {session.role !== "partner" && <NoticeBell />}
             <ThemeButton />
             <AccountMenu name={session.fullName ?? session.email ?? ""} role={t.roles[session.role]} />
           </div>
