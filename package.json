@@ -16,6 +16,7 @@
     "demo:remove": "node --env-file=.env.local scripts/demo.mjs remove",
     "demo:check": "node --env-file=.env.local scripts/demo.mjs check",
     "test:race": "node --env-file=.env.local scripts/race-test.mjs",
+    "covers": "node --env-file=.env.local scripts/covers.mjs",
     "reminders": "node --env-file=.env.local scripts/reminders.mjs",
     "test:rental": "node --env-file=.env.local scripts/rental-test.mjs",
     "test:security": "node --env-file=.env.local scripts/security-check.mjs",

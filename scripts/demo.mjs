@@ -197,7 +197,12 @@ async function remove() {
   if (productIds.length) {
     const { data: imgs } = await db.from("product_images").select("storage_path").in("product_id", productIds);
     const paths = (imgs ?? []).flatMap((i) => [i.storage_path, ...["480", "960", "1600"].map((w) => i.storage_path.replace(/\.webp$/, `-${w}.webp`))]);
+    // Photos found for DEMO gear (scripts/covers.mjs), chosen or not.
+    const coverKeys = productIds.map((id) => `cover:${id}`);
+    const { data: covers } = await db.from("settings").select("value").in("key", coverKeys);
+    for (const c of covers ?? []) for (const o of c.value?.options ?? []) paths.push(o.path, o.path.replace(/\.webp$/, "-960.webp"), o.path.replace(/\.webp$/, "-480.webp"));
     if (paths.length) await db.storage.from("product-images").remove(paths);
+    await db.from("settings").delete().in("key", coverKeys);
     const { error } = await db.from("products").delete().in("id", productIds);
     if (error) throw error;
   }

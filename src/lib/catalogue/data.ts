@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { rentalPrice, type DiscountTier, type RentalPrice } from "@/lib/pricing";
 import { chargedDays } from "@/lib/rental-days";
+import { COVER_KEY, creditsByPath, type PhotoCredit } from "./covers";
 import type { Availability, CatalogueProduct } from "./search";
 import { MAIN_PLACE, PLACE_COOKIE, pickPlace, type Place } from "./place";
 import { getMessages } from "@/i18n";
@@ -21,7 +22,7 @@ function categoryLabel(slug: string, name: string): string {
 }
 export const SETTINGS_TAG = "settings";
 
-export type ProductImage = { src: string; srcSet: string; alt: string; width: number; height: number };
+export type ProductImage = { src: string; srcSet: string; alt: string; width: number; height: number; credit: PhotoCredit | null };
 
 export type ProductDetail = CatalogueProduct & {
   categoryName: string;
@@ -46,7 +47,7 @@ export type Catalogue = {
 };
 
 /** Photos are stored at three widths: name-480.webp, name-960.webp and name.webp (1600px). */
-function imageFor(path: string, alt: string, width: number | null, height: number | null): ProductImage {
+function imageFor(path: string, alt: string, width: number | null, height: number | null, credit: PhotoCredit | null): ProductImage {
   const base = path.replace(/\.webp$/, "");
   const w = width ?? 1600;
   const h = height ?? 1200;
@@ -56,6 +57,7 @@ function imageFor(path: string, alt: string, width: number | null, height: numbe
     alt,
     width: w,
     height: h,
+    credit,
   };
 }
 
@@ -67,7 +69,7 @@ export async function getCatalogue(): Promise<Catalogue> {
   if (!isSupabaseConfigured()) return { categories: [], brands: [], products: [] };
 
   const db = createPublicClient();
-  const [cats, brands, prods] = await Promise.all([
+  const [cats, brands, prods, covers] = await Promise.all([
     db.from("categories").select("id, slug, name, sort_order").eq("published", true).order("sort_order"),
     db.from("brands").select("id, slug, name").order("name"),
     db
@@ -77,12 +79,17 @@ export async function getCatalogue(): Promise<Catalogue> {
       )
       .eq("published", true)
       .is("archived_at", null),
+    // Credits for photos from free libraries. Settings are private, so read with the server key.
+    process.env.SUPABASE_SECRET_KEY ? createAdminClient().from("settings").select("value").like("key", `${COVER_KEY}%`) : { data: [], error: null },
   ]);
   if (cats.error || brands.error || prods.error) {
     throw new Error(`Could not load the catalogue: ${(cats.error ?? brands.error ?? prods.error)?.message}`);
   }
   const catById = new Map(cats.data.map((c) => [c.id, c]));
   const brandById = new Map(brands.data.map((b) => [b.id, b]));
+  // A photo must never be shown without the credit its licence asks for.
+  if (covers.error) throw new Error(`Could not load photo credits: ${covers.error.message}`);
+  const credits = creditsByPath((covers.data ?? []).map((c) => c.value));
   const products: ProductDetail[] = [];
   for (const p of prods.data) {
     const cat = catById.get(p.category_id);
@@ -114,7 +121,7 @@ export async function getCatalogue(): Promise<Catalogue> {
       damageInfo: p.damage_info,
       discountTiers: (p.discount_tiers as DiscountTier[] | null) ?? null,
       worksWith: p.works_with ?? [],
-      images: imgs.map((i) => imageFor(i.storage_path, i.alt ?? p.name, i.width, i.height)),
+      images: imgs.map((i) => imageFor(i.storage_path, i.alt ?? p.name, i.width, i.height, credits.get(i.storage_path) ?? null)),
     });
   }
   const usedBrands = new Set(products.map((p) => p.brandSlug));

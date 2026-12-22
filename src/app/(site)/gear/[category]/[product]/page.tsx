@@ -51,6 +51,35 @@ export async function generateMetadata({ params }: PageProps<"/gear/[category]/[
   };
 }
 
+/** Who took the photo and its licence, for photos from free libraries. */
+function PhotoCredits({ images }: { images: ProductDetail["images"] }) {
+  const t = getMessages().product.credit;
+  const credits = images.flatMap((i) => (i.credit ? [i.credit] : []));
+  if (!credits.length) return null;
+  const link = "underline underline-offset-2";
+  return (
+    <ul className="-mt-4 flex flex-col gap-1 text-sm text-muted">
+      {credits.map((c) => (
+        <li key={c.source} className="break-words">
+          {t.photo}{" "}
+          <a href={c.source} target="_blank" rel="noopener noreferrer" className={link}>
+            {c.creator || t.source}
+          </a>
+          ,{" "}
+          {c.licenceUrl ? (
+            <a href={c.licenceUrl} target="_blank" rel="license noopener noreferrer" className={link}>
+              {c.licence}
+            </a>
+          ) : (
+            c.licence
+          )}
+          .{c.edited && ` ${/by-sa/i.test(c.licence) ? t.editedSame : t.edited}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Lenses and bodies with the same mount, plus anything the owner linked by hand. */
 function worksWith(p: ProductDetail, all: ProductDetail[]): ProductDetail[] {
   const linked = new Set(p.worksWith);
@@ -113,6 +142,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">
         <div className="flex min-w-0 flex-col gap-6">
           <ProductGallery images={p.images} name={p.name} demo={p.isDemo ? t.common.demo : undefined} />
+          <PhotoCredits images={p.images} />
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl leading-tight font-bold md:text-4xl">{p.name}</h1>
             {p.summary && <p className="text-lg text-muted">{p.summary}</p>}

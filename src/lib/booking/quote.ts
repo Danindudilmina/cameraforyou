@@ -36,7 +36,7 @@ export type BookingSettings = {
 };
 
 export async function getBookingSettings(): Promise<BookingSettings> {
-  const { data, error } = await createAdminClient().from("settings").select("key, value");
+  const { data, error } = await createAdminClient().from("settings").select("key, value").not("key", "like", "cover:%");
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
   return {

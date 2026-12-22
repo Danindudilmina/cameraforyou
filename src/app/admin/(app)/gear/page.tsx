@@ -13,6 +13,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { inputClass } from "@/components/ui/styles";
 import { matchScore } from "@/lib/catalogue/search";
+import { CoverChooser, type CoverChoice } from "@/components/admin/CoverChooser";
+import { COVER_KEY, readCover } from "@/lib/catalogue/covers";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
 
 export const instant = false;
@@ -28,14 +30,24 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
   const place = pick("place");
   const status = pick("status");
   const supabase = await createClient();
-  const [{ data, error }, { data: locs }] = await Promise.all([
+  const [{ data, error }, { data: locs }, { data: coverRows }] = await Promise.all([
     supabase
       .from("products")
       .select("id, name, summary, daily_price, published, archived_at, is_demo, mount, sensor, search_terms, categories (name, slug), brands (name), units (id, active, archived_at, location_id), product_images (storage_path, sort_order)")
       .order("created_at", { ascending: false }),
     supabase.from("locations").select("id, name").eq("active", true).order("name"),
+    supabase.from("settings").select("key, value").like("key", `${COVER_KEY}%`),
   ]);
   if (error) return <StatusLabel tone="danger">{error.message}</StatusLabel>;
+
+  // Only gear without any photo: a photo that is there is never offered a replacement.
+  const covers = new Map((coverRows ?? []).map((r) => [r.key.slice(COVER_KEY.length), readCover(r.value)]));
+  const noPhoto = data.filter((p) => !p.archived_at && !p.product_images?.length);
+  const toChoose: CoverChoice[] = noPhoto
+    .filter((p) => covers.get(p.id)?.status === "choose" && covers.get(p.id)!.options.length)
+    .map((p) => ({ id: p.id, name: p.name, options: covers.get(p.id)!.options.map((o) => ({ ...o, src: productImageUrl(o.path.replace(/\.webp$/, "-960.webp")) })) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const ownPhoto = new Set(noPhoto.filter((p) => covers.get(p.id) && !toChoose.some((c) => c.id === p.id)).map((p) => p.id));
 
   const liveUnits = (p: (typeof data)[number]) => (p.units ?? []).filter((u) => !u.archived_at);
   const cats = [...new Map(data.map((p) => one(p.categories)).filter((c): c is { name: string; slug: string } => Boolean(c)).map((c) => [c.slug, c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -69,6 +81,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
         </div>
         <p className="text-sm text-muted md:text-base">{t.intro}</p>
       </div>
+
+      <CoverChooser items={toChoose} />
 
       <form className="flex flex-col gap-2" role="search">
         <div className="flex gap-2">
@@ -158,6 +172,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
                       ) : (
                         <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{plural(t.units, units.length)}</span>
                       )}
+                      {ownPhoto.has(p.id) && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{t.ownPhoto}</span>}
                       {p.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </span>
