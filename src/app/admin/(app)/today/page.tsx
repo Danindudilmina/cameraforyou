@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { one } from "@/lib/cn";
+import { cn, one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
@@ -13,6 +13,8 @@ import { fill } from "@/i18n/fill";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
+import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Today" };
@@ -30,7 +32,7 @@ type Row = {
   booking_items: Item[] | null;
 };
 
-type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger" | "info"; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
+type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger"; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
 
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
@@ -56,8 +58,8 @@ export default async function TodayPage() {
   const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
   const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
-    db.from("payments").select("id, amount, kind, bookings (code, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
-    db.from("extension_requests").select("id, new_return_at, bookings (code, is_demo, customers (full_name))").eq("status", "pending").order("created_at"),
+    db.from("payments").select("id, amount, kind, bookings (code, status, return_at, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
+    db.from("extension_requests").select("id, new_return_at, bookings (code, status, return_at, is_demo, customers (full_name))").eq("status", "pending").order("created_at"),
     db.rpc("extend_overdue"),
   ]);
   // Review and slip checks have no date limit: load them separately so none is missed.
@@ -69,15 +71,16 @@ export default async function TodayPage() {
   const needs: Line[] = [];
   for (const r of rows) {
     const base = { key: r.code, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}`, place: one(r.locations)?.name };
-    if (r.status === "awaiting_review" && me.role === "owner") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, href: base.href, button: a.checkId, tone: "info" });
-    if (r.status === "payment_review") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, button: a.checkSlip, tone: "info" });
+    const booking = { status: r.status as BookingStatus, returnAt: r.return_at };
+    if (r.status === "awaiting_review" && me.role === "owner") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, booking, button: a.open });
+    if (r.status === "payment_review") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, booking, button: a.open });
     if (r.status === "picked_up" && new Date(r.return_at).getTime() + graceMs < now.getTime()) {
       const clash = nextAffected.get(r.code);
       needs.push({
         ...base,
         detail: fill(a.overdue, { when: formatDayTime(new Date(r.return_at)) }),
         warn: clash ? fill(a.nextAffected, { code: clash }) : undefined,
-        tone: "danger",
+        booking,
         href: `/admin/bookings/${r.code}/return`,
         button: a.startReturn,
       });
@@ -89,34 +92,34 @@ export default async function TodayPage() {
   for (const p of owed ?? []) {
     const b = one(p.bookings);
     if (!b) continue;
-    needs.push({ key: p.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.moneyBack, { amount: formatRs(p.amount) }), href: `/admin/bookings/${b.code}#money`, button: a.markSent, tone: "info" });
+    needs.push({ key: p.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.moneyBack, { amount: formatRs(p.amount) }), href: `/admin/bookings/${b.code}#money`, button: a.markSent, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
   }
   for (const x of ext ?? []) {
     const b = one(x.bookings);
     if (!b) continue;
-    needs.push({ key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, tone: "info" });
+    needs.push({ key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
   }
 
   // One-tap WhatsApp messages waiting to be sent (still needed for the booking's current step).
   const { data: waTodo } = await db
     .from("message_log")
-    .select("id, template, bookings (code, status, is_demo, customers (full_name))")
+    .select("id, template, bookings (code, status, return_at, is_demo, customers (full_name))")
     .eq("channel", "whatsapp")
     .in("status", ["queued", "opened"])
     .order("created_at")
     .limit(100);
   const labels = Object.fromEntries(emailCatalogue().map((c) => [c.id, c.label]));
-  const waByBooking = new Map<string, { name: string; demo: boolean; labels: string[] }>();
+  const waByBooking = new Map<string, { name: string; demo: boolean; labels: string[]; booking: NonNullable<Line["booking"]> }>();
   for (const m of waTodo ?? []) {
     const b = one(m.bookings);
     if (m.template === "free_again" && !b) continue; // listed on its own below
     if (!b || !stillNeeded(m.template, b.status)) continue;
-    const g = waByBooking.get(b.code) ?? { name: one(b.customers)?.full_name ?? "", demo: Boolean(b.is_demo), labels: [] as string[] };
+    const g = waByBooking.get(b.code) ?? { name: one(b.customers)?.full_name ?? "", demo: Boolean(b.is_demo), labels: [] as string[], booking: { status: b.status as BookingStatus, returnAt: b.return_at } };
     g.labels.push(labels[m.template] ?? m.template);
     waByBooking.set(b.code, g);
   }
   for (const [code, g] of waByBooking) {
-    needs.push({ key: `wa-${code}`, code, name: g.name, demo: g.demo, detail: `${a.whatsapp}: ${g.labels.join(", ")}`, href: `/admin/bookings/${code}`, button: a.sendWhatsapp, tone: "info" });
+    needs.push({ key: `wa-${code}`, code, name: g.name, demo: g.demo, detail: `${a.whatsapp}: ${g.labels.join(" · ")}`, href: `/admin/bookings/${code}`, button: a.sendWhatsapp, booking: g.booking });
   }
 
   // Packed: items scanned in Prepare (the unit still on the booking).
@@ -173,26 +176,29 @@ export default async function TodayPage() {
           ) : (
             <ul className="divide-y divide-line rounded-card border border-line bg-surface">
               {s.lines.map((l) => (
-                <li key={l.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
-                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="font-semibold">{l.name}</span>
+                // Phones: name and button, then the status with the details beside it. Wider: two lines, with the status and button centred on the row.
+                <li key={l.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-y-0.5">
+                  <Link href={`/admin/bookings/${l.code}`} className="col-span-2 flex min-w-0 flex-col gap-x-2 gap-y-0.5 sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-center">
+                    <span className="font-semibold break-words">{l.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2 text-sm">
                       <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
                       {l.place && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">{l.place}</span>}
                       {l.demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </Link>
-                  <ButtonLink href={l.href} variant="secondary" className="shrink-0 whitespace-nowrap">
+                  {l.booking && (
+                    <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="row-start-2 self-start whitespace-nowrap sm:col-start-2 sm:self-center sm:row-span-2 sm:row-start-1 sm:justify-self-end" />
+                  )}
+                  <ButtonLink href={l.href} variant="secondary" className="col-start-3 row-start-1 whitespace-nowrap sm:col-start-3 sm:row-span-2">
                     {l.button}
                   </ButtonLink>
-                  {/* The details run the full width, under the button. */}
-                  <Link href={`/admin/bookings/${l.code}`} tabIndex={-1} className="flex basis-full flex-col gap-0.5">
+                  <Link href={`/admin/bookings/${l.code}`} tabIndex={-1} className={cn("row-start-2 flex min-w-0 flex-col gap-0.5 sm:col-span-1 sm:col-start-1", l.booking ? "col-span-2 col-start-2" : "col-span-3")}>
                     {l.tone === "danger" ? (
                       <StatusLabel tone="danger" className="self-start">
                         {l.detail}
                       </StatusLabel>
                     ) : (
-                      <span className="text-muted tabular">{l.detail}</span>
+                      <span className="text-sm text-muted tabular">{l.detail}</span>
                     )}
                     {l.packed && (
                       <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
