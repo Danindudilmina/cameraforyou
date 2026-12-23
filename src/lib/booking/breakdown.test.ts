@@ -34,13 +34,18 @@ describe("bookingBreakdown", () => {
 describe("quoteBreakdown", () => {
   it("adds up to the rental fee", () => {
     const q = {
-      lines: [{ qty: 2, product: { name: "cam", dailyPrice: 1000 } }],
-      kits: [{ qty: 1, kit: { name: "Kit", dailyPrice: 5000 } }],
+      lines: [
+        { ok: true, qty: 2, product: { name: "cam", dailyPrice: 1000 } },
+        // Not free on these dates: shown in the list, never in the money.
+        { ok: false, qty: 1, product: { name: "busy lens", dailyPrice: 9000 } },
+      ],
+      kits: [{ ok: true, qty: 1, kit: { name: "Kit", dailyPrice: 5000 } }],
       days: 7,
       discount: 4900,
       coupon: null,
       rentalFee: 44100,
     } as never;
     expect(adds(quoteBreakdown(q))).toBe(44100);
+    expect(quoteBreakdown(q).lines.map((l) => l.name)).toEqual(["cam", "Kit"]);
   });
 });

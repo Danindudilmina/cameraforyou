@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight } from "lucide-
 import { CalendarDatePicker } from "@/components/admin/CalendarDatePicker";
 import { cn } from "@/lib/cn";
 import { formatDayTime, formatTime } from "@/lib/format";
-import { addDays, longDayLabel, weekdayMonFirst } from "@/lib/dates";
+import { addDays, shortDayLabel, weekdayMonFirst } from "@/lib/dates";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { BlockForm, EndBlockButton } from "@/components/admin/BlockForm";
@@ -42,6 +42,7 @@ function href(base: string, p: CalParams, change: Partial<CalParams>) {
   if (n.span !== 7) s.set("span", String(n.span));
   if (n.place) s.set("place", n.place);
   if (n.busyOnly) s.set("busy", "1");
+  if (n.showFree) s.set("free", "1");
   return `${base}?${s}`;
 }
 
@@ -76,6 +77,17 @@ function Chip({ active, href: to, children }: { active: boolean; href: string; c
   );
 }
 
+function BusyOnly({ on, to, label, className }: { on: boolean; to: string; label: string; className?: string }) {
+  return (
+    <Link href={to} role="checkbox" aria-checked={on} className={cn("flex min-h-11 items-center gap-3 font-medium", className)}>
+      <span aria-hidden className={cn("flex size-6 shrink-0 items-center justify-center rounded border-2", on ? "border-magenta bg-magenta text-white" : "border-muted bg-surface")}>
+        {on && <Check className="size-4" strokeWidth={3} />}
+      </span>
+      {label}
+    </Link>
+  );
+}
+
 export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData; base?: string }) {
   const c = getMessages().admin.calendar;
   const { p, todayKey, days, start, end, dayStart, dayEnd, products, bars, places } = d;
@@ -88,7 +100,10 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
   const keepQ = new URLSearchParams();
   if (p.place) keepQ.set("place", p.place);
   if (p.busyOnly) keepQ.set("busy", "1");
+  if (p.showFree) keepQ.set("free", "1");
   const keep = keepQ.toString();
+  const onDay = (id: string) => bars.some((b) => b.unitId === id && b.from < dayEnd && b.to > dayStart);
+  const phoneGear = p.showFree ? products : products.map((g) => ({ ...g, units: g.units.filter((u) => onDay(u.id)) })).filter((g) => g.units.length > 0);
   const barTitle = (b: CalBar) => `${c.kinds[b.kind]}: ${b.who}${b.code ? ` (${b.code})` : ""}, ${formatDayTime(b.from)} – ${formatDayTime(b.to)}`;
 
   return (
@@ -100,6 +115,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
 
       {/* Filters: branch and "only busy" */}
       <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-4 max-md:contents">
         {places.length > 1 && (
           <nav aria-label={c.branch} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             <Chip active={!p.place} href={href(base, p, { place: null })}>
@@ -112,6 +128,8 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
             ))}
           </nav>
         )}
+        <BusyOnly on={p.busyOnly} to={href(base, p, { busyOnly: !p.busyOnly })} label={c.busyOnly} className="ml-auto max-md:hidden" />
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="hidden flex-wrap items-center gap-2 md:flex">
             <span className="text-sm text-muted">{c.legend}</span>
@@ -127,16 +145,12 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
               })}
             </ul>
           </div>
-          <Link href={href(base, p, { busyOnly: !p.busyOnly })} role="checkbox" aria-checked={p.busyOnly} className="flex min-h-11 items-center gap-3 font-medium sm:ml-auto">
-            <span aria-hidden className={cn("flex size-6 shrink-0 items-center justify-center rounded border-2", p.busyOnly ? "border-magenta bg-magenta text-white" : "border-muted bg-surface")}>
-              {p.busyOnly && <Check className="size-4" strokeWidth={3} />}
-            </span>
-            {c.busyOnly}
-          </Link>
+          {/* On a phone the free gear is a long list, so there it starts with booked gear only. */}
+          <BusyOnly on={!p.showFree} to={href(base, p, { showFree: !p.showFree, busyOnly: false })} label={c.busyOnly} className="md:hidden" />
         </div>
       </div>
 
-      {unitCount === 0 && <p className="text-muted">{p.busyOnly ? c.nothingBooked : p.place ? c.noUnitsHere : c.noUnits}</p>}
+      {unitCount === 0 && <p className={cn("text-muted", p.busyOnly && "max-md:hidden")}>{p.busyOnly ? c.nothingBooked : p.place ? c.noUnitsHere : c.noUnits}</p>}
 
       {/* Phones: one day at a time, grouped by gear. */}
       <section className="flex flex-col gap-3 md:hidden">
@@ -144,20 +158,21 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
           <Link href={href(base, p, { day: addDays(p.day, -1) })} aria-label={c.prevDay} className="flex size-11 items-center justify-center rounded-card border border-line">
             <ChevronLeft aria-hidden className="size-5" />
           </Link>
-          <div className="flex flex-col items-center text-center">
-            <span className="font-semibold">{longDayLabel(p.day).replace(/ \d{4}$/, "")}</span>
-            {p.day !== todayKey && (
-              <Link href={href(base, p, { day: todayKey, from: todayKey })} className="flex min-h-8 items-center text-sm underline underline-offset-4">
-                {c.backToToday}
-              </Link>
-            )}
+          {/* One row: the day itself opens the date picker. */}
+          <div className="min-w-0 flex-1">
+            <CalendarDatePicker mode="day" base={base} query={keep} today={todayKey} from={p.from} span={span} day={p.day} maxSpan={MAX_SPAN} label={shortDayLabel(p.day)} />
           </div>
           <Link href={href(base, p, { day: addDays(p.day, 1) })} aria-label={c.nextDay} className="flex size-11 items-center justify-center rounded-card border border-line">
             <ChevronRight aria-hidden className="size-5" />
           </Link>
         </div>
-        <CalendarDatePicker mode="day" base={base} query={keep} today={todayKey} from={p.from} span={span} day={p.day} maxSpan={MAX_SPAN} label={c.pickDay} />
-        {products.map((g) => (
+        {p.day !== todayKey && (
+          <Link href={href(base, p, { day: todayKey, from: todayKey })} className="-my-2 flex min-h-11 items-center self-center font-medium underline underline-offset-4">
+            {c.backToToday}
+          </Link>
+        )}
+        {unitCount > 0 && phoneGear.length === 0 && <p className="text-muted">{c.nothingToday}</p>}
+        {phoneGear.map((g) => (
           <div key={g.name} className="flex flex-col rounded-card border border-line bg-surface">
             <h2 className="border-b border-line px-3 py-2 font-semibold">{g.name}</h2>
             <ul className="flex flex-col">
@@ -183,7 +198,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                                 {b.code ? `${b.who} · ${b.code}` : b.who || c.kinds[b.kind]}
                               </span>
                               <span className="text-xs tabular opacity-80">
-                                {c.kinds[b.kind]} · {b.from > dayStart ? formatTime(b.from, "compact") : c.earlierDay} – {b.to < dayEnd ? formatTime(b.to, "compact") : c.laterDay}
+                                {c.kinds[b.kind]} · {b.from > dayStart ? formatTime(b.from) : c.earlierDay} – {b.to < dayEnd ? formatTime(b.to) : c.laterDay}
                               </span>
                             </span>
                           </>
@@ -307,7 +322,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                                 <BarIcon aria-hidden className="size-3.5 shrink-0" />
                                 <span className="flex min-w-0 flex-col">
                                   <span className="truncate font-semibold">{b.kind === "overdue" ? `${c.kinds.overdue}: ${b.who}` : b.who || c.kinds[b.kind]}</span>
-                                  <span className="truncate opacity-80 tabular">{b.code ?? (cutStart ? "" : formatTime(b.from, "compact"))}{b.code && !cutStart ? ` · ${formatTime(b.from, "compact")}` : ""}</span>
+                                  <span className="truncate opacity-80 tabular">{b.code ?? (cutStart ? "" : formatTime(b.from))}{b.code && !cutStart ? ` · ${formatTime(b.from)}` : ""}</span>
                                 </span>
                                 {cutEnd && <ArrowRight aria-hidden className="ml-auto size-3 shrink-0" />}
                               </>

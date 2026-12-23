@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CircleAlert, CircleX, Plus } from "lucide-react";
+import { CircleAlert, CircleX, Plus, ShoppingBag } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
@@ -9,10 +9,11 @@ import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/d
 import { getBookingSettings, getCartLines, quoteCart, type QuoteLine } from "@/lib/booking/quote";
 import { ActionBar } from "@/components/layout/BottomNav";
 import { ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { DateBar } from "@/components/site/DateBar";
 import { GearGridSkeleton, nextFreeLabel, productHref } from "@/components/site/GearGrid";
-import { CartQty, SwapButton } from "@/components/site/CartControls";
+import { AddButton, CartQty, SwapButton } from "@/components/site/CartControls";
 import { ProductDatesButton } from "@/components/site/ProductDateActions";
 import { getFeatures } from "@/lib/features";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
@@ -55,10 +56,9 @@ async function Cart() {
           </>
         ) : (
           <>
-            <p>{t.cart.empty}</p>
-            <ButtonLink href="/gear" variant="secondary" className="self-start sm:w-auto">
-              {t.cart.browse}
-            </ButtonLink>
+            <EmptyState Icon={ShoppingBag} text={t.cart.empty}>
+              <ButtonLink href="/gear">{t.cart.browse}</ButtonLink>
+            </EmptyState>
           </>
         )}
       </div>
@@ -123,12 +123,20 @@ async function Cart() {
   const hasExtra = extras.some((p) => inCart.has(p.id));
   const suggestions = hasExtra ? [] : [...new Map(extras.filter((p) => (free.get(p.id)?.freeUnits ?? 0) > 0).map((p) => [p.id, p])).values()].slice(0, 2);
   const daysLabel = plural(t.common.days, quote.days);
+  // In the place of the Continue button, so nobody looks for it.
+  const fixFirst = (
+    <p className="flex items-start gap-2 font-medium text-danger">
+      <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      {t.cart.fixFirst}
+    </p>
+  );
 
   return (
     <>
       <DateBar />
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:gap-6 md:pt-10">
-        <div className="flex flex-col gap-4">
+      {/* Phone: one column. Tablet and computer: gear on the left, the price and Continue always in view on the right. */}
+      <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-6 md:pt-10">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">{t.cart.title}</h1>
             <SeePlaced count={placedCount} />
@@ -187,11 +195,12 @@ async function Cart() {
               </h2>
               <ul className="flex flex-col">
                 {suggestions.map((p) => (
-                  <li key={p.id}>
-                    <Link href={productHref(p)} className="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline">
+                  <li key={p.id} className="flex items-center justify-between gap-3 py-1">
+                    <Link href={productHref(p)} className="flex min-h-11 min-w-0 flex-col justify-center underline-offset-4 hover:underline">
                       <span>{p.name}</span>
-                      <span className="shrink-0 text-sm text-muted tabular">{fill(t.product.priceDay, { price: formatRs(p.dailyPrice) })}</span>
+                      <span className="text-sm text-muted tabular">{fill(t.product.priceDay, { price: formatRs(p.dailyPrice) })}</span>
                     </Link>
+                    <AddButton id={p.id} name={p.name} />
                   </li>
                 ))}
               </ul>
@@ -199,9 +208,9 @@ async function Cart() {
           )}
         </div>
 
-        <aside className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
+        <aside className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 min-[768px]:sticky min-[768px]:top-20">
           <h2 className="text-xl font-bold">{t.cart.summary}</h2>
-          <MoneySummary
+          {(quote.allFree || quote.rentalFee > 0) && (<MoneySummary
             days={quote.days}
             rentalFee={quote.rentalFee}
             discount={quote.discount}
@@ -211,7 +220,8 @@ async function Cart() {
             coupon={quote.coupon}
             breakdown={quoteBreakdown(quote)}
             choosing
-          />
+          />)}
+          {!quote.allFree && <p className="text-sm text-muted">{t.cart.notCounted}</p>}
           {features.coupons && (
             <CouponBox
               applied={quote.coupon ? fill(t.cart.couponApplied, { code: quote.coupon.code, amount: formatRs(quote.coupon.amount), deposit: quote.depositTotal }) : null}
@@ -219,13 +229,8 @@ async function Cart() {
               problem={quote.couponProblem ? fill(t.cart.couponProblems[quote.couponProblem.reason], { code: quote.couponProblem.code }) : null}
             />
           )}
-          {!quote.allFree && (
-            <p className="flex items-start gap-2 text-sm font-medium text-danger">
-              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              {t.cart.fixFirst}
-            </p>
-          )}
           <div className="hidden md:block">
+            {!quote.allFree && fixFirst}
             {quote.allFree && (
               <ButtonLink href="/checkout" size="lg">
                 {t.cart.continue}
@@ -233,8 +238,11 @@ async function Cart() {
             )}
           </div>
         </aside>
-        <Placed placed={placed} />
+        <div className="min-w-0 empty:hidden">
+          <Placed placed={placed} />
+        </div>
       </div>
+      {!quote.allFree && <ActionBar>{fixFirst}</ActionBar>}
       {quote.allFree && (
         <ActionBar>
           <p className="min-w-0 flex-1 tabular">

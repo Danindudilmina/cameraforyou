@@ -28,13 +28,14 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <main id="main" className="flex-1">
           {children}
         </main>
+        {/* In checkout only the phone, WhatsApp and policy lines: nothing that leads away from finishing. */}
         <footer className="bg-black text-white md:pb-[var(--safe-bottom)]">
-          <div className="mx-auto grid max-w-content gap-4 px-4 py-6 sm:grid-cols-2 sm:px-6 md:grid-cols-3 md:gap-8 md:py-10">
-            <div className="flex flex-wrap content-start items-center justify-between gap-x-3 gap-y-2 md:flex-col md:items-start md:justify-start md:gap-3">
+          <div className="mx-auto grid max-w-content gap-4 px-4 py-6 group-data-[focused]/site:py-2 sm:grid-cols-2 sm:px-6 md:grid-cols-3 md:gap-8 md:py-10">
+            <div className="group-data-[focused]/site:hidden flex flex-wrap content-start items-center justify-between gap-x-3 gap-y-2 md:flex-col md:items-start md:justify-start md:gap-3">
               <Wordmark on="dark" title={t.brand.name} className="h-5 w-auto" />
               <p className="text-xs tracking-wide text-white/70 md:text-sm">{t.brand.taglineShort}</p>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="group-data-[focused]/site:hidden flex flex-col gap-1">
               <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
               {/* One line on phones, a list on computers. */}
               <div className="flex flex-wrap gap-x-5 md:flex-col">
@@ -56,7 +57,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 {t.site.footerHours}: {hours}
               </p>
             </div>
-            <div className="flex flex-col">
+            <div className="flex flex-col group-data-[focused]/site:col-span-full group-data-[focused]/site:flex-row group-data-[focused]/site:flex-wrap group-data-[focused]/site:gap-x-6">
               <a href={whatsappLink()} className="flex min-h-11 items-center gap-3 font-medium">
                 <WhatsAppIcon className="size-5" />
                 {t.site.messageUs}
@@ -65,7 +66,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 <Phone aria-hidden className="size-5" />
                 {fill(t.site.callUs, { phone: business.phoneDisplay })}
               </a>
-              <a href={`mailto:${business.email}`} className="flex min-h-11 items-center gap-3 font-medium break-all">
+              <a href={`mailto:${business.email}`} className="group-data-[focused]/site:hidden flex min-h-11 items-center gap-3 font-medium break-all">
                 <Mail aria-hidden className="size-5 shrink-0" />
                 {business.email}
               </a>

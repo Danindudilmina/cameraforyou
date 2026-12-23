@@ -21,7 +21,6 @@ export type ProductCardProps = {
   availability: CardAvailability;
   labels: {
     perDay: string;
-    chooseDates: string;
     forDays: string; // already filled, e.g. "for 2 days"
     notFree: string;
     demo?: string;
@@ -72,17 +71,16 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="font-sans text-base leading-snug font-semibold [font-stretch:100%]">{name}</h3>
-        <p className="text-sm text-muted">{summary}</p>
+        <h3 className="font-sans text-base leading-snug font-semibold [font-stretch:100%] line-clamp-2">{name}</h3>
+        <p className="line-clamp-2 text-sm text-muted">{summary}</p>
         <p className="mt-1 tabular">
           <span className="font-semibold">{formatRs(pricePerDay)}</span> <span className="text-sm text-muted">{labels.perDay}</span>
         </p>
         <div className="mt-auto pt-1 text-sm">
-          {availability.kind === "no-dates" && <p className="text-muted">{labels.chooseDates}</p>}
           {availability.kind === "available" && (
             <p className="tabular">
-              <span className="font-semibold">{formatRs(availability.total)}</span>{" "}
-              <span className="text-muted">{labels.forDays}</span>
+              <span className="block font-semibold">{formatRs(availability.total)}</span>
+              <span className="block text-muted">{labels.forDays}</span>
             </p>
           )}
           {availability.kind === "unavailable" && (

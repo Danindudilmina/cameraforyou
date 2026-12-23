@@ -16,6 +16,7 @@ import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { HoldNotice } from "@/components/site/HoldNotice";
 import { PageLoading } from "@/components/site/PageLoading";
 import { ReviewSubmit } from "@/components/site/ReviewSubmit";
+import { FoldBox } from "@/components/ui/FoldBox";
 import { Markdown } from "@/components/site/Markdown";
 
 export const metadata: Metadata = { title: getMessages().checkout.review.title, robots: { index: false } };
@@ -50,7 +51,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const breakdown = bookingBreakdown(b);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 md:pt-8">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 min-[768px]:max-w-[1000px] md:pt-8">
       <Link href="/checkout" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-hover">
         <ArrowLeft aria-hidden className="size-5" />
         {t.checkout.back}
@@ -60,7 +61,8 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
       <HoldNotice until={b.holdExpiresAt} expired={expired} />
 
       {!expired && (
-        <>
+        <div className="grid items-start gap-x-8 gap-y-4 min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="flex min-w-0 flex-col gap-4 min-[768px]:sticky min-[768px]:top-20 min-[768px]:col-start-2 min-[768px]:row-start-1">
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
             <div>
               <p className="font-semibold tabular">
@@ -117,18 +119,20 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
             ))}
           </section>
 
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 min-[768px]:col-start-1 min-[768px]:row-start-1">
           {terms && (
-            <details className="rounded-card border border-line bg-surface">
-              <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">{r.readTerms}</summary>
-              <div className="flex flex-col gap-2 border-t border-line p-4 text-sm">
+            <FoldBox title={r.readTerms}>
+              <div className="flex flex-col gap-2 text-sm">
                 {terms.is_draft && <p className="font-medium text-muted">{r.termsDraft}</p>}
                 <Markdown source={terms.body_md} />
               </div>
-            </details>
+            </FoldBox>
           )}
 
           <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} />
-        </>
+          </div>
+        </div>
       )}
     </div>
   );

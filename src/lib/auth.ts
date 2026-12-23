@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/env";
 import { connection } from "next/server";
@@ -26,16 +27,19 @@ export async function getStaffSession(): Promise<
   if (!isSupabaseConfigured()) return { ok: false, reason: "signed-out" };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
+  // No answer is not "signed out": the page then says it can't load, with a Try again button.
+  if (error && isAuthRetryableFetchError(error)) throw error;
   if (error || !data?.claims?.sub) return { ok: false, reason: "signed-out" };
   const claims = data.claims;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: noProfile } = await supabase
     .from("profiles")
     .select("role, full_name, location_id")
     .eq("id", claims.sub)
     .maybeSingle();
 
   if (claims.aal !== "aal2") return { ok: false, reason: "needs-mfa" };
+  if (noProfile) throw new Error(`Could not read the staff profile: ${noProfile.message}`);
   if (!profile || !["owner", "staff", "partner"].includes(profile.role)) return { ok: false, reason: "not-staff" };
 
   return {

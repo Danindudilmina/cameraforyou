@@ -41,7 +41,7 @@ async function move(id: string, to: string, by: string, why: string | null, dead
 export async function approveId(code: string): Promise<Result> {
   const me = await requireStaff(["owner"]);
   const b = await loadBooking(code);
-  if (!b || b.status !== "awaiting_review") return { ok: false, error: "This booking is no longer waiting for an ID check." };
+  if (!b || b.status !== "awaiting_review") return { ok: false, error: "This booking is no longer waiting for approval." };
   const db = createAdminClient();
   const now = new Date();
   await db

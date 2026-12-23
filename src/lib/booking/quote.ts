@@ -196,8 +196,10 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: dep(row.deposit) * l.qty, shortOf: short?.product.name ?? null, ok: !short };
   });
 
-  const fullPrice = lines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0) + kitLines.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
-  let beforeCoupon = lines.reduce((n, l) => n + l.lineTotal, 0) + kitLines.reduce((n, l) => n + l.lineTotal, 0);
+  // Gear that isn't free is shown but never counted in the money. Checkout stays closed until it is gone (allFree).
+  const counted = [...lines, ...kitLines].filter((l) => l.ok);
+  const fullPrice = counted.reduce((n, l) => n + l.price.fullPrice * l.qty, 0);
+  let beforeCoupon = counted.reduce((n, l) => n + l.lineTotal, 0);
   let coupon: QuoteCoupon | null = null;
   let couponProblem: Quote["couponProblem"] = null;
   let couponNote: Quote["couponNote"] = null;
@@ -226,7 +228,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     }
   }
   const rentalFee = beforeCoupon - (coupon?.amount ?? 0);
-  const depositTotal = lines.reduce((n, l) => n + l.deposit, 0) + kitLines.reduce((n, l) => n + l.deposit, 0);
+  const depositTotal = counted.reduce((n, l) => n + l.deposit, 0);
   const advance = advanceAmount(rentalFee, s.advance);
   const count = lines.length + kitLines.length;
   return {

@@ -2,7 +2,8 @@
 
 import { BackBar } from "@/components/admin/BackBar";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Camera, RotateCcw, X } from "lucide-react";
+import { Camera, CircleAlert, RotateCcw, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { ProgressLenses } from "@/components/booking/LensRing";
 import { useMessages } from "@/i18n/client";
@@ -202,6 +203,46 @@ export function SignaturePad({ storeKey, onSigned, signed }: { storeKey: string;
   );
 }
 
+export type Summary = { customer: string; place: string; pickup: string; ret: string; items: string[]; money: { label: string; value: string; strong?: boolean }[] };
+
+/** Computers: the booking's facts beside the step, so nobody goes back to look them up. */
+function SummaryCard({ s }: { s: Summary }) {
+  const t = useMessages();
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex flex-col">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+  return (
+    <aside aria-label={t.admin.counter.summary} className="hidden self-start rounded-card border border-line bg-surface p-4 md:sticky md:top-30 md:block">
+      <h2 className="mb-3 font-semibold">{t.admin.counter.summary}</h2>
+      <dl className="flex flex-col gap-3 tabular">
+        {row(t.admin.bookings.customer, s.customer)}
+        {row(t.calendar.pickup, s.pickup)}
+        {row(t.calendar.return, s.ret)}
+        {row(t.admin.bookings.columns.place, s.place)}
+        {row(
+          t.admin.gear.title,
+          <ul>
+            {s.items.map((i, n) => (
+              <li key={n}>{i}</li>
+            ))}
+          </ul>,
+        )}
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
+          {s.money.map((m) => (
+            <div key={m.label} className="flex justify-between gap-3">
+              <dt>{m.label}</dt>
+              <dd className={m.strong ? "font-bold text-warning" : "font-medium"}>{m.value}</dd>
+            </div>
+          ))}
+        </div>
+      </dl>
+    </aside>
+  );
+}
+
 /** Step frame: progress at the top, Back and the main action at the bottom (one main button). */
 export function WizardFrame({
   title,
@@ -214,6 +255,8 @@ export function WizardFrame({
   nextLabel,
   busy,
   error,
+  note,
+  summary,
 }: {
   title: string;
   code: string;
@@ -225,30 +268,39 @@ export function WizardFrame({
   nextLabel: string;
   busy?: boolean;
   error?: string | null;
+  /** One short line above the buttons on phones, always in view ("1 of 3 scanned"). */
+  note?: string;
+  summary?: Summary;
 }) {
   const t = useMessages();
   const c = t.admin.counter;
   return (
-    <div className="flex flex-col gap-4 pb-24 md:gap-5 md:pb-0">
+    <div className="flex flex-col gap-4 pb-32 md:gap-5 md:pb-0">
       <BackBar href={`/admin/bookings/${code}`} label={code} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">
           {title} <span className="tracking-wide text-muted">{code}</span>
         </h1>
-        <p className="text-sm text-muted">{c.savedOnPhone}</p>
+        {/* Said once, on the first step: later steps need the room. */}
+        {current === 0 && <p className="text-sm text-muted">{c.savedOnPhone}</p>}
       </div>
       <ProgressLenses
         steps={steps.map((s) => ({ key: s, label: c.steps[s] }))}
         current={current}
         labels={{ nav: t.progress.label, done: t.progress.done, current: t.progress.current, stepOf: `${current + 1} / ${steps.length}` }}
       />
-      <div className="flex flex-col gap-4">{children}</div>
-      {error && (
-        <p role="alert" className="font-medium text-danger">
-          {error}
-        </p>
-      )}
+      <div className={cn(summary && "md:grid md:grid-cols-[minmax(0,1fr)_320px] md:gap-6")}>
+        <div className="flex min-w-0 flex-col gap-4">
+          {children}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] md:static md:border-0 md:bg-transparent md:p-0">
+        {/* Why it did not go on: beside the button that was tapped, so it is always in view. */}
+        {error && (
+          <p role="alert" className="mb-2 flex items-start gap-2 font-medium text-danger">
+            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+            {error}
+          </p>
+        )}
+        {note && !error && <p className="mb-1.5 text-sm font-semibold tabular md:hidden">{note}</p>}
         <div className="mx-auto flex w-full max-w-content items-center gap-3">
           {back && (
             <Button variant="secondary" onClick={back} className="min-h-13 flex-1">
@@ -259,6 +311,9 @@ export function WizardFrame({
             {nextLabel}
           </Button>
         </div>
+      </div>
+        </div>
+        {summary && <SummaryCard s={summary} />}
       </div>
     </div>
   );

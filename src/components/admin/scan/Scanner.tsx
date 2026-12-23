@@ -35,7 +35,7 @@ async function makeDetector(): Promise<Detector> {
   return new lib.BarcodeDetector({ formats: ["qr_code"] }) as unknown as Detector;
 }
 
-export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: (raw: string, method: "camera" | "typed") => void; autoStart?: boolean; paused?: boolean }) {
+export function Scanner({ onCode, autoStart = true, paused = false, goodKey = null }: { onCode: (raw: string, method: "camera" | "typed") => void; autoStart?: boolean; paused?: boolean; /** Changes with every good scan: the typing box then closes, so the list below comes back into view. */ goodKey?: string | null }) {
   const m = useMessages().admin.scan;
   useSoundUnlock();
   const video = useRef<HTMLVideoElement>(null);
@@ -46,7 +46,14 @@ export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: 
   const onCodeRef = useRef(onCode);
   const [cam, setCam] = useState<CamState>("off");
   const [torch, setTorch] = useState<boolean | null>(null);
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState<boolean | null>(null);
+  const noCamera = cam === "denied" || cam === "none" || cam === "insecure";
+  const [lastGood, setLastGood] = useState(goodKey);
+  if (goodKey && goodKey !== lastGood) {
+    setLastGood(goodKey);
+    // Without a camera every code is typed: the box then stays open for the next one.
+    if (!noCamera) setTyping(false);
+  }
   const [typed, setTyped] = useState("");
 
   useEffect(() => {
@@ -147,6 +154,8 @@ export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: 
     setTyped("");
   };
 
+  // Without a camera the box is open from the start.
+  const showTyping = typing ?? noCamera;
   const isIphone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   return (
@@ -191,13 +200,13 @@ export function Scanner({ onCode, autoStart = true, paused = false }: { onCode: 
             {torch ? m.torchOff : m.torchOn}
           </Button>
         )}
-        <Button variant="secondary" onClick={() => setTyping((x) => !x)} aria-expanded={typing}>
+        <Button variant="secondary" onClick={() => setTyping(!showTyping)} aria-expanded={showTyping}>
           <Keyboard aria-hidden className="size-5" />
           {m.typeCode}
         </Button>
       </div>
 
-      {(typing || cam === "denied" || cam === "none" || cam === "insecure") && (
+      {showTyping && (
         <form onSubmit={submitTyped} className="flex flex-col gap-2">
           <TextField
             label={m.typeLabel}

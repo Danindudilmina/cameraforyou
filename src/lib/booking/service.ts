@@ -64,7 +64,9 @@ function one<T>(v: T | T[] | null | undefined): T | null {
 /** Loads a booking with everything needed to show it. Server only: callers check who may see it. */
 export async function loadBooking(code: string): Promise<BookingView | null> {
   if (!/^CFY-[A-Z2-9]{4,6}$/.test(code)) return null;
-  const { data: b } = await createAdminClient().from("bookings").select(SELECT).eq("code", code).maybeSingle();
+  const { data: b, error } = await createAdminClient().from("bookings").select(SELECT).eq("code", code).maybeSingle();
+  // The database did not answer: never tell a customer who paid that their booking does not exist.
+  if (error) throw new Error(`Booking could not be loaded: ${error.message}`);
   if (!b) return null;
   // Slips count as paid without a check (owner, 23 Dec 2026). This settles any slip still waiting on a booked booking.
   const waiting = (b.payments ?? []).filter((p) => p.kind === "advance" && p.status === "pending" && p.slip_path);

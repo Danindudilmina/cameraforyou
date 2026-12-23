@@ -25,7 +25,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
 
   if (images.length === 0) {
     return (
-      <div className="relative flex aspect-[4/3] items-center justify-center rounded-card border border-line bg-off-white p-6 text-center">
+      <div className="relative flex aspect-[16/9] items-center md:aspect-[4/3] justify-center rounded-card border border-line bg-off-white p-6 text-center">
         <span className="font-heading text-xl font-bold text-muted">{name}</span>
         {demo && <span className="absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-surface">{demo}</span>}
       </div>
@@ -36,7 +36,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
     <div className="relative">
       <ul
         ref={track}
-        className="no-scrollbar flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto rounded-card border border-line bg-off-white"
+        className="no-scrollbar flex aspect-[16/9] snap-x md:aspect-[4/3] snap-mandatory overflow-x-auto rounded-card border border-line bg-off-white"
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
       >
         {images.map((img, i) => (
@@ -61,7 +61,7 @@ export function ProductGallery({ images, name, demo }: { images: ProductImage[];
       {demo && <span className="pointer-events-none absolute top-3 left-3 rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-surface">{demo}</span>}
       <span className="pointer-events-none absolute right-3 bottom-3 flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-sm text-white tabular">
         <Maximize2 aria-hidden className="size-3.5" />
-        {fill(t.product.photoCount, { n: index + 1, total: images.length })}
+        {images.length > 1 && fill(t.product.photoCount, { n: index + 1, total: images.length })}
       </span>
       {images.length > 1 && (
         <div className="absolute inset-y-0 right-0 left-0 flex items-center justify-between px-2 pointer-events-none">

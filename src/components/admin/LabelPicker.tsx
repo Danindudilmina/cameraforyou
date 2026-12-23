@@ -7,9 +7,11 @@ import { useMessages } from "@/i18n/client";
 import { fill, plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 
-type Unit = { id: string; shortCode: string; name: string; detail: string; demo: boolean; createdAt?: string };
+type Unit = { id: string; shortCode: string; name: string; detail: string; place: string; demo: boolean; createdAt?: string };
 
 const linkCls = "flex min-h-11 items-center justify-center gap-2 rounded-card px-4 font-semibold";
+
+const smallLink = "min-h-11 shrink-0 rounded-card px-3 font-medium underline underline-offset-4";
 
 /** New units are listed and ticked; older units wait behind the Recent button (owner, 22 Dec 2026). */
 export function LabelPicker({ fresh, recent, preselect, perSheet }: { fresh: Unit[]; recent: Unit[]; preselect: boolean; perSheet: { standard: number; small: number } }) {
@@ -27,6 +29,8 @@ export function LabelPicker({ fresh, recent, preselect, perSheet }: { fresh: Uni
       else n.delete(id);
       return n;
     });
+
+  const addAll = (list: Unit[]) => setPicked((p) => new Set([...p, ...list.map((u) => u.id)]));
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,17 +53,12 @@ export function LabelPicker({ fresh, recent, preselect, perSheet }: { fresh: Uni
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold">{t.newUnits}</h2>
           {fresh.length > 0 && (
-            <div className="flex gap-2">
-              <button type="button" className="min-h-11 rounded-card px-3 font-medium underline underline-offset-4" onClick={() => setPicked((p) => new Set([...p, ...fresh.map((u) => u.id)]))}>
-                {t.selectAll}
-              </button>
-              <button type="button" className="min-h-11 rounded-card px-3 font-medium underline underline-offset-4" onClick={() => setPicked(new Set())}>
-                {t.selectNone}
-              </button>
-            </div>
+            <button type="button" className={smallLink} onClick={() => addAll(fresh)}>
+              {t.selectAll}
+            </button>
           )}
         </div>
-        {fresh.length ? <UnitList units={fresh} picked={picked} toggle={toggle} /> : <p className="text-muted">{t.noNew}</p>}
+        {fresh.length ? <Branches units={fresh} picked={picked} toggle={toggle} addAll={addAll} /> : <p className="text-muted">{t.noNew}</p>}
       </section>
 
       {recent.length > 0 && (
@@ -70,24 +69,55 @@ export function LabelPicker({ fresh, recent, preselect, perSheet }: { fresh: Uni
             <ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
           <div className="mt-2">
-            <UnitList units={recent} picked={picked} toggle={toggle} />
+            <Branches units={recent} picked={picked} toggle={toggle} addAll={addAll} />
           </div>
         </details>
       )}
 
-      {/* The one main action. Not a bottom bar: the admin menu is already there. */}
-      <div>
+      {/* The one main action, always in view: the list above can be long. On phones it takes the place of the menu. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] md:sticky md:bottom-4 md:rounded-card md:border md:p-3">
+        {ids.length > 0 && (
+          <button type="button" className={smallLink} onClick={() => setPicked(new Set())}>
+            {t.selectNone}
+          </button>
+        )}
         <a
           href={ids.length ? `/admin/labels/pdf?kind=sheet&size=${size}&units=${ids.join(",")}` : undefined}
           aria-disabled={!ids.length}
           target="_blank"
           rel="noreferrer"
-          className={cn(linkCls, "min-h-13 w-full", ids.length ? "bg-magenta text-white hover:bg-magenta-dark" : "pointer-events-none bg-line text-muted")}
+          className={cn(linkCls, "min-h-13 flex-1", ids.length ? "bg-magenta text-white hover:bg-magenta-dark" : "pointer-events-none bg-line text-muted")}
         >
           <Printer aria-hidden className="size-5" />
-          {plural(t.printSelected, ids.length)}
+          {ids.length ? plural(t.printSelected, ids.length) : t.noneChosen}
         </a>
       </div>
+    </div>
+  );
+}
+
+/** Units under their branch, each branch with its own "Select all". */
+function Branches({ units, picked, toggle, addAll }: { units: Unit[]; picked: Set<string>; toggle: (id: string, on: boolean) => void; addAll: (list: Unit[]) => void }) {
+  const t = useMessages().admin.labels;
+  const places = [...new Set(units.map((u) => u.place))].sort();
+  return (
+    <div className="flex flex-col gap-4 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:items-start">
+      {places.map((place) => {
+        const here = units.filter((u) => u.place === place);
+        return (
+          <section key={place} className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <h3 className="font-semibold [font-stretch:100%]">
+                {place} <span className="font-normal text-muted">({here.length})</span>
+              </h3>
+              <button type="button" className={smallLink} aria-label={fill(t.selectAllAt, { place })} onClick={() => addAll(here)}>
+                {t.selectAll}
+              </button>
+            </div>
+            <UnitList units={here} picked={picked} toggle={toggle} />
+          </section>
+        );
+      })}
     </div>
   );
 }

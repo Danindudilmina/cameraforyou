@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
@@ -20,10 +21,21 @@ export function ReviewSubmit({ code, rental, deposit, review }: { code: string; 
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<{ text: string; field?: "pay" | "terms" } | null>(null);
   const [pending, start] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
+
+  // Go to what is missing: on a phone it is above or below the screen, and the button would seem to do nothing.
+  useEffect(() => {
+    if (!error?.field) return;
+    const el = form.current?.querySelector<HTMLElement>(error.field === "pay" ? "fieldset" : '[data-field="terms"]');
+    el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [error]);
+
   const label = review ? t.sendRequest : pay === "pickup" ? t.bookPayLater : pay === "now" ? fill(t.payBank, { amount: rental }) : t.payChoose;
 
   return (
     <form
+      ref={form}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -39,6 +51,7 @@ export function ReviewSubmit({ code, rental, deposit, review }: { code: string; 
       {!review && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-semibold">{t.payTitle}</legend>
+          {error?.field === "pay" && <Problem text={error.text} />}
           <RadioCard
             name="pay"
             checked={pay === "now"}
@@ -54,24 +67,31 @@ export function ReviewSubmit({ code, rental, deposit, review }: { code: string; 
             description={fill(t.payLaterHelp, { amount: rental })}
           />
           <p className="text-sm text-muted">{fill(t.atPickupNote, { deposit })}</p>
-          {error?.field === "pay" && (
-            <p role="alert" className="font-medium text-danger">
-              {error.text}
-            </p>
-          )}
         </fieldset>
       )}
-      <Checkbox label={t.terms} checked={agreed} onChange={(e) => (setAgreed(e.target.checked), setError(null))} />
-      {error && error.field !== "pay" && (
-        <p role="alert" className="font-medium text-danger">
-          {error.text}
-        </p>
-      )}
+      <div data-field="terms" className="flex flex-col gap-1">
+        {error?.field === "terms" && <Problem text={error.text} />}
+        <Checkbox label={t.terms} checked={agreed} onChange={(e) => (setAgreed(e.target.checked), setError(null))} aria-invalid={error?.field === "terms" || undefined} />
+      </div>
       <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        {error && !error.field && (
+          <div className="pb-2">
+            <Problem text={error.text} />
+          </div>
+        )}
         <Button type="submit" size="lg" loading={pending}>
           {label}
         </Button>
       </div>
     </form>
+  );
+}
+
+function Problem({ text }: { text: string }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 font-medium text-danger">
+      <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      {text}
+    </p>
   );
 }

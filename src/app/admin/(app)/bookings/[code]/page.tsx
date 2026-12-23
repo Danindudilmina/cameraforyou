@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Banknote, ChevronDown, CircleCheck, FileText, Phone } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, one } from "@/lib/cn";
 import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
@@ -24,7 +24,7 @@ import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { ButtonLink } from "@/components/ui/Button";
-import { BookingDecisions } from "@/components/admin/BookingDecisions";
+import { BookingDecisions, CancelByUs } from "@/components/admin/BookingDecisions";
 import {
   DatesForm,
   DiscountForm,
@@ -100,13 +100,13 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     agreementUrl = data?.signedUrl ?? null;
   }
 
-  // Other free units of the same gear, for a swap before pickup.
+  // Other free units of the same gear at the same branch, for a swap before pickup.
   const swaps = new Map<string, { id: string; label: string }[]>();
   if (BEFORE_PICKUP.includes(b.status)) {
     const productIds = [...new Set(b.items.map((i) => i.productId))];
     const end = new Date(new Date(b.returnAt).getTime() + settings.prepGapHours * 3_600_000);
     const [{ data: units }, { data: busy }] = await Promise.all([
-      db.from("units").select("id, product_id, serial_number, label, condition").in("product_id", productIds).eq("active", true).is("archived_at", null),
+      db.from("units").select("id, product_id, serial_number, label, condition, locations!units_location_id_fkey (slug)").in("product_id", productIds).eq("active", true).is("archived_at", null),
       db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${b.pickupAt},${end.toISOString()})`),
     ]);
     const taken = new Set((busy ?? []).map((r) => r.unit_id));
@@ -114,7 +114,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       swaps.set(
         i.id,
         (units ?? [])
-          .filter((u) => u.product_id === i.productId && u.id !== i.unitId && !taken.has(u.id) && !["retired", "needs_repair"].includes(u.condition))
+          .filter((u) => u.product_id === i.productId && one(u.locations)?.slug === b.location.slug && u.id !== i.unitId && !taken.has(u.id) && !["retired", "needs_repair"].includes(u.condition))
           .map((u) => ({ id: u.id, label: u.label ? `${u.label} · ${u.serial_number}` : u.serial_number })),
       );
     }
@@ -141,7 +141,19 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       href: stillNeeded(m.template, b.status) ? waLink(m.recipient, waCleanBody(m.body ?? "")) : null,
       blocked: guard.block(m.recipient, { demo: b.customer.isDemo, automatic: true }),
     }));
-  const done = sp.done === "pickup" ? t.admin.counter.pickupDone : sp.done === "return" ? t.admin.counter.returnDone : sp.done === "part" ? t.admin.counter.partDone : null;
+  const DONE: Record<string, string> = {
+    pickup: t.admin.counter.pickupDone,
+    return: b.depositTotal > 0 ? t.admin.counter.returnDone : t.admin.counter.returnDonePlain,
+    part: t.admin.counter.partDone,
+    approved: a.doneApproved,
+    rejected: a.doneRejected,
+    slip: a.doneSlip,
+    notfound: a.doneNotFound,
+    cancelled: a.doneCancelled,
+    extended: a.doneExtended,
+    notextended: a.doneNotExtended,
+  };
+  const done = typeof sp.done === "string" ? DONE[sp.done] : undefined;
 
   const main =
     b.status === "confirmed"
@@ -174,11 +186,17 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             {b.isDemo && <span className="rounded bg-surface px-1.5 text-sm font-semibold text-muted">DEMO</span>}
           </div>
         </div>
-        {main && (
-          <ButtonLink href={main.href} size="lg" className="md:w-auto md:shrink-0 md:px-10">
-            {main.label}
-          </ButtonLink>
-        )}
+        <div className="flex flex-col gap-2 md:shrink-0 md:flex-row-reverse">
+          {main && (
+            <ButtonLink href={main.href} size="lg" className="md:w-auto md:px-10">
+              {main.label}
+            </ButtonLink>
+          )}
+          <a href={`tel:${b.customer.phone}`} className="flex min-h-13 items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 font-semibold hover:bg-hover">
+            <Phone aria-hidden className="size-5" />
+            {a.call} {displayPhone(b.customer.phone)}
+          </a>
+        </div>
       </div>
       {stillOut.length > 0 && (
         <p role="status" className="rounded-card border border-danger/30 bg-danger-tint p-3 font-semibold text-danger">
@@ -231,13 +249,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line", b.depositTotal > 0 ? "md:grid-cols-4" : "md:grid-cols-3")}>
         <Fact label={t.calendar.pickup} value={formatDayTime(new Date(b.pickupAt))} />
         <Fact label={t.calendar.return} value={formatDayTime(new Date(b.returnAt))} />
-        <Fact label={x.rentalPayment} value={formatRs(b.rentalFee)} className={b.depositTotal > 0 ? undefined : "max-md:col-span-2"}>
-          {!over && (
-            <span className={cn("text-sm font-medium tabular", money.rentalOwed > 0 ? "text-warning" : "text-success")}>
-              {money.rentalOwed > 0 ? fill(x.stillToPay, { amount: formatRs(money.rentalOwed) }) : x.paid}
-            </span>
-          )}
-        </Fact>
+        <Fact label={x.rentalPayment} value={formatRs(b.rentalFee)} className={b.depositTotal > 0 ? undefined : "max-md:col-span-2"} />
         {b.depositTotal > 0 && <Fact label={t.admin.counter.deposit} value={formatRs(b.depositTotal)} />}
       </dl>
 
@@ -271,13 +283,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               <h2 className="font-semibold">{a.customer}</h2>
               <p className="break-all">{b.customer.email ?? a.noEmail}</p>
               <p className="text-sm text-muted">{b.customer.whatsappOptIn ? a.waYes : a.waNo}</p>
-              <div className="flex flex-wrap gap-2">
-                <a href={`tel:${b.customer.phone}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover">
-                  <Phone aria-hidden className="size-5" />
-                  {a.call} {displayPhone(b.customer.phone)}
-                </a>
-                {wa.length > 0 && <WaQuickLinks code={b.code} choices={wa} />}
-              </div>
+              {wa.length > 0 && <WaQuickLinks code={b.code} choices={wa} />}
               {b.customer.whatsappOptIn && quickBlock && quickBlock !== "notYet" && (
                 <p className="text-sm font-medium text-warning">{t.admin.waQueue.blockDemo}</p>
               )}
@@ -339,15 +345,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                   <MoneySentButton code={b.code} paymentId={p.id} label={t.admin.money.markSent} />
                 </div>
               ))}
-              {agreementUrl && (
-                <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-                  <FileText aria-hidden className="size-5" />
-                  {t.admin.counter.agreement}
-                </a>
-              )}
-            </section>
-            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 className="font-semibold">{a.payments}</h2>
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+              <h3 className="font-semibold [font-stretch:100%]">{a.payments}</h3>
               {b.payments.length === 0 ? (
                 <p className="text-muted">{a.noPayments}</p>
               ) : (
@@ -358,12 +357,23 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                         {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
                       </span>
                       <span className="flex items-center gap-2 tabular">
-                        <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> <StatusLabel size="tag" tone={p.notFound ? "danger" : p.status === "confirmed" ? "success" : p.status === "rejected" ? "danger" : "neutral"}>{p.notFound ? a.slipNotInBank : a.paymentStatus[p.status]}</StatusLabel>
+                        <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> {/* Money that came in needs no label; only what is unusual gets one. */}
+                        {(p.notFound || p.status !== "confirmed") && <StatusLabel size="tag" tone={p.notFound || p.status === "rejected" ? "danger" : "warning"}>{p.notFound ? a.slipNotInBank : a.paymentStatus[p.status]}</StatusLabel>}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
+              </div>
+              {agreementUrl && (
+                <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+                  <FileText aria-hidden className="size-5" />
+                  {t.admin.counter.agreement}
+                </a>
+              )}
+            </section>
+            <section className="rounded-card border border-line bg-surface p-4">
+              <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
             </section>
 
             <Fold title={t.booking.timeline}>
@@ -390,10 +400,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             )}
         </div>
       </div>
-      <NotesForm code={b.code} notes={b.privateNotes ?? ""} />
       <a href={bookingUrl(b.code, b.id)} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
         {a.openCustomerView}
       </a>
+      {isOwner && BEFORE_PICKUP.includes(b.status) && <CancelByUs code={b.code} paid={money.rentalPaid > 0} />}
     </div>
   );
 }
@@ -412,14 +422,11 @@ function Fold({ title, count, open = false, children }: { title: string; count?:
   );
 }
 
-function Fact({ label, value, className, children }: { label: string; value: string; className?: string; children?: React.ReactNode }) {
+function Fact({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={cn("flex flex-col bg-surface px-3 py-2", className)}>
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="flex flex-wrap items-baseline gap-x-2 font-semibold tabular">
-        {value}
-        {children}
-      </dd>
+      <dd className="font-semibold tabular">{value}</dd>
     </div>
   );
 }

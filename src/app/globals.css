@@ -35,6 +35,8 @@
   --font-sans: var(--font-inter), "Arial", sans-serif;
 
   --radius-card: 8px;
+  /* In px, not rem: with larger text (up to 200%) the letters grow, but gaps, icons and photos do not push the page wider than the phone. */
+  --spacing: 4px;
   --container-content: 1200px;
 
   --breakpoint-sm: 40rem; /* 640px tablet */
@@ -175,6 +177,7 @@ h1,
 h2,
 h3,
 .font-heading {
+  overflow-wrap: break-word;
   font-family: var(--font-heading);
   font-stretch: 112%;
   letter-spacing: -0.01em;

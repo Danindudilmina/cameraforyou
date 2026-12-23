@@ -3,6 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useMessages } from "@/i18n/client";
+import { fill } from "@/i18n/fill";
 import { useDates } from "./DatesProvider";
 
 type Busy = { day: string; reason: "booked" | "maintenance" }[];
@@ -28,7 +29,7 @@ export function ProductDatesButton({ productName, busyDays, label, variant = "se
 /** Date line shown in the booking panel: "Thu 17 Dec 9:00 am -> Fri 18 Dec 9:00 am", tap to change. */
 export function ProductDatesLine({ productName, busyDays, from, to }: { productName: string; busyDays: Busy; from: string; to: string }) {
   const t = useMessages();
-  const { openDates } = useDates();
+  const { place, places, openDates } = useDates();
   return (
     <button
       type="button"
@@ -38,6 +39,7 @@ export function ProductDatesLine({ productName, busyDays, from, to }: { productN
       <span className="flex items-center gap-2 py-2">
         <CalendarDays aria-hidden className="size-5 shrink-0" />
         <span className="flex flex-col font-medium tabular">
+          {places.length > 1 && <span className="text-sm font-normal text-muted">{fill(t.checkout.review.pickupFrom, { place: place.name })}</span>}
           <span>{from} →</span>
           <span>{to}</span>
         </span>

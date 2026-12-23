@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import type { Metadata } from "next";
-import { CalendarPlus, ChevronDown, CircleAlert, MapPin } from "lucide-react";
+import { CalendarPlus, ChevronDown, CircleAlert, MapPin, Phone } from "lucide-react";
 import { BackLink } from "@/components/layout/trail";
 import { getMessages } from "@/i18n";
-import { fill } from "@/i18n/fill";
-import { whatsappLink } from "@/config/business";
+import { fill, plural } from "@/i18n/fill";
+import { business, whatsappLink } from "@/config/business";
 import { waReady } from "@/lib/messages/whatsapp";
 import { KeepLink, SaveToPhone } from "@/components/site/KeepLink";
 import { colomboLocalInput, depositText, formatDayTime, formatRs } from "@/lib/format";
@@ -25,6 +25,7 @@ import { MoneySummary } from "@/components/booking/MoneySummary";
 import { PaymentList } from "@/components/booking/PaymentList";
 import { bookingBreakdown } from "@/lib/booking/breakdown";
 import { moneyState } from "@/lib/booking/counter";
+import { returnQuote } from "@/lib/booking/handover";
 import { ConfirmedLens } from "@/components/booking/LensRing";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { BankPay } from "@/components/site/BankPay";
@@ -120,6 +121,14 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   ]);
   const charges = b.payments.filter((p) => p.status === "confirmed" && (p.kind === "late_fee" || p.kind === "damage_charge"));
   const depositBack = b.payments.filter((p) => p.kind === "deposit_out");
+  const overdue = kind === "overdue";
+  // The same sum staff see at the return, worked out for this moment.
+  const late = overdue ? (await returnQuote(b, new Date())).late : null;
+  const refunds = b.payments.filter((p) => p.kind === "refund" && p.method !== "adjustment" && p.status !== "rejected");
+  const refundTotal = formatRs(refunds.reduce((n, p) => n + p.amount, 0));
+  const refundLine = s !== "cancelled" ? null
+    : refunds.length ? fill(refunds.some((p) => p.status === "pending") ? bt.refund.due : bt.refund.sent, { amount: refundTotal })
+    : rentalPaid > 0 ? bt.refund.none : bt.cancelNothingPaid;
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
   // Customer-started chat first: we only send WhatsApp updates once their own message has reached us.
   const waStart =
@@ -128,13 +137,17 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
     b.customer.whatsappOptIn &&
     !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) &&
     !(await waReady(b.customer.phone));
+  const waMain = s === "confirmed";
+  const extendForm = canExtend ? <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} /> : null;
   const counterQr =
     s === "confirmed" || s === "picked_up"
       ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
       : "";
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:gap-5 md:pt-10">
+    // Phone: one column. Tablet and computer: the booking on the left, money and changes on the right.
+    <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] min-[768px]:grid-rows-[auto_1fr] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-5 md:pt-10">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-5">
       {!done && <BackLink href="/cart" label={t.nav.booking} onlyIfCameFrom className="-mb-2 self-start hover:bg-hover" />}
       {/* One large status, one next action */}
       <section className="flex flex-col gap-3">
@@ -153,31 +166,22 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           </StatusLabel>
         )}
         {nextText && <p className="text-lg">{nextText}</p>}
+        {refundLine && <p className="text-lg">{refundLine}</p>}
+        {overdue && (
+          <>
+            <p className="text-lg">{fill(bt.overdueText, { when: formatDayTime(new Date(b.returnAt)), place: b.location.name })}</p>
+            {late && late.fee > 0 && <p className="font-medium tabular">{fill(bt.lateSoFar, { fee: formatRs(late.fee), days: plural(bt.lateDays, late.days) })}</p>}
+            <ButtonLink href={`tel:${business.phoneE164}`} size="lg">
+              <Phone aria-hidden className="size-5" />
+              {fill(t.nav.call, { phone: business.phoneDisplay })}
+            </ButtonLink>
+          </>
+        )}
         {(s === "rejected" || s === "cancelled") && b.statusReason && <p className="text-muted">{fill(bt.reason, { reason: b.statusReason })}</p>}
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}
       </section>
 
-      {/* WhatsApp first: it's the customer's next step, above saving the link. */}
-      {waStart && (
-        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-          <h2 className="font-semibold">{bt.waStartTitle}</h2>
-          <p className="text-muted">{bt.waStartText}</p>
-          {/* The next step once booked (WhatsApp audit, 20 Dec 2026): the customer starts the chat. Solid only when the page has no payment step. */}
-          <ButtonLink
-            href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))}
-            variant={s === "confirmed" ? "primary" : "secondary"}
-            size={s === "confirmed" ? "lg" : undefined}
-            className={s === "confirmed" ? "w-full" : "self-start"}
-          >
-            <WhatsAppIcon className="size-5" />
-            {bt.waStartButton}
-          </ButtonLink>
-        </section>
-      )}
-
-      {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
-      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
-
+      {overdue && extendForm}
       {s === "awaiting_payment" && sp.card === "1" && <PaymentWatch text={bt.card.checking} />}
       {s === "awaiting_payment" && cardReady && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
@@ -203,15 +207,51 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             rows={[
               { label: bt.amount, value: formatRs(b.advance - paid), copy: true },
               { label: bt.accountNumber, value: bank.account_number, copy: true },
-              { label: bt.accountName, value: bank.account_name },
-              { label: bt.bankName, value: bank.bank },
-              ...(bank.branch ? [{ label: bt.bankBranch, value: bank.branch }] : []),
+              { label: bt.accountName, value: bank.account_name, copy: true },
+              { label: bt.bankName, value: bank.bank, copy: true },
+              ...(bank.branch ? [{ label: bt.bankBranch, value: bank.branch, copy: true }] : []),
               { label: bt.reference, value: b.code, copy: true },
             ]}
           />
         ) : (
           <p className="rounded-card border border-line bg-surface p-4">{bt.bankMissing}</p>
         ))}
+
+      {/* What to do about the booking comes first, then WhatsApp updates and the link. */}
+      {waStart && (
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+          <h2 className="font-semibold">{bt.waStartTitle}</h2>
+          <p className="text-muted">{bt.waStartText}</p>
+          {/* The next step once booked (WhatsApp audit, 20 Dec 2026): the customer starts the chat. Solid only when the page has no payment step. */}
+          <ButtonLink
+            href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))}
+            variant={waMain ? "primary" : "secondary"}
+            size={waMain ? "lg" : undefined}
+            className={waMain ? "w-full" : "self-start"}
+          >
+            <WhatsAppIcon className="size-5" />
+            {bt.waStartButton}
+          </ButtonLink>
+        </section>
+      )}
+
+      {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
+      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
+
+      {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
+        // Shown at the counter: it only identifies the booking to signed-in staff.
+        <section className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
+          <div className="w-28 shrink-0 bg-white p-1" dangerouslySetInnerHTML={{ __html: counterQr }} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="font-semibold">{bt.counterQr}</h2>
+            <p className="font-heading text-2xl font-bold tracking-wide whitespace-nowrap tabular">
+              <span className="sr-only">{bt.counterCodeLabel} </span>
+              {b.code}
+            </p>
+            <p className="text-sm text-muted">{bt.counterQrHint}</p>
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.items}</h2>
@@ -260,21 +300,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </div>
       </section>
 
-      {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
-        // Shown at the counter: it only identifies the booking to signed-in staff.
-        <section className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
-          <div className="w-28 shrink-0 bg-white p-1" dangerouslySetInnerHTML={{ __html: counterQr }} />
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 className="font-semibold">{bt.counterQr}</h2>
-            <p className="font-heading text-2xl font-bold tracking-wide whitespace-nowrap tabular">
-              <span className="sr-only">{bt.counterCodeLabel} </span>
-              {b.code}
-            </p>
-            <p className="text-sm text-muted">{bt.counterQrHint}</p>
-          </div>
-        </section>
-      )}
+      </div>
 
+      <div className="flex min-w-0 flex-col gap-4 min-[768px]:sticky min-[768px]:top-20 min-[768px]:row-span-2 md:gap-5">
       <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.priceTitle}</h2>
         <MoneySummary
@@ -301,11 +329,10 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       {ext && (
         <p className="rounded-card border border-info/40 bg-info-tint p-4 font-medium text-info">{fill(bt.extend.sent, { when: formatDayTime(new Date(ext.new_return_at)) })}</p>
       )}
-      {canExtend && <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} />}
-
+      {!overdue && extendForm}
       {(s === "returned" || s === "closed") && (depositBack.length > 0 || charges.length > 0) && (
         <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-          <h2 className="font-semibold">{bt.settlementTitle}</h2>
+          <h2 className="font-semibold">{depositBack.length > 0 ? bt.settlementTitle : bt.charged}</h2>
           <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular">
             {charges.map((p) => (
               <div key={p.id} className="contents">
@@ -323,6 +350,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </section>
       )}
 
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4 md:gap-5">
       {s === "closed" && (await getFeatures()).reviews && (
         <div id="review" className="scroll-mt-20">
           <ReviewCard bookingId={b.id} code={b.code} k={k} fullName={b.customer.fullName} />
@@ -339,11 +369,15 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         </div>
       </details>
 
-      <ButtonLink href={whatsappLink(fill(bt.whatsappMessage, { code: b.code }))} variant="secondary">
-        <WhatsAppIcon className="size-5" />
-        {bt.whatsapp}
-      </ButtonLink>
+      {/* One WhatsApp button in the page: this one, or the "updates" card above. */}
+      {!waStart && (
+        <ButtonLink href={whatsappLink(fill(bt.whatsappMessage, { code: b.code }))} variant="secondary">
+          <WhatsAppIcon className="size-5" />
+          {bt.whatsapp}
+        </ButtonLink>
+      )}
       {canCancel && <CancelBooking code={b.code} k={k} refundText={refundText} />}
+      </div>
     </div>
   );
 }

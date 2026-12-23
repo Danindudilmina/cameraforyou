@@ -101,7 +101,7 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = String(issue.path[0] ?? "");
-    const msg = field === "dailyPrice" ? t.errors.price : ["deposit", "replacementValue"].includes(field) ? t.errors.money : issue.message;
+    const msg = field === "dailyPrice" ? t.errors.price : ["deposit", "replacementValue"].includes(field) ? t.errors.money : field === "name" && String(input.name ?? "").trim().length < 2 ? t.errors.name : field === "categoryId" ? t.errors.category : fill(t.errors.checkField, { field: (t.fields as Record<string, string>)[field] ?? field });
     return { ok: false, error: msg, field };
   }
   const v = parsed.data;
@@ -294,7 +294,7 @@ export async function saveUnit(input: UnitInput): Promise<ActionResult> {
   const parsed = unitInput.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return { ok: false, error: issue.path[0] === "serialNumber" ? t.errors.required : issue.message, field: String(issue.path[0] ?? "") };
+    return { ok: false, error: issue.path[0] === "serialNumber" ? t.errors.required : fill(t.errors.checkField, { field: (t.unitsSection as unknown as Record<string, string>)[String(issue.path[0])] ?? String(issue.path[0] ?? "") }), field: String(issue.path[0] ?? "") };
   }
   const v = parsed.data;
   const row = {

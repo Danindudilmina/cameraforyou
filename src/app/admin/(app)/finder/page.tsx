@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { getFeatures } from "@/lib/features";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readFinderRules } from "@/lib/finder";
@@ -25,6 +26,7 @@ export default async function AdminFinderPage() {
   ]);
   return (
     <div className="flex flex-col gap-4">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="max-w-[60ch] text-muted">{t.intro}</p>

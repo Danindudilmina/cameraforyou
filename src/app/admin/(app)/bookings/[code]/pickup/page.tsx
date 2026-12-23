@@ -6,6 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { pickupDue } from "@/lib/booking/handover";
+import { handoverMoney } from "@/lib/booking/handover-money";
+import { formatDayTime } from "@/lib/format";
 import { confirmedScans } from "@/lib/scan/service";
 import { PickupWizard } from "@/components/admin/counter/PickupWizard";
 
@@ -74,6 +76,14 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       id={doc ? { type: t.admin.bookings.idType[doc.doc_type as "nic" | "passport"], photos } : null}
       money={{ balance: due.balance, deposit: due.deposit, depositTotal: b.depositTotal }}
       isOwner={me.role === "owner"}
+      summary={{
+        customer: b.customer.fullName,
+        place: b.location.name,
+        pickup: formatDayTime(new Date(b.pickupAt)),
+        ret: formatDayTime(new Date(b.returnAt)),
+        items: b.items.map((i) => (i.shortCode ? `${i.name} · ${i.shortCode}` : i.name)),
+        money: handoverMoney(b),
+      }}
       terms={{ version: tv?.version ?? 1, body: tv?.body_md ?? "", draft: tv?.is_draft ?? true }}
     />
   );

@@ -5,6 +5,7 @@ import { CircleAlert } from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/features-shared";
 import { cn } from "@/lib/cn";
+import { Switch } from "@/components/ui/Switch";
 import { saveFeature } from "./actions";
 
 /** Phase 6 switches. Each saves on its own straight away. Off = hidden from customers. */
@@ -42,30 +43,7 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
                 <span className="text-sm text-muted">{t.items[key].help}</span>
                 <span className={cn("text-sm font-medium", state[key] ? "text-success" : "text-muted")}>{state[key] ? t.on : t.off}</span>
               </span>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={state[key]}
-                checked={state[key]}
-                disabled={!canEdit || pending}
-                onChange={(e) => toggle(key, e.currentTarget.checked)}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden
-                className={cn(
-                  "relative h-7 w-12 shrink-0 rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-magenta",
-                  state[key] ? "border-magenta-dark bg-magenta-dark" : "border-muted bg-off-white",
-                  "peer-disabled:opacity-60",
-                )}
-              >
-                <span
-                  className={cn(
-                    "absolute top-0.5 size-5.5 rounded-full shadow-sm transition-transform motion-reduce:transition-none",
-                    state[key] ? "translate-x-5.5 bg-white" : "translate-x-0.5 bg-muted",
-                  )}
-                />
-              </span>
+              <Switch on={state[key]} disabled={!canEdit || pending} onChange={(on) => toggle(key, on)} />
             </label>
           </li>
         ))}

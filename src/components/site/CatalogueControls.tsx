@@ -39,6 +39,9 @@ function useApply() {
 const availabilityMap = (free: Record<string, boolean> | null) =>
   free ? new Map<string, Availability>(Object.entries(free).map(([id, ok]) => [id, { freeUnits: ok ? 1 : 0, nextFree: null }])) : null;
 
+/** Icon above a small word, so both fit beside the search box on a phone. */
+const rowButton = "flex min-h-12 min-w-12 flex-col items-center justify-center gap-0.5 rounded-card border border-ink bg-surface px-2 text-xs font-semibold hover:bg-hover";
+
 /** Phone: Filters and Sort buttons that open bottom sheets. */
 export function CatalogueButtons(props: Props) {
   const t = useMessages();
@@ -49,9 +52,10 @@ export function CatalogueButtons(props: Props) {
   const results = applyFilters(props.items, { ...draft, q: props.filters.q }, availabilityMap(props.free)).length;
 
   return (
-    <div className="ml-auto flex gap-2 md:hidden">
-      <Button
-        variant="secondary"
+    <div className="flex shrink-0 gap-2 md:hidden">
+      <button
+        type="button"
+        className={rowButton}
         onClick={() => {
           setDraft(props.filters);
           setOpen("filters");
@@ -59,11 +63,11 @@ export function CatalogueButtons(props: Props) {
       >
         <SlidersHorizontal aria-hidden className="size-5" />
         {count ? fill(t.catalogue.filtersCount, { n: count }) : t.catalogue.filters}
-      </Button>
-      <Button variant="secondary" onClick={() => setOpen("sort")}>
+      </button>
+      <button type="button" className={rowButton} onClick={() => setOpen("sort")}>
         <ArrowUpDown aria-hidden className="size-5" />
         {t.catalogue.sort}
-      </Button>
+      </button>
 
       <Sheet
         open={open === "filters"}

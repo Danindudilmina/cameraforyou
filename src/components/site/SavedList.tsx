@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { Bookmark } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
@@ -10,7 +13,8 @@ import { setSaved, useSaved } from "./saved-store";
 
 export type SavedItem = { id: string; href: string; name: string; summary: string | null; dailyPrice: number; image: string | null };
 
-export function SavedList({ items }: { items: SavedItem[] }) {
+/** `limit`: Account shows only the first few, with "See all" to the Saved gear page. */
+export function SavedList({ items, limit }: { items: SavedItem[]; limit?: number }) {
   const t = useMessages();
   const ids = useSaved();
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -19,19 +23,18 @@ export function SavedList({ items }: { items: SavedItem[] }) {
 
   if (saved.length === 0) {
     return (
-      <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-3">
-        <SavedIcon className="mt-0.5 size-6 shrink-0 text-muted" />
-        <p className="flex-1 text-sm text-muted">{t.saved.empty}</p>
-        <ButtonLink href="/gear" variant="secondary" className="shrink-0">
+      <EmptyState Icon={Bookmark} text={t.saved.empty} className={limit ? "py-6" : undefined}>
+        <ButtonLink href="/gear" variant="secondary">
           {t.saved.browse}
         </ButtonLink>
-      </div>
+      </EmptyState>
     );
   }
 
   return (
-    <ul className="flex flex-col gap-3 md:grid md:grid-cols-2">
-      {saved.map((item) => (
+    <>
+    <ul className={cn("flex flex-col gap-3", !limit && "md:grid md:grid-cols-2")}>
+      {saved.slice(0, limit).map((item) => (
         <li key={item.id} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
           <Link href={item.href} className="flex min-w-0 flex-1 items-center gap-3">
             <span className="flex aspect-[4/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-xs text-muted">
@@ -63,5 +66,11 @@ export function SavedList({ items }: { items: SavedItem[] }) {
         </li>
       ))}
     </ul>
+    {limit && saved.length > limit && (
+      <ButtonLink href="/saved" variant="secondary" className="self-start">
+        {fill(t.saved.seeAll, { n: saved.length })}
+      </ButtonLink>
+    )}
+    </>
   );
 }

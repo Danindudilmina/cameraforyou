@@ -48,6 +48,7 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
       <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
         <h2 className="text-xl font-bold">{f.budgetsTitle}</h2>
         <p className="text-sm text-muted">{f.budgetsHelp}</p>
+        <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 md:grid-cols-4">
         {budgets.map((b, i) => (
           <TextField
             key={i}
@@ -61,8 +62,10 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
             }}
           />
         ))}
+        </div>
       </section>
 
+      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
       {FINDER_TYPES.map((k) => {
         const r = types[k];
         const tagged = gear.filter((g) => g.tagged.includes(k)).length;
@@ -134,6 +137,7 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
           </section>
         );
       })}
+      </div>
 
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={`flex items-start gap-2 font-medium ${msg.ok ? "text-success" : "text-danger"}`}>

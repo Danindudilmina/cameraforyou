@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { getFeatures } from "@/lib/features";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDay } from "@/lib/format";
@@ -45,6 +46,7 @@ export default async function AdminReviewsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="max-w-[60ch] text-muted">{t.intro}</p>
@@ -58,7 +60,7 @@ export default async function AdminReviewsPage() {
             {g.rows.length === 0 ? (
               <p className="text-muted">{g.empty}</p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-4">
                 {g.rows.map((r) => {
                   const b = one(r.bookings);
                   return (

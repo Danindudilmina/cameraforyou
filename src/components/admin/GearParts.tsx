@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Camera, ImagePlus, Plus, QrCode, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, ChevronDown, ImagePlus, Plus, QrCode, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { DateField } from "@/components/ui/DatePickers";
@@ -129,11 +129,11 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
     <>
       <p className="text-sm text-muted">{t.photos.intro}</p>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Button variant="secondary" onClick={() => camera.current?.click()} disabled={disabled || kept.length >= 12}>
+        <Button variant="secondary" className="px-2 whitespace-nowrap sm:px-4" onClick={() => camera.current?.click()} disabled={disabled || kept.length >= 12}>
           <Camera aria-hidden className="size-5" />
           {t.newGear.camera}
         </Button>
-        <Button variant="secondary" onClick={() => gallery.current?.click()} disabled={disabled || kept.length >= 12}>
+        <Button variant="secondary" className="px-2 whitespace-nowrap sm:px-4" onClick={() => gallery.current?.click()} disabled={disabled || kept.length >= 12}>
           <ImagePlus aria-hidden className="size-5" />
           {t.newGear.gallery}
         </Button>
@@ -145,7 +145,7 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
       ) : (
         <ul className="flex flex-col gap-3">
           {kept.map((p, i) => (
-            <li key={p.key} className="flex gap-3 rounded-card border border-line p-2">
+            <li key={p.key} className="flex flex-wrap gap-3 rounded-card border border-line p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt="" className="aspect-[4/3] w-24 shrink-0 self-start rounded bg-off-white object-contain" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -177,14 +177,14 @@ export function PhotosEditor({ photos, setPhotos, disabled }: { photos: PhotoIte
                   <span className="text-sm font-medium">{t.photos.alt}</span>
                   <input className={inputClass} value={p.alt} placeholder={t.newGear.altPlaceholder} onChange={(e) => setPhotos((x) => x.map((y) => (y.key === p.key ? { ...y, alt: e.target.value } : y)))} />
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" aria-label={t.photos.moveUp} disabled={disabled || i === 0} onClick={() => move(p.key, -1)}>
                     <ArrowUp aria-hidden className="size-5" />
                   </Button>
                   <Button variant="secondary" aria-label={t.photos.moveDown} disabled={disabled || i === kept.length - 1} onClick={() => move(p.key, 1)}>
                     <ArrowDown aria-hidden className="size-5" />
                   </Button>
-                  <Button variant="danger" className="ml-auto" disabled={disabled} onClick={() => drop(p)}>
+                  <Button variant="danger" className="sm:ml-auto" disabled={disabled} onClick={() => drop(p)}>
                     <Trash2 aria-hidden className="size-5" />
                     {t.newGear.removeUnit}
                   </Button>
@@ -256,6 +256,7 @@ export function UnitsEditor({
               <p className="text-sm font-medium text-danger">{t.newGear.unitWillGo}</p>
             ) : (
               <>
+                <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
                 <label className="flex flex-col gap-1">
                   <span className="font-medium">{u.serial}</span>
                   <input className={inputClass} value={x.serial} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => set(x.key, "serial", e.target.value)} />
@@ -270,8 +271,12 @@ export function UnitsEditor({
                     ))}
                   </Select>
                 </label>
+                </div>
                 <details className="group">
-                  <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-4">{t.newGear.moreDetails}</summary>
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+                    {t.newGear.moreDetails}
+                    <ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </summary>
                   <div className="flex flex-col gap-3 pt-2">
                     <label className="flex flex-col gap-1">
                       <span className="font-medium">{u.label}</span>

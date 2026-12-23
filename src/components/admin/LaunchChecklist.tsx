@@ -1,4 +1,5 @@
 import { CircleAlert, CircleCheck } from "lucide-react";
+import { FoldBox } from "@/components/ui/FoldBox";
 import { getMessages } from "@/i18n";
 import type { LaunchCheck } from "@/lib/launch";
 
@@ -6,14 +7,8 @@ export function LaunchChecklist({ checks }: { checks: LaunchCheck[] }) {
   const t = getMessages().admin.launch;
   const done = checks.filter((c) => c.ok).length;
   return (
-    <details className="rounded-card border border-line bg-surface" open={done < checks.length}>
-      <summary className="flex min-h-13 cursor-pointer items-center justify-between gap-3 px-4 py-2">
-        <span className="font-semibold">{t.title}</span>
-        <span className="text-sm text-muted tabular">
-          {done} / {checks.length}
-        </span>
-      </summary>
-      <div className="flex flex-col gap-3 border-t border-line p-4">
+    <FoldBox id="g-launch" className="scroll-mt-44 sm:scroll-mt-32" title={<h2 className="text-lg font-bold">{t.title}</h2>} note={`${done} / ${checks.length}`}>
+      <div className="flex flex-col gap-3">
         <p className="text-sm text-muted">{t.intro}</p>
         <ul className="flex flex-col gap-2">
           {checks.map((c) => (
@@ -33,6 +28,6 @@ export function LaunchChecklist({ checks }: { checks: LaunchCheck[] }) {
           ))}
         </ul>
       </div>
-    </details>
+    </FoldBox>
   );
 }

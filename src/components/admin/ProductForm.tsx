@@ -63,6 +63,9 @@ function parseSpecs(s: string): [string, string][] {
     .filter((x): x is [string, string] => Boolean(x && x[0] && x[1]));
 }
 
+/** Short fields: one under the other on phones, side by side when there is room. */
+const pair = "flex flex-col gap-4 md:grid md:grid-cols-2 md:items-end";
+
 const digits = (s: string) => s.replace(/[^\d]/g, "");
 
 export function ProductForm({ value, categories, brands, otherProducts, locations, images = [], units: startUnits, isDemo }: Props) {
@@ -92,7 +95,7 @@ export function ProductForm({ value, categories, brands, otherProducts, location
   const checkRequired = (k: "name" | "dailyPrice") => {
     const val = v[k].trim();
     const bad = k === "name" ? val.length < 2 : !(Number(digits(val)) > 0);
-    setErrors((e) => ({ ...e, [k]: bad ? (k === "name" ? t.errors.required : t.errors.price) : "" }));
+    setErrors((e) => ({ ...e, [k]: bad ? (k === "name" ? t.errors.name : t.errors.price) : "" }));
   };
 
   const submit = () => {
@@ -263,13 +266,16 @@ export function ProductForm({ value, categories, brands, otherProducts, location
         e.preventDefault();
         submit();
       }}
-      className="flex flex-col gap-4"
+      // Computers: the form on the left; "on the site" and Save always in view on the right.
+      className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_300px] md:items-start md:gap-6"
     >
+      {/* Phones: no boxes of their own, so Save stays at the bottom of the screen all the way down the form. */}
+      <div className="flex min-w-0 flex-col gap-4 max-md:contents">
       {isDemo && <StatusLabel tone="info">{t.demoNote}</StatusLabel>}
 
       {section(
         t.sections.basics,
-        <>
+        <div className={pair}>
           {field("name", f.name, { help: f.nameHelp, onBlur: () => checkRequired("name") })}
           <div className="flex flex-col gap-1">
             <label htmlFor={id("categoryId")} className="font-medium">
@@ -287,15 +293,17 @@ export function ProductForm({ value, categories, brands, otherProducts, location
           {field("summary", f.summary, { help: f.summaryHelp })}
           {field("mount", f.mount, { help: f.mountHelp })}
           {field("sensor", f.sensor, { help: f.sensorHelp })}
-        </>,
+        </div>,
       )}
 
       {section(
         t.sections.prices,
         <>
-          {field("dailyPrice", f.dailyPrice, { mode: "numeric", onBlur: () => checkRequired("dailyPrice") })}
-          {field("deposit", f.deposit, { mode: "numeric" })}
-          {field("replacementValue", f.replacementValue, { mode: "numeric" })}
+          <div className={cn(pair, "md:grid-cols-3")}>
+            {field("dailyPrice", f.dailyPrice, { mode: "numeric", onBlur: () => checkRequired("dailyPrice") })}
+            {field("deposit", f.deposit, { mode: "numeric" })}
+            {field("replacementValue", f.replacementValue, { mode: "numeric" })}
+          </div>
           <div className="flex flex-col gap-2">
             <Checkbox
               label={f.ownDiscounts}
@@ -360,11 +368,13 @@ export function ProductForm({ value, categories, brands, otherProducts, location
         t.sections.details,
         <>
           {field("description", f.description, { area: true, rows: 5 })}
-          {field("inBox", f.inBox, { help: f.inBoxHelp, area: true })}
-          {field("specs", f.specs, { help: f.specsHelp, area: true, rows: 6 })}
+          <div className={pair}>
+            {field("inBox", f.inBox, { help: f.inBoxHelp, area: true, rows: 6 })}
+            {field("specs", f.specs, { help: f.specsHelp, area: true, rows: 6 })}
+          </div>
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 font-medium">{f.shootTypes}</legend>
-            <div className="grid grid-cols-2 gap-x-3">
+            <div className="grid grid-cols-2 gap-x-3 md:grid-cols-3">
               {SHOOT.map((s) => (
                 <Checkbox
                   key={s}
@@ -399,6 +409,8 @@ export function ProductForm({ value, categories, brands, otherProducts, location
 
       {section(t.sections.units, <UnitsEditor units={units} setUnits={setUnits} locations={locations} disabled={pending} error={unitError} />)}
 
+      </div>
+      <div className="flex flex-col gap-4 max-md:contents md:sticky md:top-30">
       {section(
         t.sections.visibility,
         <>
@@ -419,9 +431,10 @@ export function ProductForm({ value, categories, brands, otherProducts, location
       )}
       {/* Main action stays at the bottom of the screen on phones */}
       <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-        <Button type="submit" size="lg" loading={pending} className="sm:w-auto">
+        <Button type="submit" size="lg" loading={pending} className="sm:max-md:w-auto">
           {v.id ? t.save : t.create}
         </Button>
+      </div>
       </div>
     </form>
   );

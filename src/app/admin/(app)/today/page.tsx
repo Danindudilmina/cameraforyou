@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Clock, Phone } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { cn, one } from "@/lib/cn";
+import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import { getMessages } from "@/i18n";
@@ -28,14 +29,17 @@ type Row = {
   pickup_at: string;
   return_at: string;
   is_demo: boolean;
-  customers: { full_name: string } | { full_name: string }[] | null;
+  customers: { full_name: string; phone: string } | { full_name: string; phone: string }[] | null;
   booking_items: Item[] | null;
 };
 
-type Line = { key: string; code: string; name: string; detail: string; warn?: string; tone?: "danger"; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
+type Line = { key: string; code: string; name: string; detail: string; /** Other things to do on the same booking. */ more?: string[]; phone?: string; warn?: string; /** "Needs you" mixes bookings at every step, so each one shows its status. */ booking?: { status: BookingStatus; returnAt: string }; href: string; button: string; demo: boolean; items?: string[]; packed?: { n: number; total: number }; place?: string };
 
 /** Lines that take the full width under the row on a phone. */
 const hasExtra = (l: Line) => Boolean(l.packed || l.warn || l.items);
+
+/** What comes first under "Needs you". */
+const URGENT = { overdue: 0, request: 1, missed: 2, back: 3, refund: 4, message: 5 };
 
 function gear(r: Row, withSerial = false): string[] {
   return (r.booking_items ?? []).map((i) => {
@@ -58,7 +62,7 @@ export default async function TodayPage() {
   const settings = await getBookingSettings();
   const graceMs = settings.graceHours * 3_600_000;
 
-  const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name), booking_items (id, unit_id, products (name), units (serial_number))";
+  const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name, phone), booking_items (id, unit_id, products (name), units (serial_number))";
   const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
     db.from("payments").select("id, amount, kind, bookings (code, status, return_at, is_demo, customers (full_name))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
@@ -67,20 +71,34 @@ export default async function TodayPage() {
   ]);
   // Review and slip checks have no date limit: load them separately so none is missed.
   const { data: waiting } = await db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review"]).gte("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(100);
-  const rows = [...((active ?? []) as Row[]), ...((waiting ?? []) as Row[])];
+  const { data: toCheck } = await db.from("bookings").select(sel).eq("status", "returned").order("return_at").limit(100);
+  const rows = [...((active ?? []) as Row[]), ...((waiting ?? []) as Row[]), ...((toCheck ?? []) as Row[])];
   const nextAffected = new Map((((blocked ?? []) as { booking_code: string; blocked_by: string }[])).map((x) => [x.booking_code, x.blocked_by]));
   const who = (r: { customers: Row["customers"] }) => one(r.customers)?.full_name ?? "";
 
-  const needs: Line[] = [];
+  // One row per booking: its most urgent job gives the button, the others are listed under it.
+  const byCode = new Map<string, { rank: number; line: Line }>();
+  const need = (rank: number, line: Line) => {
+    const had = byCode.get(line.code);
+    if (!had) return void byCode.set(line.code, { rank, line });
+    const [first, second] = rank < had.rank ? [line, had.line] : [had.line, line];
+    byCode.set(line.code, {
+      rank: Math.min(rank, had.rank),
+      line: { ...second, ...first, place: first.place ?? second.place, more: [...(first.more ?? []), second.detail, ...(second.more ?? [])] },
+    });
+  };
   for (const r of rows) {
     const base = { key: r.code, code: r.code, name: who(r), demo: r.is_demo, href: `/admin/bookings/${r.code}`, place: one(r.locations)?.name };
     const booking = { status: r.status as BookingStatus, returnAt: r.return_at };
-    if (r.status === "awaiting_review" && me.role === "owner") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, booking, button: a.open });
-    if (r.status === "payment_review") needs.push({ ...base, detail: `${formatDayTime(new Date(r.pickup_at))} · ${gear(r).join(", ")}`, booking, button: a.open });
+    const pickup = fill(a.toApprove, { when: formatDayTime(new Date(r.pickup_at)), gear: gear(r).join(", ") });
+    if (r.status === "awaiting_review" && me.role === "owner") need(URGENT.request, { ...base, detail: pickup, booking, button: a.open });
+    if (r.status === "payment_review") need(URGENT.request, { ...base, detail: pickup, booking, button: a.open });
+    if (r.status === "returned") need(URGENT.back, { ...base, detail: fill(a.backToCheck, { when: formatDayTime(new Date(r.return_at)) }), booking, href: `/admin/bookings/${r.code}/return`, button: a.checkGear });
     if (r.status === "picked_up" && new Date(r.return_at).getTime() + graceMs < now.getTime()) {
       const clash = nextAffected.get(r.code);
-      needs.push({
+      need(URGENT.overdue, {
         ...base,
+        phone: one(r.customers)?.phone,
         detail: fill(a.overdue, { when: formatDayTime(new Date(r.return_at)) }),
         warn: clash ? fill(a.nextAffected, { code: clash }) : undefined,
         booking,
@@ -89,18 +107,18 @@ export default async function TodayPage() {
       });
     }
     if (r.status === "confirmed" && new Date(r.pickup_at) < startToday) {
-      needs.push({ ...base, detail: fill(a.missedPickup, { when: formatDayTime(new Date(r.pickup_at)) }), tone: "danger", button: a.open });
+      need(URGENT.missed, { ...base, detail: fill(a.missedPickup, { when: formatDayTime(new Date(r.pickup_at)) }), booking, button: a.open });
     }
   }
   for (const p of owed ?? []) {
     const b = one(p.bookings);
     if (!b) continue;
-    needs.push({ key: p.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.moneyBack, { amount: formatRs(p.amount) }), href: `/admin/bookings/${b.code}#money`, button: a.markSent, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
+    need(URGENT.refund, { key: p.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.moneyBack, { amount: formatRs(p.amount) }), href: `/admin/bookings/${b.code}#money`, button: a.markSent, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
   }
   for (const x of ext ?? []) {
     const b = one(x.bookings);
     if (!b) continue;
-    needs.push({ key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
+    need(URGENT.request, { key: x.id, code: b.code, name: one(b.customers)?.full_name ?? "", demo: b.is_demo, detail: fill(a.extension, { when: formatDayTime(new Date(x.new_return_at)) }), href: `/admin/bookings/${b.code}#extension`, button: a.decide, booking: { status: b.status as BookingStatus, returnAt: b.return_at } });
   }
 
   // One-tap WhatsApp messages waiting to be sent (still needed for the booking's current step).
@@ -122,8 +140,10 @@ export default async function TodayPage() {
     waByBooking.set(b.code, g);
   }
   for (const [code, g] of waByBooking) {
-    needs.push({ key: `wa-${code}`, code, name: g.name, demo: g.demo, detail: `${a.whatsapp}: ${g.labels.join(" · ")}`, href: `/admin/bookings/${code}`, button: a.sendWhatsapp, booking: g.booking });
+    need(URGENT.message, { key: `wa-${code}`, code, name: g.name, demo: g.demo, detail: `${a.whatsapp}: ${g.labels.join(" · ")}`, href: `/admin/bookings/${code}`, button: a.sendWhatsapp, booking: g.booking });
   }
+
+  const needs = [...byCode.values()].sort((p, q) => p.rank - q.rank).map((n) => n.line);
 
   // Packed: items scanned in Prepare (the unit still on the booking).
   const soon = rows.filter((r) => r.status === "confirmed" && new Date(r.pickup_at) < startDayAfter);
@@ -181,8 +201,10 @@ export default async function TodayPage() {
               {s.lines.map((l) => (
                 // Text on the left; button on the right. The status is a small tag by the code on phones, and sits beside the button on wider screens.
                 // The name's link covers the whole row; the button sits above it.
-                <li key={l.key} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2.5 hover:bg-hover sm:py-2">
-                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-col gap-x-2 gap-y-0.5 self-end outline-offset-[-2px] after:absolute after:inset-0 sm:flex-row sm:flex-wrap sm:items-center">
+                <li key={l.key} className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 hover:bg-hover sm:py-2">
+                  {/* With large text there is no room side by side: the button then drops under the words. */}
+                  <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+                  <Link href={`/admin/bookings/${l.code}`} className="flex min-w-0 flex-col gap-x-2 gap-y-0.5 outline-offset-[-2px] after:absolute after:inset-0 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="font-semibold break-words">{l.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       <span className="tracking-wide whitespace-nowrap text-muted">{l.code}</span>
@@ -195,7 +217,14 @@ export default async function TodayPage() {
                       {l.demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold text-muted">DEMO</span>}
                     </span>
                   </Link>
-                  <div className={cn("col-start-2 row-span-2 row-start-1 flex items-center gap-3", hasExtra(l) && "sm:row-span-3")}>
+                    <span className="text-sm text-muted tabular">{l.detail}</span>
+                    {l.more?.map((m) => (
+                      <span key={m} className="text-sm text-muted">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:gap-3">
                     {l.booking && (
                       <span className="hidden sm:flex">
                         <BookingStatusLabel {...l.booking} graceHours={settings.graceHours} now={now} className="whitespace-nowrap" />
@@ -204,14 +233,17 @@ export default async function TodayPage() {
                     <ButtonLink href={l.href} variant="secondary" className="relative z-1 whitespace-nowrap">
                       {l.button}
                     </ButtonLink>
-                  </div>
-                  <div className="col-start-1 row-start-2 flex min-w-0 self-start">
-                    {l.tone === "danger" ? <StatusLabel tone="danger">{l.detail}</StatusLabel> : <span className="text-sm text-muted tabular">{l.detail}</span>}
+                    {l.phone && (
+                      <a href={`tel:${l.phone}`} aria-label={`${a.call} ${l.name}`} className="relative z-1 flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover sm:order-first">
+                        <Phone aria-hidden className="size-5" />
+                        {a.call}
+                      </a>
+                    )}
                   </div>
                   {hasExtra(l) && (
-                    <div className="col-span-2 row-start-3 flex min-w-0 flex-col gap-0.5 sm:col-span-1">
+                    <div className="flex min-w-0 basis-full flex-col gap-0.5">
                       {l.packed && (
-                        <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} className="self-start">
+                        <StatusLabel tone={l.packed.n === l.packed.total ? "success" : "neutral"} Icon={l.packed.n === l.packed.total ? undefined : Clock} className="self-start">
                           {l.packed.n === l.packed.total ? a.packed : fill(a.packedSome, l.packed)}
                         </StatusLabel>
                       )}

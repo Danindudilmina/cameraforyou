@@ -12,7 +12,7 @@ import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 import { launchChecks } from "@/lib/launch";
 import { getFeatures } from "@/lib/features";
 import { FeatureSwitches } from "./FeatureSwitches";
-import { Halves } from "@/components/admin/Halves";
+import { BackBar } from "@/components/admin/BackBar";
 
 // Private, per-person admin pages wait for the sign-in check, so they are allowed to block.
 export const instant = false;
@@ -41,38 +41,44 @@ export default async function SettingsPage() {
   }
   const confirmedCount = rows.filter((r) => r.confirmed).length;
 
+  const owner = session.role === "owner";
+  const features = await getFeatures();
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
-        <p className="text-muted">{t.intro}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusLabel tone={confirmedCount === rows.length ? "success" : "info"}>
-            {fill(t.confirmedCount, { n: confirmedCount, total: rows.length })}
-          </StatusLabel>
-        </div>
-        {confirmedCount < rows.length && <p className="text-sm">{t.launchBlocked}</p>}
-        {session.role !== "owner" && <p className="text-sm text-muted">{t.readOnly}</p>}
-        {/* Side by side, wrapping to a second line on a narrow phone. */}
-        {session.role === "owner" && (
-          <nav aria-label={t.title} className="mt-2 flex flex-wrap gap-2">
-            {[
-              { href: "/admin/settings/messages", label: getMessages().admin.messagesEditor.link, Icon: Mail },
-              { href: "/admin/settings/policies", label: getMessages().admin.policiesEditor.link, Icon: FileText },
-              { href: "/admin/settings/errors", label: getMessages().admin.errorsPage.link, Icon: TriangleAlert },
-            ].map(({ href, label, Icon }) => (
-              <ButtonLink key={href} href={href} variant="secondary">
-                <Icon aria-hidden className="size-5" />
-                {label}
-              </ButtonLink>
-            ))}
-          </nav>
-        )}
+        <StatusLabel tone={confirmedCount === rows.length ? "success" : "info"}>{fill(t.confirmedCount, { n: confirmedCount, total: rows.length })}</StatusLabel>
       </div>
-      <Halves side={session.role === "owner" ? <LaunchChecklist checks={await launchChecks()} /> : null}>
-        <FeatureSwitches features={await getFeatures()} canEdit={session.role === "owner"} />
-        <SettingsEditor rows={rows} places={places} canEdit={session.role === "owner"} />
-      </Halves>
+      <SettingsEditor
+        rows={rows}
+        places={places}
+        canEdit={owner}
+        deposits={features.deposits}
+        features={<FeatureSwitches features={features} canEdit={owner} />}
+        launch={owner ? <LaunchChecklist checks={await launchChecks()} /> : null}
+      />
+      <div className="flex flex-col gap-2 text-sm">
+        <p className="text-muted">{t.intro}</p>
+        {confirmedCount < rows.length && <p>{t.launchBlocked}</p>}
+        {!owner && <p className="text-muted">{t.readOnly}</p>}
+      </div>
+      {/* Side by side, wrapping to a second line on a narrow phone. The same pages are listed in More. */}
+      {owner && (
+        <nav aria-label={t.also} className="flex flex-wrap gap-2">
+          {[
+            { href: "/admin/settings/messages", label: getMessages().admin.messagesEditor.link, Icon: Mail },
+            { href: "/admin/settings/policies", label: getMessages().admin.policiesEditor.link, Icon: FileText },
+            { href: "/admin/settings/errors", label: getMessages().admin.errorsPage.link, Icon: TriangleAlert },
+          ].map(({ href, label, Icon }) => (
+            <ButtonLink key={href} href={href} variant="secondary">
+              <Icon aria-hidden className="size-5" />
+              {label}
+            </ButtonLink>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

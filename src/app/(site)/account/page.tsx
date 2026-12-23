@@ -63,7 +63,7 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">{a.saved}</h2>
-        <SavedList items={items} />
+        <SavedList items={items} limit={3} />
       </section>
 
       {mine.length > 0 && <ForgetPhone />}

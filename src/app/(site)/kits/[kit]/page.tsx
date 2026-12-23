@@ -12,7 +12,7 @@ import { rentalPrice } from "@/lib/pricing";
 import { chargedDays } from "@/lib/rental-days";
 import { pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { shortDayLabel } from "@/lib/dates";
-import { shortClockLabel } from "@/lib/catalogue/hours";
+import { clockLabel } from "@/lib/catalogue/hours";
 import { getAvailability, getChosenDates, getPublicSettings } from "@/lib/catalogue/data";
 import { getKits, kitFree, kitItemsDaily, type Kit } from "@/lib/catalogue/kits";
 import { getFeatures } from "@/lib/features";
@@ -59,16 +59,11 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-2 pb-10 sm:px-6 md:pt-6">
       <BackLink href="/kits" label={t.kits.title} className="self-start hover:bg-hover" />
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_1fr] md:gap-x-10">
         <div className="flex min-w-0 flex-col gap-6">
           <KitPhotos kit={kit} size="lg" />
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl leading-tight font-bold md:text-4xl">{kit.name}</h1>
-            <p className="mt-1 text-xl tabular">
-              <span className="font-semibold">{formatRs(kit.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
-            </p>
-            {saves > 0 && <p className="text-muted tabular">{fill(t.kits.saves, { amount: formatRs(saves) })}</p>}
-          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6 max-md:order-3">
           {kit.isDemo && <p className="rounded-card border border-line bg-off-white p-3 text-sm">{t.site.demoNotice}</p>}
           {kit.description && <p className="max-w-[65ch] whitespace-pre-line">{kit.description}</p>}
           <section className="flex flex-col gap-2">
@@ -77,11 +72,20 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
             <KitContentsList kit={kit} />
           </section>
         </div>
-        <aside className="md:row-start-1 md:col-start-2">
-          <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 md:sticky md:top-20">
-            <Suspense fallback={<div className="h-48 animate-pulse rounded-card bg-off-white motion-reduce:animate-none" aria-hidden />}>
-              <KitBookingPanel kit={kit} />
-            </Suspense>
+        <aside className="md:col-start-2 md:row-span-2 md:row-start-1">
+          <div className="flex flex-col gap-4 md:sticky md:top-20">
+            <div className="flex flex-col gap-1">
+              <h1 className="text-3xl leading-tight font-bold">{kit.name}</h1>
+              <p className="mt-1 text-xl tabular">
+                <span className="font-semibold">{formatRs(kit.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
+              </p>
+              {saves > 0 && <p className="text-muted tabular">{fill(t.kits.saves, { amount: formatRs(saves) })}</p>}
+            </div>
+            <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
+              <Suspense fallback={<div className="h-48 animate-pulse rounded-card bg-off-white motion-reduce:animate-none" aria-hidden />}>
+                <KitBookingPanel kit={kit} />
+              </Suspense>
+            </div>
           </div>
         </aside>
       </div>
@@ -133,8 +137,8 @@ async function KitBookingPanel({ kit }: { kit: Kit }) {
   const days = chargedDays(pickupAt(dates), returnAt(dates), settings.graceHours);
   const price = rentalPrice(kit.dailyPrice, days, kit.discountTiers ?? settings.discounts);
   const daysLabel = plural(t.common.days, days);
-  const fromText = `${shortDayLabel(dates.start)} ${shortClockLabel(dates.pickupMinutes)}`;
-  const toText = `${shortDayLabel(dates.end)} ${shortClockLabel(dates.returnMinutes)}`;
+  const fromText = `${shortDayLabel(dates.start)} ${clockLabel(dates.pickupMinutes)}`;
+  const toText = `${shortDayLabel(dates.end)} ${clockLabel(dates.returnMinutes)}`;
 
   return (
     <>

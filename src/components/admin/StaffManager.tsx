@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleAlert, CircleCheck, Copy } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Copy, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -10,7 +10,6 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { formatDayTime } from "@/lib/format";
 import { addStaff, newSetupLink, removeStaff, type StaffState } from "@/app/admin/(app)/staff/actions";
-import { halvesClass } from "@/components/admin/Halves";
 
 export type StaffRow = { id: string; name: string; email: string; role: "owner" | "staff"; lastSignIn: string | null; ready: boolean };
 
@@ -56,7 +55,7 @@ function Person({ row }: { row: StaffRow }) {
           <span className="text-sm text-muted">{row.lastSignIn ? fill(t.lastSignIn, { when: formatDayTime(new Date(row.lastSignIn)) }) : t.neverSignedIn}</span>
         </span>
         <span className="flex flex-wrap gap-2">
-          <StatusLabel tone="neutral">{row.role === "owner" ? t.roleOwner : t.roleStaff}</StatusLabel>
+          <StatusLabel tone="neutral" Icon={UserRound}>{row.role === "owner" ? t.roleOwner : t.roleStaff}</StatusLabel>
           {row.role === "staff" && <StatusLabel tone={row.ready ? "success" : "info"}>{row.ready ? t.ready : t.waiting}</StatusLabel>}
         </span>
       </div>
@@ -103,7 +102,7 @@ export function StaffManager({ rows }: { rows: StaffRow[] }) {
   const t = useMessages().admin.staff;
   const [state, action, pending] = useActionState<StaffState, FormData>(addStaff, null);
   return (
-    <div className={halvesClass}>
+    <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <ul className="flex min-w-0 flex-col gap-3">
         {rows.map((r) => (
           <Person key={r.id} row={r} />

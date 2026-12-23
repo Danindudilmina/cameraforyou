@@ -63,9 +63,10 @@ export function formatTime(date: Date, style: "full" | "compact" = "full"): stri
   return `${h12}:${mm} ${suffix}`;
 }
 
-/** "Sat 19 Dec 9am" */
+/** "Sat 19 Dec 9:00 am". Midnight says so: "12:00 am" alone is easy to read as noon. */
 export function formatDayTime(date: Date): string {
-  return `${formatDay(date)} ${formatTime(date, "compact")}`;
+  const time = formatTime(date);
+  return `${formatDay(date)} ${time}${time === "12:00 am" ? " (midnight)" : ""}`;
 }
 
 /** Calendar day in Colombo as "YYYY-MM-DD". */

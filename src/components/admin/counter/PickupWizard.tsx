@@ -17,7 +17,7 @@ import { addGearByScan, scanForBooking, swapScannedUnit } from "@/app/admin/(app
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
-import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
+import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 import { PickupIdPhotos } from "./PickupIdPhotos";
 
@@ -36,6 +36,7 @@ export type PickupProps = {
   scannedIds: string[];
   /** Opened from the Scan screen with this item's code: scan it straight away. */
   initialScan: string | null;
+  summary: Summary;
 };
 
 type State = {
@@ -137,6 +138,7 @@ export function PickupWizard(p: PickupProps) {
     }
   };
   const onCode = async (raw: string, method: "camera" | "typed") => {
+    setError(null);
     if (adding) return onAdd(raw, method);
     const key = newId();
     const r = await queue.submit(raw, method);
@@ -246,6 +248,8 @@ export function PickupWizard(p: PickupProps) {
       nextLabel={s.step === STEPS.length - 1 ? c.finishPickup : c.next}
       busy={busy}
       error={error}
+      note={s.step === 1 ? fill(sc.scannedOf, { n: scannedCount, total: p.items.length }) : undefined}
+      summary={p.summary}
     >
       {!online && <OfflineNotice forceShow />}
 
@@ -290,7 +294,10 @@ export function PickupWizard(p: PickupProps) {
           ) : (
             <p className="text-lg">{sc.itemsIntro}</p>
           )}
-          <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} />
+          <p className="text-xl font-bold tabular max-md:sr-only" aria-live="polite">
+            {fill(sc.scannedOf, { n: scannedCount, total: p.items.length })}
+          </p>
+          <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} goodKey={shown?.tone === "good" ? shown.key : null} />
           <WaitingNote n={queue.pending} />
           <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose>
             {swap && (
@@ -299,9 +306,6 @@ export function PickupWizard(p: PickupProps) {
               </Button>
             )}
           </ScanSheet>
-          <p className="text-xl font-bold tabular" aria-live="polite">
-            {fill(sc.scannedOf, { n: scannedCount, total: p.items.length })}
-          </p>
           {p.items.map((i) => (
             <section key={i.id} className={cn("flex flex-col gap-2 rounded-card border bg-surface p-3", itemDone(i) ? "border-success" : "border-line")}>
               <div className="flex items-start justify-between gap-3">
@@ -413,7 +417,7 @@ export function PickupWizard(p: PickupProps) {
         <>
           <p className="text-lg">{c.signIntro}</p>
           {p.terms.draft && <p className="font-semibold text-danger">{c.draftTerms}</p>}
-          <section className="flex max-h-80 flex-col gap-2 overflow-y-auto rounded-card border border-line bg-surface p-4">
+          <section className="flex max-h-56 flex-col gap-2 overflow-y-auto md:max-h-80 rounded-card border border-line bg-surface p-4">
             <h2 className="font-semibold">{fill(c.termsVersion, { v: p.terms.version })}</h2>
             <Markdown source={p.terms.body} />
           </section>

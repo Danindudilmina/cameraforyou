@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert, CircleCheck, ScanLine } from "lucide-react";
+import { CircleCheck, ScanLine } from "lucide-react";
 import { Checkbox, TextField } from "@/components/ui/Field";
 import { DateTimeField } from "@/components/ui/DatePickers";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
@@ -16,7 +16,7 @@ import { scanForBooking } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
-import { WizardFrame, useOnline } from "./parts";
+import { WizardFrame, useOnline, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 
 /*
@@ -34,6 +34,9 @@ export type CheckInProps = {
   scanned: { id: string; at: string }[];
   isOwner: boolean;
   initialScan: string | null;
+  /** False while deposits are off for this booking: the later step is then called Payment. */
+  hasDeposit: boolean;
+  summary: Summary;
 };
 
 type State = {
@@ -44,7 +47,7 @@ type State = {
   time: { on: boolean; at: string; reason: string };
 };
 
-const STEPS = ["checkIn", "photos", "charges", "deposit", "units"];
+const steps = (hasDeposit: boolean) => ["checkIn", "photos", "charges", hasDeposit ? "deposit" : "payment", "units"];
 
 /** Value for a datetime-local field in Colombo time. */
 function localValue(d: Date) {
@@ -96,6 +99,7 @@ export function CheckInWizard(p: CheckInProps) {
   };
   const queue = useScanQueue(`cfy_return_scans_${p.code}`, (x) => scanForBooking(p.code, "return", x), (r, x) => onReply(r, x.clientId));
   const onCode = async (raw: string, method: "camera" | "typed") => {
+    setError(null);
     const k = newId();
     const r = await queue.submit(raw, method);
     if (r) return onReply(r, k);
@@ -140,27 +144,29 @@ export function CheckInWizard(p: CheckInProps) {
     <WizardFrame
       title={c.returnTitle}
       code={p.code}
-      steps={STEPS}
+      steps={steps(p.hasDeposit)}
       current={0}
       back={null}
       next={() => void finish()}
-      nextLabel={missing.length ? sc.finishPart : c.finishReturn}
+      nextLabel={missing.length && missing.length < out.length ? fill(sc.finishPart, { n: missing.length }) : c.finishReturn}
       busy={busy}
       error={error}
+      note={fill(sc.backOf, { n: backCount, total: p.items.length })}
+      summary={p.summary}
     >
       {!online && <OfflineNotice forceShow />}
       <div className="flex flex-col gap-4">
         <p className="text-lg">{sc.returnIntro}</p>
-        <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} />
-        <WaitingNote n={queue.pending} />
-        <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose />
-        <p className="text-xl font-bold tabular" aria-live="polite">
+        <p className="text-xl font-bold tabular max-md:sr-only" aria-live="polite">
           {fill(sc.backOf, { n: backCount, total: p.items.length })}
         </p>
+        <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} goodKey={shown?.tone === "good" ? shown.key : null} />
+        <WaitingNote n={queue.pending} />
+        <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose />
         {missing.length > 0 && (
-          <p className="flex items-start gap-2 font-medium text-danger">
-            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-            {fill(sc.missingList, { list: missing.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
+          <p className="flex items-start gap-2 text-muted">
+            <ScanLine aria-hidden className="mt-0.5 size-5 shrink-0" />
+            {fill(sc.stillToScan, { list: missing.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
           </p>
         )}
 

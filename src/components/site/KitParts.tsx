@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleX, Package } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
@@ -14,14 +14,18 @@ export const kitHref = (k: Pick<Kit, "slug">) => `/kits/${k.slug}`;
 
 /** Small photos of what is inside (up to three). */
 export function KitPhotos({ kit, size = "md" }: { kit: Kit; size?: "md" | "lg" }) {
-  const shown = kit.items.filter((i) => i.product.images[0]).slice(0, 3);
-  if (!shown.length) return null;
+  // Gear without a photo shows its name, so there is never a gap.
+  const shown = kit.items.slice(0, 3);
   return (
     <div className={size === "lg" ? "grid grid-cols-3 gap-2" : "grid grid-cols-3 gap-1"}>
       {shown.map((i) => (
         <div key={i.product.id} className="aspect-square overflow-hidden rounded-card border border-line bg-white">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={i.product.images[0].src} srcSet={i.product.images[0].srcSet} sizes={size === "lg" ? "33vw" : "120px"} alt="" className="size-full object-contain" loading="lazy" />
+          {i.product.images[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={i.product.images[0].src} srcSet={i.product.images[0].srcSet} sizes={size === "lg" ? "33vw" : "120px"} alt="" className="size-full object-contain" loading="lazy" />
+          ) : (
+            <span aria-hidden className="flex size-full items-center justify-center overflow-hidden bg-off-white p-1 text-center text-xs font-medium text-muted">{i.product.name}</span>
+          )}
         </div>
       ))}
     </div>
@@ -64,7 +68,7 @@ export async function KitGrid({ kits }: { kits: Kit[] }) {
                   <>
                     <p className="tabular">
                       <span className="font-semibold">{formatRs(total!)}</span>{" "}
-                      <span className="text-sm text-muted">{fill(t.common.forDays, { days: plural(t.common.days, days) })}</span>
+                      <span className="text-sm whitespace-nowrap text-muted">{fill(t.common.forDays, { days: plural(t.common.days, days) })}</span>
                     </p>
                     <p className="flex items-center gap-1.5 text-sm font-medium text-success">
                       <CircleCheck aria-hidden className="size-4" />
@@ -97,11 +101,15 @@ export function KitContentsList({ kit }: { kit: Kit }) {
       {kit.items.map((i) => (
         <li key={i.product.id}>
           <Link href={productHref(i.product)} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover">
-            {i.product.images[0] && (
+            {i.product.images[0] ? (
               <div className="size-12 shrink-0 overflow-hidden rounded-card border border-line bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={i.product.images[0].src} alt="" className="size-full object-contain" loading="lazy" />
               </div>
+            ) : (
+              <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-card border border-line bg-off-white text-muted">
+                <Package className="size-5" />
+              </span>
             )}
             <span className="min-w-0 flex-1 font-medium break-words">{i.product.name}</span>
             <span className="shrink-0 text-muted tabular">{fill(t.kits.qty, { n: i.qty })}</span>

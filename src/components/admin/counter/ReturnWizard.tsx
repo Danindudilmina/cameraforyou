@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { settleDeposit, type Charge } from "@/lib/booking/counter";
 import { clearState, photoStore, savedState, saveState } from "@/lib/client/photo-store";
 import { finishReturn } from "@/app/admin/(app)/bookings/counter-actions";
-import { PhotoTaker, WizardFrame, uploadKept, useOnline, type Shot } from "./parts";
+import { PhotoTaker, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 
 type Item = { id: string; name: string; serial: string | null; inBox: string[]; pickupPhotos: string[]; lost: boolean };
@@ -23,6 +23,9 @@ export type ReturnProps = {
   code: string;
   items: Item[];
   quote: { lateFee: number; lateDays: number; hoursLate: number; rentalOwed: number; depositHeld: number };
+  /** False while deposits are off for this booking: the step is then called Payment. */
+  hasDeposit: boolean;
+  summary: Summary;
 };
 
 type Damage = { key: string; itemId: string; what: string; charge: string };
@@ -38,9 +41,10 @@ type State = {
 };
 
 /** Part B steps 2 to 6. Step 1 (items back) is the check-in screen before this. */
-const STEPS = ["checkIn", "photos", "charges", "deposit", "units"];
+const stepsFor = (hasDeposit: boolean) => ["checkIn", "photos", "charges", hasDeposit ? "deposit" : "payment", "units"];
 
 export function ReturnWizard(p: ReturnProps) {
+  const STEPS = stepsFor(p.hasDeposit);
   const t = useMessages().admin;
   const c = t.counter;
   const router = useRouter();
@@ -141,9 +145,10 @@ export function ReturnWizard(p: ReturnProps) {
       current={s.step}
       back={s.step > 1 ? () => go(s.step - 1) : null}
       next={next}
-      nextLabel={s.step === STEPS.length - 1 ? t.scan.finishInspect : c.next}
+      nextLabel={s.step === STEPS.length - 1 ? (p.hasDeposit ? t.scan.finishInspect : t.scan.finishInspectPlain) : c.next}
       busy={busy}
       error={error}
+      summary={p.summary}
     >
       {!online && <OfflineNotice forceShow />}
 
@@ -221,7 +226,7 @@ export function ReturnWizard(p: ReturnProps) {
                 <TextField label={c.damageCharge} inputMode="numeric" value={d.charge} onChange={(e) => set({ damages: s.damages.map((x, m) => (m === n ? { ...x, charge: e.currentTarget.value.replace(/\D/g, "") } : x)) })} />
                 <Button variant="danger" className="self-start" onClick={() => set({ damages: s.damages.filter((_, m) => m !== n) })}>
                   <Trash2 aria-hidden className="size-5" />
-                  {c.damage}
+                  {c.removeDamage}
                 </Button>
               </div>
             ))}
@@ -236,7 +241,7 @@ export function ReturnWizard(p: ReturnProps) {
       {s.step === 3 && (
         <>
           {/* No deposit held (deposits switched off): only the charges, if any. */}
-          <p className="text-lg">{p.quote.depositHeld > 0 ? c.depositIntro : c.noDepositIntro}</p>
+          <p className="text-lg">{p.quote.depositHeld > 0 ? c.depositIntro : settle.customerPays > 0 ? c.noDepositIntro : c.nothingToPay}</p>
           <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
             {p.quote.depositHeld > 0 && row(c.depositHeld, p.quote.depositHeld)}
             {row(c.charges, settle.charged)}

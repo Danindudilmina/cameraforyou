@@ -150,19 +150,20 @@ export function MyDetails() {
         </p>
       )}
       <dl className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
+        {/* Only what this phone knows. "Not given" would look as if we had lost their details. */}
         {[
-          [t.name, saved.fullName || "–"],
-          [t.phone, saved.phone ? (normalizePhone(saved.phone) ? displayPhone(normalizePhone(saved.phone)!) : saved.phone) : "–"],
-          [t.email, saved.email || t.noEmail],
-          [t.whatsappShort, saved.whatsapp ? t.yes : t.no],
-        ].map(([k, v]) => (
+          [t.name, saved.fullName],
+          [t.phone, saved.phone && (normalizePhone(saved.phone) ? displayPhone(normalizePhone(saved.phone)!) : saved.phone)],
+          [t.email, saved.email],
+          [t.whatsappShort, saved.fullName && saved.email ? (saved.whatsapp ? t.yes : t.no) : ""],
+        ].filter(([, v]) => v).map(([k, v]) => (
           <div key={k} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
             <dt className="text-muted">{k}</dt>
             <dd className="font-medium break-all tabular">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted">{t.onThisPhone}</p>
+      <p className="text-sm text-muted">{saved.fullName && saved.email ? t.onThisPhone : t.partial}</p>
       <Button variant="secondary" className="self-start" onClick={() => (setForm(saved), setJustSaved(false))}>
         {t.edit}
       </Button>

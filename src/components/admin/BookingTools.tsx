@@ -59,10 +59,13 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
   const { pending, run, err } = useRun();
   const [declining, setDeclining] = useState(false);
   const [why, setWhy] = useState("");
+  const router = useRouter();
+  const told = (done: string) => router.replace(`/admin/bookings/${code}?done=${done}`);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        <Button loading={pending && !declining} onClick={() => run(() => decideExtension(code, requestId, true, ""))}>
+        {/* Outlined: the page's one magenta button is the main action at the top. */}
+        <Button variant="secondary" loading={pending && !declining} onClick={() => run(() => decideExtension(code, requestId, true, ""), () => told("extended"))}>
           {x.approve}
         </Button>
         <Button variant="secondary" onClick={() => setDeclining(!declining)}>
@@ -72,7 +75,7 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
       {declining && (
         <div className="flex flex-col gap-2">
           <TextField label={x.declineReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
-          <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => decideExtension(code, requestId, false, why))}>
+          <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => decideExtension(code, requestId, false, why), () => told("notextended"))}>
             {x.decline}
           </Button>
         </div>
@@ -84,9 +87,18 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
 
 export function SwapUnit({ code, itemId, options }: { code: string; itemId: string; options: { id: string; label: string }[] }) {
   const x = useMessages().admin.extra;
+  const back = useMessages().admin.counter.back;
   const { pending, run, err } = useRun();
+  const [open, setOpen] = useState(false);
   const [to, setTo] = useState(options[0]?.id ?? "");
   if (!options.length) return <p className="text-sm text-muted">{x.noOtherUnit}</p>;
+  // Closed until asked for, so nobody swaps a unit by accident.
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4">
+        {x.swap}
+      </button>
+    );
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
       {/* The list takes the spare width and cuts long names short; the button keeps its one line. */}
@@ -99,9 +111,14 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
           ))}
         </SelectField>
       </div>
-      <Button variant="secondary" className="shrink-0 whitespace-nowrap" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to))}>
-        {x.swap}
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="secondary" className="shrink-0 whitespace-nowrap" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to), () => setOpen(false))}>
+          {x.swap}
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          {back}
+        </Button>
+      </div>
       {err}
     </div>
   );
@@ -155,7 +172,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
       {preview && <p className="font-medium">{preview}</p>}
       <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
       <div className="flex flex-wrap gap-2">
-        <Button loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
+        <Button variant="secondary" loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
           {x.saveDates}
         </Button>
         <Button variant="secondary" onClick={() => setOpen(false)}>
@@ -183,7 +200,7 @@ export function DiscountForm({ code }: { code: string }) {
     <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
       <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
       <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
-      <Button className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
+      <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
         {x.saveDiscount}
       </Button>
       {err}

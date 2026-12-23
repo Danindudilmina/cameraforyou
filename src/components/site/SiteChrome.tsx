@@ -23,8 +23,10 @@ import { WhatsAppIcon } from "@/components/layout/icons";
 const FOCUSED = /^\/checkout/;
 /** Product and kit pages always end in an action bar: the nav stays away while they load. */
 const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$/;
-/** Checkout is a focused form: no floating button over the fields (WhatsApp stays in the menu and footer). */
-const NO_WA_BUTTON = /^\/checkout/;
+/** No floating button over the checkout fields, or on a booking page (it has its own WhatsApp button). WhatsApp stays in the menu and footer. */
+const NO_WA_BUTTON = /^\/(checkout|booking\/)/;
+/** On a phone it sat on the prices and Select buttons of these lists. */
+const NO_WA_ON_PHONE = /^\/(gear|kits|cart|saved)/;
 
 export function SiteChrome({
   hoursLabel,
@@ -60,9 +62,9 @@ export function SiteChrome({
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div className={cn("flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
+      <div data-focused={FOCUSED.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
-      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar"} />}
+      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar" || NO_WA_ON_PHONE.test(pathname)} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
@@ -94,7 +96,7 @@ function WhatsAppButton({ raised, besideBar }: { raised: boolean; besideBar: boo
 
 function HeaderDates() {
   const t = useMessages();
-  const { dates, openDates } = useDates();
+  const { dates, place, places, openDates } = useDates();
   return (
     <button
       type="button"
@@ -102,7 +104,10 @@ function HeaderDates() {
       className="flex h-11 items-center gap-2 rounded-card border border-white/30 px-3 text-sm font-medium whitespace-nowrap text-white hover:bg-white/10"
     >
       <CalendarDays aria-hidden className="size-5" />
-      {dates ? <DatesSummary dates={dates} short /> : t.site.datesChoose}
+      <span>
+        {places.length > 1 && <span>{place.name} · </span>}
+        {dates ? <DatesSummary dates={dates} short /> : t.site.datesChoose}
+      </span>
     </button>
   );
 }

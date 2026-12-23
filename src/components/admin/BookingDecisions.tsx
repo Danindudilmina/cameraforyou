@@ -20,24 +20,27 @@ type Props = {
 
 export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }: Props) {
   const a = useMessages().admin.bookings;
+  const back = useMessages().admin.counter.back;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<null | "reject" | "rejectSlip" | "cancel">(null);
+  const [mode, setMode] = useState<null | "reject" | "rejectSlip">(null);
   const [why, setWhy] = useState("");
   const [idProblem, setIdProblem] = useState(false);
 
   // The gear could not be reserved, so staff must decide. Any other slip already counts as paid.
   const waiting = status === "payment_review";
+  const picture = Boolean(waiting && slip?.url && !slip.isPdf);
 
-  const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
+  // The green message at the top of the page says what happened, as after a pickup.
+  const run = (done: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
     setError(null);
     start(async () => {
       const r = await fn();
       if (!r.ok) return setError(r.error ?? "");
       setMode(null);
       setWhy("");
-      router.refresh();
+      router.replace(`/admin/bookings/${code}?done=${done}`);
     });
   };
 
@@ -53,15 +56,18 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
           {confirm}
         </Button>
         <Button variant="secondary" onClick={() => setMode(null)}>
-          ✕
+          {back}
         </Button>
       </div>
     </div>
   );
 
+  const review = status === "awaiting_review" && isOwner;
+  if (!review && !slip) return null;
+
   return (
     <div className="flex flex-col gap-5">
-      {status === "awaiting_review" && isOwner && (
+      {review && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
           <h2 className="text-xl font-bold">
             {a.idTitle}
@@ -85,11 +91,11 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
               </div>
             </>
           )}
-          <Button size="lg" loading={pending && mode === null} onClick={() => run(() => approveId(code))}>
+          <Button size="lg" loading={pending && mode === null} onClick={() => run("approved", () => approveId(code))}>
             {a.approveId}
           </Button>
           {mode === "reject" ? (
-            reasonBox(a.rejectReason, a.rejectConfirm, () => run(() => rejectBooking(code, why, idProblem)), <Checkbox label={a.rejectIdProblem} checked={idProblem} onChange={(e) => setIdProblem(e.target.checked)} />)
+            reasonBox(a.rejectReason, a.rejectConfirm, () => run("rejected", () => rejectBooking(code, why, idProblem)), <Checkbox label={a.rejectIdProblem} checked={idProblem} onChange={(e) => setIdProblem(e.target.checked)} />)
           ) : (
             <Button variant="secondary" onClick={() => setMode("reject")}>
               {a.reject}
@@ -99,49 +105,89 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
       )}
 
       {slip && (
-        <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+        <section className={cn("flex flex-col gap-3 rounded-card border border-line bg-surface p-4", picture && "md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-5")}>
+          {/* The picture sits beside the amount and the buttons; tap it to see it full size. */}
+          {picture && (
+            <a href={slip.url!} target="_blank" rel="noreferrer" aria-label={a.enlarge} className="max-md:order-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={slip.url!} alt={a.slipTitle} className="max-h-[420px] w-full rounded border border-line bg-off-white object-contain" referrerPolicy="no-referrer" />
+            </a>
+          )}
+          <div className="flex min-w-0 flex-col gap-3 max-md:contents">
           <h2 className="text-xl font-bold">{a.slipTitle}</h2>
           <p>{fill(a.slipFor, { amount: slip.amount })}</p>
           <p className="text-muted">{waiting ? a.slipWaiting : status === "cancelled" ? a.slipCancelled : a.slipPaid}</p>
-          {slip.url &&
-            (waiting && !slip.isPdf ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={slip.url} alt={a.slipTitle} className="w-full rounded border border-line bg-off-white object-contain" referrerPolicy="no-referrer" />
-            ) : (
-              <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-                {a.openSlip}
-              </a>
-            ))}
-          {waiting && <p className="text-sm text-muted">{a.idNote}</p>}
+          {slip.url && (
+            <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center self-start font-medium underline underline-offset-4 max-md:order-2">
+              {picture ? a.enlarge : a.openSlip}
+            </a>
+          )}
+          {waiting && <p className="text-sm text-muted max-md:order-2">{a.idNote}</p>}
           {waiting && (
-            <Button size="lg" loading={pending && mode === null} onClick={() => run(() => approveSlip(code))}>
+            <Button size="lg" className="max-md:order-3" loading={pending && mode === null} onClick={() => run("slip", () => approveSlip(code))}>
               {a.approveSlip}
             </Button>
           )}
           {mode === "rejectSlip" ? (
-            reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run(() => rejectSlip(code, why)))
+            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, why)))}</div>
           ) : (
-            <Button variant="secondary" className="self-start" onClick={() => setMode("rejectSlip")}>
+            <Button variant="secondary" className="self-start max-md:order-3" onClick={() => setMode("rejectSlip")}>
               {a.rejectSlip}
             </Button>
           )}
+          </div>
         </section>
       )}
-
-      {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(status) &&
-        (mode === "cancel" ? (
-          reasonBox(a.cancelUsReason, a.cancelUsConfirm, () => run(() => cancelByUs(code, why)))
-        ) : (
-          <button type="button" onClick={() => setMode("cancel")} className="flex min-h-11 items-center self-start font-medium text-danger underline underline-offset-4">
-            {a.cancelUs}
-          </button>
-        ))}
 
       {error && (
         <p role="alert" className="font-medium text-danger">
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Cancel by the shop: last on the page, away from the everyday buttons. */
+export function CancelByUs({ code, paid }: { code: string; paid: boolean }) {
+  const a = useMessages().admin.bookings;
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-start font-medium text-danger underline underline-offset-4">
+        {a.cancelUs}
+      </button>
+    );
+  const confirm = () =>
+    start(async () => {
+      setError(null);
+      const r = await cancelByUs(code, why);
+      if (!r.ok) return setError(r.error);
+      router.replace(`/admin/bookings/${code}?done=cancelled`);
+    });
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-danger bg-surface p-4">
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">{a.cancelUsReason}</span>
+        <textarea rows={3} className={cn(inputClass, "py-2")} value={why} onChange={(e) => setWhy(e.target.value)} />
+      </label>
+      {error && (
+        <p role="alert" className="font-medium text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="danger" loading={pending} onClick={confirm}>
+          {paid ? a.cancelUsConfirm : a.cancelUsPlain}
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          {a.keepBooking}
+        </Button>
+      </div>
     </div>
   );
 }

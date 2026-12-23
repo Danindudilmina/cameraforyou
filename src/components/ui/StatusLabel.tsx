@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Clock, Info, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleMinus, Clock, Info, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Tone } from "@/lib/booking/status-look";
 
@@ -8,7 +8,7 @@ const tones: Record<Tone, { cls: string; Icon: typeof Info }> = {
   warning: { cls: "border-warning/30 bg-warning-tint text-warning", Icon: Clock },
   danger: { cls: "border-danger/30 bg-danger-tint text-danger", Icon: CircleAlert },
   info: { cls: "border-info/30 bg-info-tint text-info", Icon: Info },
-  neutral: { cls: "border-line bg-off-white text-ink", Icon: Clock },
+  neutral: { cls: "border-line bg-off-white text-ink", Icon: CircleMinus },
 };
 
 /** Status always has an icon and a word, never colour alone. "tag" is the small size that sits in a line of text. */

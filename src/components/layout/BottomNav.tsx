@@ -59,7 +59,8 @@ export function BottomNav({
         { href: "/saved", label: t.site.saved, Icon: SavedIcon },
       ];
   const isCurrent = (href: string) =>
-    href === "/" ? current === "/" : current.startsWith(href);
+    // A placed booking belongs to Booking, saved gear to Account.
+    href === "/" ? current === "/" : current.startsWith(href) || (href === "/cart" && current.startsWith("/booking/")) || (href === "/account" && withBooking && current === "/saved");
 
   return (
     <nav
@@ -75,7 +76,8 @@ export function BottomNav({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium",
+                  // Large text: grows a little, never wider than the screen.
+                  "flex h-full flex-col items-center justify-center gap-0.5 text-[length:min(0.75rem,15px)] leading-4 font-medium",
                   active ? "text-magenta" : "text-muted",
                 )}
               >

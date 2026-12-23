@@ -7,6 +7,9 @@ import { Checkbox, inputClass } from "@/components/ui/Field";
 import { DateField, TimeSelect } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
+import { FoldBox } from "@/components/ui/FoldBox";
+import { Switch } from "@/components/ui/Switch";
+import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { groupOrder, settingLayout, type Editor, type FieldDef, type SettingKey } from "@/lib/settings/definitions";
 import { saveSetting } from "./actions";
@@ -17,34 +20,54 @@ type Json = Record<string, unknown>;
 
 type PlaceName = { slug: string; name: string };
 
-export function SettingsEditor({ rows, places = [], canEdit }: { rows: SettingRow[]; places?: PlaceName[]; canEdit: boolean }) {
+export function SettingsEditor({ rows, places = [], canEdit, deposits, features, launch }: { rows: SettingRow[]; places?: PlaceName[]; canEdit: boolean; deposits: boolean; features: React.ReactNode; launch: React.ReactNode }) {
   const t = useMessages().admin.settings;
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const groups = groupOrder.filter((g) => settingLayout.some((s) => s.group === g && byKey.has(s.key)));
+  // While deposits are off, how they are paid is not asked (unless it still has to be confirmed before launch).
+  const shown = settingLayout.filter((s) => byKey.has(s.key) && (s.key !== "deposit_methods" || deposits || !byKey.get(s.key)!.confirmed));
+  const groups = groupOrder.map((g) => ({ g, items: shown.filter((s) => s.group === g) })).filter((x) => x.items.length);
+  /** A folded section opens first, then the page goes to it. */
+  const jump = (id: string) => (e: React.MouseEvent) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el.scrollIntoView({ block: "start" });
+    (el.querySelector("summary") ?? el).focus?.({ preventScroll: true });
+  };
+  const links = [
+    { id: "g-features", label: t.features.title },
+    ...(launch ? [{ id: "g-launch", label: t.launch }] : []),
+    ...groups.map(({ g }) => ({ id: `g-${g}`, label: t.groups[g] })),
+  ];
   return (
-    <div className="flex flex-col gap-6 md:gap-8">
+    <div className="flex flex-col gap-4">
       {/* Long page: jump straight to a section. Phones swipe the row and it stays on screen; wider, every button shows (a mouse can't swipe). */}
-      <nav aria-label={t.jumpTo} className="sticky top-14 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar sm:static sm:mx-0 sm:flex-wrap sm:px-0">
-        {groups.map((g) => (
-          <a key={g} href={`#g-${g}`} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
-            {t.groups[g]}
+      <nav aria-label={t.jumpTo} className="sticky top-[calc(108px+env(safe-area-inset-top))] z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar sm:static sm:mx-0 sm:flex-wrap sm:border-0 sm:px-0 sm:pt-0">
+        {links.map((l) => (
+          <a key={l.id} href={`#${l.id}`} onClick={jump(l.id)} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
+            {l.label}
           </a>
         ))}
       </nav>
-      {groupOrder.map((group) => {
-        const items = settingLayout.filter((s) => s.group === group && byKey.has(s.key));
-        if (!items.length) return null;
+      {features}
+      {launch}
+      {groups.map(({ g, items }) => {
+        const ok = items.filter((s) => byKey.get(s.key)!.confirmed).length;
         return (
-          <section key={group} id={`g-${group}`} aria-labelledby={`g-${group}-h`} className="flex scroll-mt-32 flex-col gap-4">
-            <h2 id={`g-${group}-h`} className="text-xl font-bold">
-              {t.groups[group]}
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2">
+          <FoldBox
+            key={g}
+            id={`g-${g}`}
+            className="scroll-mt-44 sm:scroll-mt-32"
+            title={<h2 className="text-lg font-bold">{t.groups[g]}</h2>}
+            note={`${items.map((s) => t.items[s.key].label).join(", ")} · ${ok === items.length ? t.allConfirmed : fill(t.someConfirmed, { n: ok, total: items.length })}`}
+          >
+            <div className="grid gap-4 md:grid-cols-2 md:items-start">
               {items.map((s) => (
                 <SettingCard key={s.key} row={byKey.get(s.key)!} editor={s.editor} places={places} canEdit={canEdit} />
               ))}
             </div>
-          </section>
+          </FoldBox>
         );
       })}
     </div>
@@ -146,7 +169,12 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
       return <NumberInput id={id} label="" unit={t.units[editor.unit]} value={value} onChange={onChange} hideLabel />;
 
     case "boolean":
-      return <Checkbox label={value ? "On" : "Off"} checked={Boolean(value)} onChange={(e) => onChange(e.currentTarget.checked)} />;
+      return (
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+          <span className="font-medium">{value ? t.features.on : t.features.off}</span>
+          <Switch on={Boolean(value)} onChange={onChange} />
+        </label>
+      );
 
     case "fixed":
       return null;

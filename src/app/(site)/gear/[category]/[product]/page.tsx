@@ -10,8 +10,9 @@ import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
 import { formatRs, colomboDateKey } from "@/lib/format";
 import { addDays, shortDayLabel } from "@/lib/dates";
-import { shortClockLabel } from "@/lib/catalogue/hours";
+import { clockLabel } from "@/lib/catalogue/hours";
 import { getAvailability, getBusyDays, getCatalogue, getChosenDates, getPublicSettings, priceFor, type ProductDetail } from "@/lib/catalogue/data";
+import { FoldBox } from "@/components/ui/FoldBox";
 import { ActionBar } from "@/components/layout/BottomNav";
 import { PriceLines } from "@/components/booking/PriceLines";
 import { AddToBooking } from "@/components/site/AddToBooking";
@@ -143,25 +144,30 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
         <div className="flex min-w-0 flex-col gap-6">
           <ProductGallery images={p.images} name={p.name} demo={p.isDemo ? t.common.demo : undefined} />
           <PhotoCredits images={p.images} />
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl leading-tight font-bold md:text-4xl">{p.name}</h1>
-            {p.summary && <p className="text-lg text-muted">{p.summary}</p>}
-            <p className="mt-1 text-xl tabular">
-              <span className="font-semibold">{formatRs(p.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
-            </p>
-          </div>
         </div>
 
-        {/* Booking panel: beside the photos on desktop, under the title on phones */}
+        {/* Name, price and booking panel: beside the photos on computers, under them on phones */}
         <aside className="md:row-span-2">
-          <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 md:sticky md:top-20">
-            <Suspense fallback={<div className="h-48 animate-pulse rounded-card bg-off-white motion-reduce:animate-none" aria-hidden />}>
-              <BookingPanel product={p} all={all} />
-            </Suspense>
+          <div className="flex flex-col gap-4 md:sticky md:top-20">
+            <div className="flex flex-col gap-1">
+              <h1 className="text-3xl leading-tight font-bold">{p.name}</h1>
+              {p.summary && <p className="text-lg text-muted">{p.summary}</p>}
+              <p className="mt-1 text-xl tabular">
+                <span className="font-semibold">{formatRs(p.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
+              </p>
+            </div>
+            <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
+              <Suspense fallback={<div className="h-48 animate-pulse rounded-card bg-off-white motion-reduce:animate-none" aria-hidden />}>
+                <BookingPanel product={p} />
+              </Suspense>
+            </div>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-8">
+          <Suspense fallback={null}>
+            <Similar product={p} all={all} />
+          </Suspense>
           {p.isDemo && <p className="rounded-card border border-line bg-off-white p-3 text-sm">{t.site.demoNotice}</p>}
           {p.description && <p className="max-w-[65ch] whitespace-pre-line">{p.description}</p>}
 
@@ -201,9 +207,8 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
                 ))}
               </dl>
               {specs.length > 6 && (
-                <details className="rounded-card border border-line bg-surface">
-                  <summary className="flex min-h-12 cursor-pointer items-center px-3 font-semibold">{t.product.allSpecs}</summary>
-                  <dl className="divide-y divide-line border-t border-line">
+                <FoldBox title={t.product.allSpecs}>
+                  <dl className="-m-4 divide-y divide-line">
                     {specs.slice(6).map(([k, v]) => (
                       <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2.5">
                         <dt className="text-muted">{k}</dt>
@@ -211,7 +216,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
                       </div>
                     ))}
                   </dl>
-                </details>
+                </FoldBox>
               )}
             </section>
           )}
@@ -226,13 +231,12 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
           )}
 
           {(p.damageInfo || p.replacementValue) && (
-            <details className="rounded-card border border-line bg-surface">
-              <summary className="flex min-h-12 cursor-pointer items-center px-3 font-semibold">{t.product.damage}</summary>
-              <div className="flex flex-col gap-2 border-t border-line p-3">
+            <FoldBox title={t.product.damage}>
+              <div className="flex flex-col gap-2">
                 {p.replacementValue ? <p className="font-medium tabular">{fill(t.product.replacement, { value: formatRs(p.replacementValue) })}</p> : null}
                 {p.damageInfo && <p className="whitespace-pre-line">{p.damageInfo}</p>}
               </div>
-            </details>
+            </FoldBox>
           )}
         </div>
       </div>
@@ -240,7 +244,24 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
   );
 }
 
-async function BookingPanel({ product: p, all }: { product: ProductDetail; all: ProductDetail[] }) {
+/** Free gear of the same kind, when this one is not free on the chosen dates. */
+async function Similar({ product: p, all }: { product: ProductDetail; all: ProductDetail[] }) {
+  const dates = await getChosenDates();
+  if (!dates) return null;
+  const availability = await getAvailability(dates);
+  const isFree = (id: string) => (availability.get(id)?.freeUnits ?? 0) > 0;
+  if (isFree(p.id)) return null;
+  const similar = all.filter((x) => x.id !== p.id && x.categorySlug === p.categorySlug && isFree(x.id)).slice(0, 3);
+  if (!similar.length) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold">{getMessages().product.similar}</h2>
+      <GearGrid products={similar} className="md:grid-cols-3" />
+    </section>
+  );
+}
+
+async function BookingPanel({ product: p }: { product: ProductDetail }) {
   const t = getMessages();
   const [dates, settings] = await Promise.all([getChosenDates(), getPublicSettings()]);
   const today = colomboDateKey(new Date());
@@ -283,8 +304,8 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
   const free = (a?.freeUnits ?? 0) > 0;
   const price = priceFor(p, dates, settings);
   const daysLabel = plural(t.common.days, price.days);
-  const fromText = `${shortDayLabel(dates.start)} ${shortClockLabel(dates.pickupMinutes)}`;
-  const toText = `${shortDayLabel(dates.end)} ${shortClockLabel(dates.returnMinutes)}`;
+  const fromText = `${shortDayLabel(dates.start)} ${clockLabel(dates.pickupMinutes)}`;
+  const toText = `${shortDayLabel(dates.end)} ${clockLabel(dates.returnMinutes)}`;
   const message = fill(t.product.whatsappMessageDates, {
     name: p.name,
     from: fromText,
@@ -292,7 +313,6 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
     days: daysLabel,
     link: pageUrl,
   });
-  const similar = free ? [] : all.filter((x) => x.id !== p.id && x.categorySlug === p.categorySlug && (availability.get(x.id)?.freeUnits ?? 0) > 0).slice(0, 3);
 
   return (
     <>
@@ -329,12 +349,6 @@ async function BookingPanel({ product: p, all }: { product: ProductDetail; all: 
             <AddToBooking productId={p.id} />
           </div>
         </>
-      )}
-      {!free && similar.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h2 className="font-semibold">{t.product.similar}</h2>
-          <GearGrid products={similar} className="grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-2" />
-        </div>
       )}
       <a href={whatsappLink(free ? message : fill(t.product.whatsappMessage, { name: p.name }))} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
         <WhatsAppIcon className="size-5" />

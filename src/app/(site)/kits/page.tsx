@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getMessages } from "@/i18n";
 import { getFeatures } from "@/lib/features";
 import { getKits } from "@/lib/catalogue/kits";
+import { DateBar } from "@/components/site/DateBar";
 import { KitGrid } from "@/components/site/KitParts";
 import { GearGridSkeleton } from "@/components/site/GearGrid";
 
@@ -18,6 +19,8 @@ export default async function KitsPage() {
   const [features, kits] = await Promise.all([getFeatures(), getKits()]);
   if (!features.kits || kits.length === 0) notFound();
   return (
+    <>
+    <DateBar />
     <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-6 pb-10 sm:px-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold">{t.title}</h1>
@@ -27,5 +30,6 @@ export default async function KitsPage() {
         <KitGrid kits={kits} />
       </Suspense>
     </div>
+    </>
   );
 }

@@ -39,6 +39,8 @@ export type CalParams = {
   span: number;
   place: string | null;
   busyOnly: boolean;
+  /** Phones list only gear with a booking that day; this adds the free gear too. */
+  showFree: boolean;
 };
 
 export type CalendarData = {
@@ -68,6 +70,7 @@ export function parseCalParams(sp: Record<string, string | string[] | undefined>
     span: typeof sp.span === "string" && /^\d{1,2}$/.test(sp.span) && Number(sp.span) >= 1 && Number(sp.span) <= MAX_SPAN ? Number(sp.span) : 7,
     place: typeof sp.place === "string" && /^[a-z-]{1,40}$/.test(sp.place) ? sp.place : null,
     busyOnly: sp.busy === "1",
+    showFree: sp.free === "1",
   };
 }
 

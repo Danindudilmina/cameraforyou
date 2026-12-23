@@ -34,7 +34,7 @@ describe("Colombo dates and times", () => {
     expect(formatDay(pickup)).toBe("Sat 19 Dec");
     expect(formatTime(pickup)).toBe("9:00 am");
     expect(formatTime(pickup, "compact")).toBe("9am");
-    expect(formatDayTime(pickup)).toBe("Sat 19 Dec 9am");
+    expect(formatDayTime(pickup)).toBe("Sat 19 Dec 9:00 am");
   });
 
   it("handles afternoon and half hours", () => {

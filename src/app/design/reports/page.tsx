@@ -14,7 +14,7 @@ export default async function ReportsPreviewPage({ searchParams }: PageProps<"/d
   const range = pickRange((await searchParams).months);
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col px-4 py-6">
-      <ReportsView r={await loadReports(range)} range={range} />
+      <ReportsView deposits r={await loadReports(range)} range={range} />
     </main>
   );
 }

@@ -28,6 +28,7 @@ export async function GearGrid({
   products,
   limit,
   phoneLimit,
+  completeRows = false,
   priorityCount = 0,
   keepOrder = false,
   selectable = false,
@@ -37,6 +38,8 @@ export async function GearGrid({
   limit?: number;
   /** Fewer cards on phones ("See all" leads to the rest). */
   phoneLimit?: number;
+  /** Wider screens: leave out the cards that would sit alone in a half-empty last row ("See all" leads to them). */
+  completeRows?: boolean;
   priorityCount?: number;
   /** Keep the given order (the catalogue already sorted it). */
   keepOrder?: boolean;
@@ -50,6 +53,8 @@ export async function GearGrid({
   const here = await forChosenPlace(products);
   const ordered = keepOrder ? here : sortProducts(here.map((p) => ({ product: p, score: 1 })), "recommended", availability) as ProductDetail[];
   const shown = limit ? ordered.slice(0, limit) : ordered;
+
+  const full = (cols: number) => (completeRows && shown.length > cols ? Math.floor(shown.length / cols) * cols : shown.length);
 
   return (
     <ul className={cn(gridClass, className)}>
@@ -67,7 +72,7 @@ export async function GearGrid({
           }
         }
         return (
-          <li key={p.id} className={cn("flex", phoneLimit !== undefined && i >= phoneLimit && "max-sm:hidden")}>
+          <li key={p.id} className={cn("flex", phoneLimit !== undefined && i >= phoneLimit && "max-sm:hidden", i >= full(3) && "sm:max-md:hidden", i >= full(4) && "md:hidden")}>
             <ProductCard
               href={productHref(p)}
               name={p.name}
@@ -78,7 +83,7 @@ export async function GearGrid({
               availability={card}
               isDemo={p.isDemo}
               action={selectable && card.kind === "available" ? <SelectGear id={p.id} name={p.name} /> : undefined}
-              labels={{ perDay: t.common.perDay, chooseDates: t.availability.chooseDates, forDays, notFree: t.availability.notFree, demo: t.common.demo }}
+              labels={{ perDay: t.common.perDay, forDays, notFree: t.availability.notFree, demo: t.common.demo }}
             />
           </li>
         );

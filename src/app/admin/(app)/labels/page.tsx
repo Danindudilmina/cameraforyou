@@ -25,7 +25,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   const asked = [sp.unit, sp.units].flatMap((v) => (typeof v === "string" ? v.split(",") : [])).filter((v) => /^[0-9a-f-]{36}$/.test(v));
   const { data } = await createAdminClient()
     .from("units")
-    .select("id, short_code, serial_number, label, is_demo, created_at, products (name)")
+    .select("id, short_code, serial_number, label, is_demo, created_at, products (name), locations!units_location_id_fkey (name)")
     .is("archived_at", null)
     .is("lost_at", null)
     .order("created_at", { ascending: false });
@@ -34,6 +34,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
     shortCode: u.short_code as string,
     name: one(u.products as unknown as { name: string } | null)?.name ?? "",
     detail: [u.label, u.serial_number].filter(Boolean).join(" · "),
+    place: one(u.locations as unknown as { name: string } | null)?.name ?? "",
     demo: Boolean(u.is_demo),
     createdAt: u.created_at as string,
   }));
@@ -44,7 +45,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   const recent = all.filter((u) => !isNew(u));
   const { final } = labelMode();
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 max-md:pb-16">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>

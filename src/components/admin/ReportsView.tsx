@@ -10,14 +10,15 @@ const monthName = (key: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`));
 
 /** The Reports screen (phone first: lists, not wide tables). */
-export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
+export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportRange; /** Off while deposits are off and none is held. */ deposits: boolean }) {
   const t = getMessages().admin.reports;
+  const used = r.use.filter((u) => u.rentals > 0);
   const csv = (kind: string) => `/admin/reports/csv?kind=${kind}&months=${range}`;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
-        <p className="text-muted">{t.intro}</p>
+        <p className="text-muted">{deposits ? t.intro : t.introPlain}</p>
         <nav aria-label={t.rangeLabel} className="grid grid-cols-3 gap-2 sm:flex">
           {REPORT_RANGES.map((n) => (
             <Link
@@ -36,11 +37,11 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
         {r.hasDemo && <p className="text-sm text-muted">{t.demoNote}</p>}
       </div>
 
-      <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+      <dl className={cn("grid grid-cols-2 gap-2 md:gap-3", deposits ? "md:grid-cols-4" : "max-md:*:first:col-span-2 md:grid-cols-3")}>
         <Tile label={t.tiles.income} value={formatRs(r.totals.income)} />
         <Tile label={t.tiles.bookings} value={String(r.totals.bookings)} />
         <Tile label={t.tiles.cancelled} value={String(r.totals.cancelled)} />
-        <Tile label={t.tiles.deposits} value={formatRs(r.totals.depositsHeld)} />
+        {deposits && <Tile label={t.tiles.deposits} value={formatRs(r.totals.depositsHeld)} />}
       </dl>
 
       <Section title={t.income.title} help={t.income.help} csvHref={csv("income")} csvLabel={t.csv}>
@@ -76,11 +77,11 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
       </Section>
 
       <Section title={t.gear.title} help={t.gear.help} csvHref={csv("gear")} csvLabel={t.csv}>
-        {r.use.length === 0 ? (
+        {used.length === 0 ? (
           <p className="text-muted">{t.gear.none}</p>
         ) : (
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-            {r.use.slice(0, 30).map((u) => (
+            {used.slice(0, 30).map((u) => (
               <li key={u.id} className="flex flex-col gap-0.5 px-3 py-2 md:px-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 font-semibold break-words">{u.product}</span>
@@ -125,6 +126,7 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
         </Section>
       )}
 
+      {deposits && (
       <Section title={t.deposits.title} help={t.deposits.help} csvHref={csv("deposits")} csvLabel={t.csv}>
         {r.deposits.length === 0 ? (
           <p className="text-muted">{t.deposits.none}</p>
@@ -144,6 +146,7 @@ export function ReportsView({ r, range }: { r: Reports; range: ReportRange }) {
           </ul>
         )}
       </Section>
+      )}
     </div>
   );
 }

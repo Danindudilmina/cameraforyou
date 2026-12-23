@@ -3,11 +3,13 @@ import { GearImport } from "@/components/admin/GearImport";
 import Link from "next/link";
 import { ChevronRight, Download, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/cn";
 import { productImageUrl } from "@/lib/supabase/public";
 import { formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
+import { SearchField } from "@/components/ui/SearchField";
 import { plural } from "@/i18n/fill";
 import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
@@ -71,6 +73,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
 
   return (
     <div className="flex flex-col gap-4">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} className="md:hidden" />
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
@@ -86,13 +89,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
 
       <form className="flex flex-col gap-2" role="search">
         <div className="flex gap-2">
-          <label htmlFor="admin-gear-q" className="sr-only">
-            {t.search}
-          </label>
-          <input id="admin-gear-q" name="q" type="search" defaultValue={q} placeholder={t.search} className={`${inputClass} min-w-0 flex-1`} />
-          <button type="submit" className="min-h-12 shrink-0 rounded-card border border-muted/70 bg-surface px-5 font-semibold hover:border-ink">
-            {t.filter.go}
-          </button>
+          <SearchField name="q" defaultValue={q} label={t.search} placeholder={t.search} submit={t.filter.go} />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <label className="min-w-0">

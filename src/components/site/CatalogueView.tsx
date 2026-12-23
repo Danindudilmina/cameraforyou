@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { whatsappLink } from "@/config/business";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { ChangePlaceButton } from "./ChangePlaceButton";
 import { getAvailability, getCatalogue, getChosenDates, getChosenPlace, forChosenPlace } from "@/lib/catalogue/data";
 import { applyFilters, filtersToSearch, parseFilters, sortProducts } from "@/lib/catalogue/search";
-import { inputClass } from "@/components/ui/styles";
+import { SearchField } from "@/components/ui/SearchField";
 import { ButtonLink } from "@/components/ui/Button";
 import { DateBar } from "./DateBar";
 import { CatalogueButtons, CatalogueSidebar, CatalogueSortSelect, type Facets } from "./CatalogueControls";
@@ -116,16 +116,14 @@ async function Results({ category, searchParams }: { category: string | null; se
     <div className="grid gap-6 md:grid-cols-[240px_1fr] md:gap-8">
       <CatalogueSidebar {...controls} />
       <div className="flex min-w-0 flex-col gap-3 md:gap-4">
-        <form role="search" action={base} className="flex gap-2">
-          <label htmlFor="gear-q" className="sr-only">
-            {t.site.searchLabel}
-          </label>
-          <input id="gear-q" name="q" type="search" enterKeyHint="search" defaultValue={filters.q ?? ""} placeholder={t.site.searchPlaceholder} className={cn(inputClass, "min-w-0 flex-1")} />
-          <button type="submit" aria-label={t.site.searchSubmit} className="flex size-12 shrink-0 items-center justify-center rounded-card border border-ink bg-surface">
-            <Search aria-hidden className="size-5" />
-          </button>
-        </form>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+        {/* Search, Filters and Sort share one row, so gear starts higher on the screen. */}
+        <div className="flex gap-2">
+          <form role="search" action={base} className="flex min-w-0 flex-1">
+            <SearchField name="q" label={t.site.searchLabel} submit={t.site.searchSubmit} defaultValue={filters.q ?? ""} placeholder={t.site.searchPlaceholder} />
+          </form>
+          <CatalogueButtons {...controls} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 md:min-h-11">
           <p aria-live="polite" className="text-muted">
             {filters.q ? `${fill(t.catalogue.searchFor, { q: filters.q })} · ` : ""}
             {plural(t.catalogue.results, sorted.length)}
@@ -136,11 +134,11 @@ async function Results({ category, searchParams }: { category: string | null; se
               {t.catalogue.clearSearch}
             </Link>
           )}
-          {/* Phones: count, Filters and Sort share one row, so gear starts higher on the screen. */}
-          <CatalogueButtons {...controls} />
           <CatalogueSortSelect {...controls} />
         </div>
 
+        {/* Said once above the list, not on every card. Phones and tablets have the dates bar for this. */}
+        {!dates && sorted.length > 0 && <p className="hidden text-muted lg:block">{t.availability.chooseDates}</p>}
         {hiddenNotFree > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
             {plural(t.catalogue.hiddenNotFree, hiddenNotFree)}

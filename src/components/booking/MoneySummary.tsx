@@ -6,7 +6,8 @@ import { PriceLines, type PriceLine } from "./PriceLines";
 
 export type MoneyAccount = { paid: number; checking: number; now: number; later: number; laterLabel: string; settled: boolean };
 
-function breakdownLines(b: Breakdown): PriceLine[] {
+/** `total`: left out when the amount to pay, just below, is the same number (it looked like two charges). */
+function breakdownLines(b: Breakdown, total: boolean): PriceLine[] {
   const t = getMessages();
   const lines: PriceLine[] = b.lines.map((l) => ({
     label: l.qty > 1 ? `${l.name} × ${l.qty}` : l.name,
@@ -15,7 +16,7 @@ function breakdownLines(b: Breakdown): PriceLine[] {
   }));
   if (b.longRental > 0) lines.push({ label: t.cart.discount, amount: -b.longRental });
   if (b.coupon && b.coupon.amount > 0) lines.push({ label: fill(t.cart.coupon, { code: b.coupon.code }), amount: -b.coupon.amount });
-  if (lines.length > 1) lines.push({ label: t.cart.total, amount: b.rentalFee, kind: "total" });
+  if (total && lines.length > 1) lines.push({ label: t.cart.total, amount: b.rentalFee, kind: "total" });
   return lines;
 }
 
@@ -63,7 +64,8 @@ export function MoneySummary({
   const left = Math.max(0, advance - paid);
   const payLater = !choosing && advance === 0 && paid === 0;
   const nowLabel = advance >= rentalFee ? t.cart.payNowAll : fill(t.cart.payNow, { percent: advancePercent });
-  const rentalLines: PriceLine[] = breakdown ? breakdownLines(breakdown) : coupon && coupon.amount > 0
+  const due = account ? (account.now > 0 ? account.now : account.later) : choosing || payLater ? rentalFee : left;
+  const rentalLines: PriceLine[] = breakdown ? breakdownLines(breakdown, due !== rentalFee) : coupon && coupon.amount > 0
     ? [
         { label: fill(t.cart.rental, { days: plural(t.common.days, days) }), amount: rentalFee + coupon.amount },
         { label: fill(t.cart.coupon, { code: coupon.code }), amount: -coupon.amount, kind: "sub" as const },

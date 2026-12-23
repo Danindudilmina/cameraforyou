@@ -15,7 +15,7 @@ import type { BookingStatus } from "@/lib/booking/service";
 import { STATUS_LOOK, statusKind, type StatusKind } from "@/lib/booking/status-look";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { UnitLabelTools } from "@/components/admin/UnitLabelTools";
-import { Halves } from "@/components/admin/Halves";
+import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Unit" };
@@ -68,9 +68,8 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
           </Link>
         )}
       </div>
-      <Halves
-        side={
-          <>
+      <div className="grid gap-6 md:grid-cols-2 md:items-start">
+          <div className="flex min-w-0 flex-col gap-5 order-2">
             <section className="flex flex-col gap-2">
               <h2 className="text-xl font-bold">{u.bookings}</h2>
               {rows.length === 0 ? (
@@ -83,9 +82,9 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
                         <span>
                           {one(x.b.customers)?.full_name} <span className="text-muted">{x.b.code}</span>
                         </span>
-                        <span className="text-sm text-muted tabular">
-                          {formatDayTime(new Date(x.b.pickup_at))} ·{" "}
-                          {t.bookings.status[x.b.status as keyof typeof t.bookings.status]}
+                        <span className="flex flex-wrap items-center gap-2 text-sm text-muted tabular">
+                          {formatDayTime(new Date(x.b.pickup_at))}
+                          <BookingStatusLabel status={x.b.status as BookingStatus} returnAt={x.b.return_at} graceHours={graceHours} now={now} size="tag" />
                         </span>
                       </Link>
                     </li>
@@ -113,9 +112,8 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
                 </ul>
               )}
             </section>
-          </>
-        }
-      >
+          </div>
+        <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap gap-2">
           {current ? (
             <StatusLabel {...STATUS_LOOK[current.kind]}>
@@ -164,7 +162,8 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
             </>
           )}
         </dl>
-      </Halves>
+        </div>
+      </div>
     </div>
   );
 }

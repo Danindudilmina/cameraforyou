@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { BackBar } from "@/components/admin/BackBar";
 import { getFeatures } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +33,7 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
 
   return (
     <div className="flex flex-col gap-4">
+      <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <ButtonLink href="/admin/coupons/new" className="sm:w-auto">

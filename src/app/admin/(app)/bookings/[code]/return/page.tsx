@@ -6,6 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { givenInBox, returnQuote } from "@/lib/booking/handover";
+import { handoverMoney } from "@/lib/booking/handover-money";
+import { formatDayTime } from "@/lib/format";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
 import { CheckInWizard } from "@/components/admin/counter/CheckInWizard";
 import { confirmedScans } from "@/lib/scan/service";
@@ -23,6 +25,14 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   const t = getMessages();
   // Accessories the customer didn't take at pickup aren't asked for back.
   const given = await givenInBox(b);
+  const summary = {
+    customer: b.customer.fullName,
+    place: b.location.name,
+    pickup: formatDayTime(new Date(b.pickupAt)),
+    ret: formatDayTime(new Date(b.returnAt)),
+    items: b.items.map((i) => (i.shortCode ? `${i.name} · ${i.shortCode}` : i.name)),
+    money: handoverMoney(b),
+  };
   if (b.status === "picked_up") {
     // Step 1: items back by scanning.
     const scans = await confirmedScans(b.id, "return");
@@ -38,6 +48,8 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
             return first ? [{ id: i.id, at: first.scanned_at }] : [];
           })}
         isOwner={me.role === "owner"}
+        hasDeposit={b.depositTotal > 0}
+        summary={summary}
         initialScan={typeof scan === "string" && scan.length <= 40 ? scan : null}
       />
     );
@@ -63,6 +75,8 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   return (
     <ReturnWizard
       code={b.code}
+      hasDeposit={b.depositTotal > 0}
+      summary={summary}
       items={b.items.map((i) => ({
         id: i.id,
         name: i.name,

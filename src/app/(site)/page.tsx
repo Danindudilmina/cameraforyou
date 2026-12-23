@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Aperture, BatteryCharging, Camera, Zap } from "lucide-react";
 import { getMessages } from "@/i18n";
@@ -11,7 +10,7 @@ import { CameraIcon } from "@/components/brand/Logo";
 import { HomeDatePanel } from "@/components/site/HomeDatePanel";
 import { ShootTypeRow } from "@/components/site/ShootTypeRow";
 import { GearGrid, GearGridSkeleton } from "@/components/site/GearGrid";
-import { forChosenPlace, getCatalogue, getPlaces, getPublicSettings, rulesFor, type ProductDetail } from "@/lib/catalogue/data";
+import { forChosenPlace, getCatalogue, getPublicSettings, rulesFor, type ProductDetail } from "@/lib/catalogue/data";
 import { MAIN_PLACE } from "@/lib/catalogue/place";
 import { getFeatures } from "@/lib/features";
 import { getPublishedReviews } from "@/lib/reviews-data";
@@ -26,7 +25,7 @@ const categoryIcons: Record<string, typeof Camera> = {
 
 export default async function Home() {
   const t = getMessages();
-  const [catalogue, settings, places, features] = await Promise.all([getCatalogue(), getPublicSettings(), getPlaces(), getFeatures()]);
+  const [catalogue, settings, features] = await Promise.all([getCatalogue(), getPublicSettings(), getFeatures()]);
   const popular = catalogue.products.filter((p) => p.popular);
 
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -60,10 +59,10 @@ export default async function Home() {
       <JsonLd data={localBusiness} />
       {/* Hero: black, white text, the camera icon beside the title; the date panel never sits under the logo */}
       <section className="bg-black text-white">
-        <div className="mx-auto grid max-w-content gap-5 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-[1fr_420px] md:items-center md:gap-10 md:py-16">
+        <div className="mx-auto grid max-w-content grid-cols-1 gap-5 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-[1fr_420px] md:items-center md:gap-10 md:py-16">
           <div className="flex items-start justify-between gap-4 md:items-center md:justify-start md:gap-10">
             <div className="flex flex-col gap-2 md:order-2">
-              <h1 className="text-[2rem] leading-[1.05] font-bold sm:text-5xl md:text-6xl">{t.home.heroTitle}</h1>
+              <h1 className="text-[length:min(2rem,13vw)] leading-[1.05] font-bold sm:text-5xl md:text-6xl">{t.home.heroTitle}</h1>
               <p className="max-w-[28ch] text-white/85 sm:text-lg">{t.home.heroLine}</p>
             </div>
             <CameraIcon size={64} className="mt-1 h-auto w-16 shrink-0 md:order-1 md:mt-0 md:w-36 lg:w-44" />
@@ -77,7 +76,7 @@ export default async function Home() {
           <h2 id="h-categories" className="text-2xl font-bold">
             {t.home.categories}
           </h2>
-          <ul className="grid auto-rows-fr grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+          <ul className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-4">
             {catalogue.categories.map((c) => {
               const Icon = categoryIcons[c.slug] ?? Camera;
               return (
@@ -145,26 +144,7 @@ export default async function Home() {
           </section>
         )}
 
-        <section aria-labelledby="h-find" className="flex flex-col gap-3">
-          <h2 id="h-find" className="text-2xl font-bold">
-            {t.home.findUs}
-          </h2>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            {places.map((p) => (
-              <li key={p.slug} className="flex min-h-12 items-center justify-between gap-3 px-3 md:px-4">
-                <p className="flex items-center gap-2 font-semibold">
-                  <MapPin aria-hidden className="size-5" />
-                  {p.name}
-                </p>
-                {p.mapUrl && (
-                  <a href={p.mapUrl} className="flex min-h-11 items-center font-medium underline underline-offset-4">
-                    {t.home.mapLink}
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {/* Where we are, with maps and hours, is in the footer right below. */}
       </div>
     </>
   );
@@ -185,7 +165,7 @@ async function Popular({ products }: { products: ProductDetail[] }) {
           {t.home.seeAll}
         </Link>
       </div>
-      <GearGrid products={here} limit={8} phoneLimit={4} />
+      <GearGrid products={here} limit={8} phoneLimit={4} completeRows />
     </section>
   );
 }

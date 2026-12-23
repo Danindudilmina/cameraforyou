@@ -97,7 +97,7 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
     editor: {
       kind: "object",
       fields: [
-        { kind: "number", path: "percent", label: "percent", unit: "percent" },
+        { kind: "number", path: "percent", label: "advancePercent", unit: "percent" },
         { kind: "number", path: "round_up_to", label: "roundUpTo", unit: "rupees" },
       ],
     },
@@ -158,4 +158,5 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
   },
 ];
 
-export const groupOrder: Group[] = ["hours", "timing", "prices", "holds", "cancellations", "privacy", "bank"];
+/** Bank details first: they are changed and checked most. */
+export const groupOrder: Group[] = ["bank", "hours", "timing", "prices", "holds", "cancellations", "privacy"];

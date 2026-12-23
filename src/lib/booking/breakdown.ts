@@ -12,7 +12,7 @@ export type Breakdown = { lines: BreakdownLine[]; longRental: number; coupon: { 
 export function quoteBreakdown(q: Pick<Quote, "lines" | "kits" | "days" | "discount" | "coupon" | "rentalFee">): Breakdown {
   const line = (name: string, qty: number, dailyPrice: number): BreakdownLine => ({ name, qty, dailyPrice, days: q.days, total: dailyPrice * q.days * qty });
   return {
-    lines: [...q.lines.map((l) => line(l.product.name, l.qty, l.product.dailyPrice)), ...q.kits.map((l) => line(l.kit.name, l.qty, l.kit.dailyPrice))],
+    lines: [...q.lines.filter((l) => l.ok).map((l) => line(l.product.name, l.qty, l.product.dailyPrice)), ...q.kits.filter((l) => l.ok).map((l) => line(l.kit.name, l.qty, l.kit.dailyPrice))],
     longRental: q.discount,
     coupon: q.coupon ? { code: q.coupon.code, amount: q.coupon.amount } : null,
     rentalFee: q.rentalFee,
