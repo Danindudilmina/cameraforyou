@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { one } from "@/lib/cn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CART_COOKIE, MAX_CART_LINES, parseCart, serializeCart } from "@/lib/booking/cart";
 import { COUPON_COOKIE } from "@/lib/booking/quote";
-import { keepNumber, mineKey, putMineAway, rememberMine } from "@/lib/booking/mine";
+import { keepNumber, mineKey, putMineAway, readNumber, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { deviceTag, hashToken, tokenMatches } from "@/lib/booking/token";
 
@@ -16,10 +17,12 @@ export async function bookAgain(code: string): Promise<void> {
   const db = createAdminClient();
   const { data: b } = await db
     .from("bookings")
-    .select("id, access_token_hash, booking_items (product_id, products (published, archived_at))")
+    .select("id, access_token_hash, customers (phone), booking_items (product_id, products (published, archived_at))")
     .eq("code", code)
     .maybeSingle();
-  if (!b || !tokenMatches(k, b.access_token_hash)) redirect("/cart");
+  if (!b) redirect("/cart");
+  const number = await readNumber();
+  if (!tokenMatches(k, b.access_token_hash) && !(number && one(b.customers)?.phone === number)) redirect("/cart");
   const counts = new Map<string, number>();
   for (const i of b.booking_items ?? []) {
     const p = Array.isArray(i.products) ? i.products[0] : i.products;

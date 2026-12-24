@@ -12,12 +12,12 @@ import { ownerEmails } from "@/lib/messages/templates";
 import { getFeatures } from "@/lib/features";
 import { cleanReviewBody, firstName, gearSummary, validRating } from "@/lib/reviews";
 
-/** Only the booking's own customer (private link or signed in) may act on it here. */
+/** Only the booking's own customer (private link, their phone, or their number entered) may act on it here. */
 async function own(code: string, k: string | null) {
   const b = await loadBooking(code);
   if (!b) return null;
   const who = await canViewBooking(b, k);
-  return who === "link" || who === "customer" ? b : null;
+  return who && who !== "staff" ? b : null;
 }
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };

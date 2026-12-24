@@ -7,7 +7,7 @@ import type { BookingStatus } from "./service";
 import { statusKind, type StatusKind } from "./status-look";
 import { tokenMatches } from "./token";
 
-/** `k` null: known here only by the number entered, so it can be seen but not opened. */
+/** `k` null: this device has no key for it; the number entered here opens it. */
 export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind };
 
 /** Nothing more will happen with these: listed under "Past bookings". */
@@ -17,13 +17,12 @@ const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash,
 
 /**
  * The bookings placed on this phone, each checked against its private key, and those of the number
- * entered here (owner, 24 Dec 2026: on any device, without proof). Anyone can type a number, so the
- * second kind has no key: no booking page, no cancelling, and the list leaves out code, place and time. Current ones first by
+ * entered here (owner, 24 Dec 2026: on any device, without proof). Current ones first by
  * pickup time, then past ones, newest first. A checkout that was started but never sent is left out.
  */
-export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBooking[] }> {
+export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBooking[]; byNumber: boolean }> {
   const [mine, number] = await Promise.all([readMine(), readNumber()]);
-  if (!mine.length && !number) return { current: [], past: [] };
+  if (!mine.length && !number) return { current: [], past: [], byNumber: false };
   const db = createAdminClient();
   const [held, theirs] = await Promise.all([
     mine.length ? db.from("bookings").select(COLS).in("code", mine.map((m) => m.code)).neq("status", "held") : null,
@@ -31,7 +30,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
   ]);
   for (const r of [held, theirs]) if (r?.error) console.error("myBookings failed:", r.error.message);
   const rows = new Map([...(theirs?.data ?? []), ...(held?.data ?? [])].map((b) => [b.code as string, b]));
-  const byNumber = new Set((theirs?.data ?? []).map((b) => b.code as string));
+  const ofNumber = new Set((theirs?.data ?? []).map((b) => b.code as string));
   const { graceHours } = await getBookingSettings();
   const now = new Date();
   const all = [...rows.values()]
@@ -40,7 +39,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
       const k = mine.find((m) => m.code === b.code)?.k ?? null;
       return { ...b, k: tokenMatches(k, b.access_token_hash) ? k : null };
     })
-    .filter((b) => b.k || byNumber.has(b.code))
+    .filter((b) => b.k || ofNumber.has(b.code))
     .filter((b) => b.status !== "expired" || (b.booking_events ?? []).some((e) => e.to_status !== "held" && e.to_status !== "expired"))
     .map((b) => {
       const counts = new Map<string, number>();
@@ -49,16 +48,16 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
       return {
-        code: b.k ? (b.code as string) : "",
+        code: b.code as string,
         k: b.k,
         status: b.status as BookingStatus,
         kind: statusKind(b.status as BookingStatus, b.return_at as string, graceHours, now),
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,
-        place: b.k ? (one(b.locations)?.name ?? "") : "",
+        place: one(b.locations)?.name ?? "",
         rentalFee: b.rental_fee as number,
         items: [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)),
       };
     });
-  return { current: all.filter((b) => !PAST.includes(b.status)).reverse(), past: all.filter((b) => PAST.includes(b.status)) };
+  return { current: all.filter((b) => !PAST.includes(b.status)).reverse(), past: all.filter((b) => PAST.includes(b.status)), byNumber: number !== null };
 }

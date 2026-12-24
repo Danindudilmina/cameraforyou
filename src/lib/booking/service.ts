@@ -6,7 +6,7 @@ import { getChosenDates, getChosenPlace, getPublicSettings, rulesFor } from "@/l
 import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
-import { mineKey } from "./mine";
+import { mineKey, readNumber } from "./mine";
 import { notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
@@ -129,10 +129,16 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
   };
 }
 
-/** Who may open a booking: the private link, the phone it was booked on (saved key), or staff. */
-export async function canViewBooking(b: BookingView, token: string | null | undefined): Promise<"link" | "customer" | "staff" | null> {
+/**
+ * Who may open a booking: the private link, the phone it was booked on (saved key), any device where
+ * the customer's WhatsApp number was entered, or staff. The number alone is the owner's decision
+ * (24 Dec 2026), made knowing that anyone can type one. It opens and changes everything except the
+ * signed agreement (signature, ID number), and is never handed the private link, which opens that.
+ */
+export async function canViewBooking(b: BookingView, token: string | null | undefined): Promise<"link" | "customer" | "number" | "staff" | null> {
   if (tokenMatches(token, b.accessTokenHash)) return "link";
   if (tokenMatches(await mineKey(b.code), b.accessTokenHash)) return "customer";
+  if ((await readNumber()) === b.customer.phone) return "number";
   const staff = await getStaffSession();
   if (staff.ok && staff.session.role !== "partner") return "staff";
   return null;

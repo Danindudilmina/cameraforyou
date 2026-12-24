@@ -33,8 +33,8 @@ function read(): Details | null {
   }
 }
 
-/** `listed`: the server remembers this device's number, so its bookings are listed. */
-export function MyDetails({ hasBookings, listed }: { hasBookings: boolean; listed: boolean }) {
+/** `listed`: the server remembers this device's number, so its bookings are listed and open. */
+export function MyDetails({ listed }: { listed: boolean }) {
   const t = useMessages().account.details;
   const errors = useMessages().checkout.details.errors;
   const [saved, setSaved] = useState<Details | null>(null);
@@ -68,10 +68,9 @@ export function MyDetails({ hasBookings, listed }: { hasBookings: boolean; liste
     });
   }, []);
 
-  // Recognised at checkout, or hidden so far on a device that has bookings now: ask again, once per
-  // visit, what we may show. It is in full once this turns out to be their own device.
+  // Recognised at checkout, or saved here before bookings and full details opened by number: ask again, once per visit.
   const asked = useRef("");
-  const missing = saved?.known && !saved.fullName && (!saved.shown || !listed || (!saved.shown.full && hasBookings)) ? saved : null;
+  const missing = saved?.known && !saved.fullName && (!saved.shown?.full || !listed) ? saved : null;
   useEffect(() => {
     if (!missing || asked.current === missing.phone) return;
     asked.current = missing.phone;
@@ -283,7 +282,7 @@ export function MyDetails({ hasBookings, listed }: { hasBookings: boolean; liste
         </p>
       )}
       <dl className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-        {/* The same rows for everyone, also what this phone doesn't know yet (owner, 24 Dec). A known number shows them in full on their own device, masked elsewhere. */}
+        {/* The same rows for everyone, also what this phone doesn't know yet (owner, 24 Dec). */}
         {rows.map(([k, v]) => (
           <div key={k} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
             <dt className="text-muted">{k}</dt>
@@ -291,7 +290,7 @@ export function MyDetails({ hasBookings, listed }: { hasBookings: boolean; liste
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted">{known ? [t.knownText, saved.shown && !saved.shown.full && t.hidden].filter(Boolean).join(" ") : saved.fullName ? t.onThisPhone : t.partial}</p>
+      <p className="text-sm text-muted">{known ? t.knownText : saved.fullName ? t.onThisPhone : t.partial}</p>
     </section>
   );
 }

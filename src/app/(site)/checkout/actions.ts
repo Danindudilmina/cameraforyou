@@ -7,13 +7,12 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
 import { ownBooking } from "@/lib/booking/checkout";
-import { bringMineBack, isOwnDevice, keepNumber, rememberMine } from "@/lib/booking/mine";
+import { bringMineBack, keepNumber, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { startBooking, submitBooking, type PayChoice, type StartResult } from "@/lib/booking/service";
 import { bookingToken, deviceTag } from "@/lib/booking/token";
-import { maskEmail, maskName } from "@/lib/mask";
 import { createNumberLimit } from "@/lib/number-limit";
 
 export type Result = { ok: true } | { ok: false; error: string; field?: string };
@@ -48,8 +47,8 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
   }
 }
 
-/** What Account shows of a known customer. `full`: on their own device; otherwise masked. */
-export type ShownDetails = { name: string; email: string; whatsapp: boolean; full: boolean };
+/** What Account shows of a known customer. `full` tells it apart from the masked details some devices still keep. */
+export type ShownDetails = { name: string; email: string; whatsapp: boolean; full: true };
 
 const numberLimit = createNumberLimit();
 
@@ -63,9 +62,9 @@ async function mayAsk(phone: string): Promise<boolean> {
 
 /**
  * Details, first part (owner decision, 19 Dec 2026): the WhatsApp number alone. A number we know
- * goes straight on; a new one also asks for a name. Anyone can type a number, so for a known one it
- * gives the full name and email only on their own device (isOwnDevice), and masked ones anywhere else
- * (owner, 24 Dec 2026). Its bookings are then listed under Booking, to look at only (my-bookings.ts). Also used by "Your details" on Account.
+ * goes straight on; a new one also asks for a name. A known one opens
+ * everything on this device: full details and all its bookings (owner, 24 Dec 2026, knowing anyone can
+ * type a number; mayAsk only slows down trying many). Also used by "Your details" on Account.
  */
 export async function checkPhone(raw: string): Promise<{ ok: true; tag: string; known: ShownDetails | null } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
@@ -75,12 +74,7 @@ export async function checkPhone(raw: string): Promise<{ ok: true; tag: string; 
   await keepNumber(c && phone);
   if (!c) return { ok: true, tag: deviceTag(phone), known: null };
   await bringMineBack(phone);
-  const full = await isOwnDevice(c.id);
-  return {
-    ok: true,
-    tag: deviceTag(phone),
-    known: { name: full ? c.fullName : maskName(c.fullName), email: full ? (c.email ?? "") : maskEmail(c.email), whatsapp: c.whatsappOptIn, full },
-  };
+  return { ok: true, tag: deviceTag(phone), known: { name: c.fullName, email: c.email ?? "", whatsapp: c.whatsappOptIn, full: true } };
 }
 
 /**

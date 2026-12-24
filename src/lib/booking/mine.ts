@@ -1,10 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { one } from "@/lib/cn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mergeMine, parseMine, serializeMine, type MineEntry } from "./mine-list";
-import { provesOwner } from "./own-device";
-import type { BookingStatus } from "./service";
 import { bookingToken, readSignedNumber, signNumber, tokenMatches } from "./token";
 
 /*
@@ -15,7 +12,7 @@ import { bookingToken, readSignedNumber, signNumber, tokenMatches } from "./toke
 const MINE_COOKIE = "cfy_mine";
 /** Put aside by "Remove your details": never listed or used, until the same number is entered here again. */
 const AWAY_COOKIE = "cfy_away";
-/** The number last entered here: its bookings are listed on this device, to look at only (my-bookings.ts). */
+/** The number last entered here: its bookings are listed and open on this device (canViewBooking). */
 const NUMBER_COOKIE = "cfy_number";
 
 const KEPT = { path: "/", httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 24 * 400 } as const;
@@ -55,9 +52,8 @@ export async function putMineAway(): Promise<void> {
 }
 
 /**
- * The same number entered again on the same device (owner, 24 Dec 2026): its bookings can be
- * opened again. Only bookings of that number whose key this device already held; a number alone, on
- * any other device, lists them to look at only.
+ * The same number entered again on the same device (owner, 24 Dec 2026): this device gets
+ * back the keys it held for that number's bookings, which also open the signed agreement.
  */
 export async function bringMineBack(phone: string): Promise<void> {
   const away = parseMine((await cookies()).get(AWAY_COOKIE)?.value);
@@ -71,21 +67,6 @@ export async function bringMineBack(phone: string): Promise<void> {
   if (!theirs.length) return;
   await write(MINE_COOKIE, mergeMine(await readMine(), theirs));
   await write(AWAY_COOKIE, away.filter((e) => !theirs.includes(e)));
-}
-
-/** Is this the customer's own device? True when it holds the key of a booking that shows it (own-device.ts). */
-export async function isOwnDevice(customerId: string): Promise<boolean> {
-  const mine = await readMine();
-  if (!mine.length) return false;
-  const { data } = await createAdminClient()
-    .from("bookings")
-    .select("code, status, created_at, access_token_hash, customers!inner (created_at)")
-    .eq("customer_id", customerId)
-    .in("code", mine.map((e) => e.code));
-  return (data ?? []).some((b) => {
-    const since = one(b.customers)?.created_at as string | undefined;
-    return since && tokenMatches(mine.find((e) => e.code === b.code)?.k, b.access_token_hash) && provesOwner({ status: b.status as BookingStatus, createdAt: b.created_at }, since);
-  });
 }
 
 /** The saved link key for this booking on this phone, if any. */

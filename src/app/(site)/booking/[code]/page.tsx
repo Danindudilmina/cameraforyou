@@ -139,8 +139,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
     !(await waReady(b.customer.phone));
   const waMain = s === "confirmed";
   const extendForm = canExtend ? <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} /> : null;
-  // Also after the first visit (owner, 24 Dec 2026): the link is the only way to open the booking on another device.
-  const keepLink = who !== "staff" && !ENDED.includes(s) ? <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
+  // Also after the first visit (owner, 24 Dec 2026): the link opens the booking on another device.
+  const keepLink = (who === "link" || who === "customer") && !ENDED.includes(s) ? <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
   const counterQr =
     s === "confirmed" || s === "picked_up"
       ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
@@ -288,7 +288,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             {bt.map}
           </a>
         )}
-        {pickupDoc?.agreement_pdf_path && (
+        {pickupDoc?.agreement_pdf_path && who !== "number" && (
           <a href={`/booking/${b.code}/agreement${kParam}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <FileText aria-hidden className="size-5" />
             {bt.agreement}

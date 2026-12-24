@@ -50,7 +50,7 @@ async function Account() {
       {/* Phone: one column. Tablet and computer: details on the left, saved gear and this phone's choices on the right. */}
       <div className="grid gap-5 min-[768px]:grid-cols-2 min-[768px]:items-start md:gap-x-8">
         <div className="flex min-w-0 flex-col gap-5">
-          <MyDetails hasBookings={mine.length > 0} listed={number !== null} />
+          <MyDetails listed={number !== null} />
 
           {hasBookings && (
             <ButtonLink href="/cart" variant="secondary" className="self-start">

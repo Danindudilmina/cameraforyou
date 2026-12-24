@@ -260,7 +260,7 @@ async function Cart() {
 }
 
 /** Bookings already sent, below the gear still being chosen. */
-function Placed({ placed, wide = false }: { placed: { current: MyBooking[]; past: MyBooking[] }; wide?: boolean }) {
+function Placed({ placed, wide = false }: { placed: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean }; wide?: boolean }) {
   if (!placed.current.length && !placed.past.length) return null;
   return (
     <section id="placed" className="flex min-w-0 scroll-mt-32 flex-col gap-3 border-t border-line pt-6">
