@@ -1391,7 +1391,7 @@ export const en = {
         on: "On",
         off: "Off",
         items: {
-          deposits: { label: "Refundable deposits", help: "Off: no deposit on new bookings, and customers never see one. On: each item's deposit (set on the gear page) is taken at pickup. Bookings already made keep their deposit." },
+          deposits: { label: "Refundable deposits", help: "Taken at pickup and given back after return. Set the amount on each gear page." },
           reports: { label: "Reports", help: "Income, bookings, busy gear and deposits held, with CSV download. Owner only." },
           kits: { label: "Kits", help: "Ready-made sets of gear, bookable only when every item inside is free." },
           coupons: { label: "Coupon codes", help: "One code per booking. Never takes anything off the deposit." },

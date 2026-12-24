@@ -42,8 +42,8 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
   ];
   return (
     <div className="flex flex-col gap-4">
-      {/* Long page: jump straight to a section. Phones swipe the row and it stays on screen; wider, every button shows (a mouse can't swipe). */}
-      <nav aria-label={t.jumpTo} className="sticky top-[calc(108px+env(safe-area-inset-top))] z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white/95 px-4 py-2 no-scrollbar sm:static sm:mx-0 sm:flex-wrap sm:border-0 sm:px-0 sm:pt-0">
+      {/* Long page: jump straight to a section. It stays on screen while scrolling. Phones and tablets swipe one row; on a computer every button shows (a mouse can't swipe). */}
+      <nav aria-label={t.jumpTo} className="sticky top-[calc(108px+env(safe-area-inset-top))] z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white px-4 py-2 no-scrollbar sm:-mx-6 sm:px-6 lg:flex-wrap">
         {links.map((l) => (
           <a key={l.id} href={`#${l.id}`} onClick={jump(l.id)} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
             {l.label}
@@ -57,7 +57,7 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
           <FoldBox
             key={g}
             id={`g-${g}`}
-            className="scroll-mt-44 sm:scroll-mt-32"
+            className="scroll-mt-44 lg:scroll-mt-60"
             title={<h2 className="text-lg font-bold">{t.groups[g]}</h2>}
             note={`${items.map((s) => t.items[s.key].label).join(", ")} · ${ok === items.length ? t.allConfirmed : fill(t.someConfirmed, { n: ok, total: items.length })}`}
           >

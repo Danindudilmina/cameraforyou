@@ -33,7 +33,7 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
   return (
     <FoldBox
       id="g-features"
-      className="scroll-mt-44 sm:scroll-mt-32"
+      className="scroll-mt-44 lg:scroll-mt-60"
       title={<h2 className="text-lg font-bold">{t.title}</h2>}
       note={`${FEATURE_KEYS.map((k) => t.items[k].label).join(", ")} · ${fill(t.onCount, { n: FEATURE_KEYS.filter((k) => state[k]).length, total: FEATURE_KEYS.length })}`}
     >
