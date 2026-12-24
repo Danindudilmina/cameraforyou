@@ -5,7 +5,6 @@ import { CircleAlert, CircleX, Plus, ShoppingBag } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
-import { cn } from "@/lib/cn";
 import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/data";
 import { getBookingSettings, getCartLines, quoteCart, type QuoteLine } from "@/lib/booking/quote";
 import { ActionBar } from "@/components/layout/BottomNav";
@@ -46,7 +45,7 @@ async function Cart() {
 
   if (!known.length) {
     return (
-      <div className={cn("mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10", placedCount > 0 && "min-[768px]:max-w-content")}>
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
         <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
         {placedCount ? (
           <>
@@ -69,12 +68,12 @@ async function Cart() {
 
   if (!dates) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
         <h1 className="text-3xl font-bold">{t.cart.title}</h1>
         <SeePlaced count={placedCount} />
         {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
         <p className="text-muted">{t.cart.chooseDates}</p>
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-3 min-[768px]:grid-cols-2">
           {known.map((l) => {
             const k = kitByLine.get(l.id);
             if (k)
@@ -94,13 +93,13 @@ async function Cart() {
           })}
         </ul>
         <AddMore />
-        <div className="hidden md:block">
+        <div className="hidden max-w-80 md:block">
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
         <ActionBar>
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </ActionBar>
-        <Placed placed={placed} />
+        <Placed placed={placed} wide />
       </div>
     );
   }
@@ -261,12 +260,12 @@ async function Cart() {
 }
 
 /** Bookings already sent, below the gear still being chosen. */
-function Placed({ placed }: { placed: { current: MyBooking[]; past: MyBooking[] } }) {
+function Placed({ placed, wide = false }: { placed: { current: MyBooking[]; past: MyBooking[] }; wide?: boolean }) {
   if (!placed.current.length && !placed.past.length) return null;
   return (
     <section id="placed" className="flex min-w-0 scroll-mt-32 flex-col gap-3 border-t border-line pt-6">
       <h2 className="text-xl font-bold">{getMessages().cart.placed.title}</h2>
-      <MyBookings {...placed} />
+      <MyBookings {...placed} wide={wide} />
     </section>
   );
 }

@@ -13,6 +13,7 @@ import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { startBooking, submitBooking, type PayChoice, type StartResult } from "@/lib/booking/service";
 import { bookingToken } from "@/lib/booking/token";
+import { maskEmail, maskName } from "@/lib/mask";
 import { createNumberLimit } from "@/lib/number-limit";
 
 export type Result = { ok: true } | { ok: false; error: string; field?: string };
@@ -47,6 +48,9 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
   }
 }
 
+/** What a number alone may show of its owner. */
+export type ShownDetails = { name: string; email: string; whatsapp: boolean };
+
 const numberLimit = createNumberLimit();
 
 /** False when this visitor has asked about too many different numbers. */
@@ -59,21 +63,20 @@ async function mayAsk(phone: string): Promise<boolean> {
 
 /**
  * Details, first part (owner decision, 19 Dec 2026): the WhatsApp number alone. A number we know
- * goes straight on; a new one also asks for a name and email. Says only "known" or not: never a
- * name or any other detail of whoever owns the number. Also used by "Your details" on Account.
+ * goes straight on; a new one also asks for a name. Anyone can type a number, so for a known one it
+ * gives only masked details (owner, 24 Dec 2026): never a full name or email, and never bookings. Also used by "Your details" on Account.
  */
-export async function checkPhone(raw: string): Promise<{ ok: true; known: boolean; needsEmail: boolean } | { ok: false; error: string }> {
+export async function checkPhone(raw: string): Promise<{ ok: true; known: ShownDetails | null } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
   if (!(await mayAsk(phone))) return { ok: false, error: getMessages().checkout.details.errors.tooMany };
   const c = await findCustomerByPhone(phone);
-  // Email is required (owner, 20 Dec 2026): a returning customer without one is asked for it.
-  return { ok: true, known: Boolean(c), needsEmail: !c?.email };
+  return { ok: true, known: c && { name: maskName(c.fullName), email: maskEmail(c.email), whatsapp: c.whatsappOptIn } };
 }
 
 /**
- * Details: WhatsApp number, and for a new customer their name, email (required, owner 20 Dec 2026) and WhatsApp
- * consent (unticked by default). Holds the gear and saves the booking on this phone. ID is checked
+ * Details: WhatsApp number, and for a new customer their name, email (optional, owner 24 Dec 2026) and WhatsApp
+ * consent (unticked by default). One of the two is needed, so we can reach them. Holds the gear and saves the booking on this phone. ID is checked
  * in person at pickup, so there is no ID step.
  */
 export async function startCheckout(input: DetailsInput): Promise<Result> {
@@ -89,14 +92,14 @@ export async function startCheckout(input: DetailsInput): Promise<Result> {
   const email = v.email.toLowerCase();
   let customer = await findCustomerByPhone(phone);
   if (customer) {
-    // Returning customer: a missing email must be added; a newly ticked WhatsApp consent is added.
-    if (!customer.email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
-    if ((!customer.email && email) || (v.whatsapp && !customer.whatsappOptIn))
-      customer = await findOrCreateCustomer({ fullName: customer.fullName, phone, email: customer.email ? null : email, whatsapp: v.whatsapp || customer.whatsappOptIn });
+    // Returning customer: a missing email or a newly ticked WhatsApp consent is added.
+    if ((!customer.email && isEmail(email)) || (v.whatsapp && !customer.whatsappOptIn))
+      customer = await findOrCreateCustomer({ fullName: customer.fullName, phone, email: !customer.email && isEmail(email) ? email : null, whatsapp: v.whatsapp || customer.whatsappOptIn });
   } else {
     if (v.fullName.length < 3) return { ok: false, error: t.name, field: "fullName" };
-    if (!isEmail(email)) return { ok: false, error: t.email, field: "email" };
-    customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email, whatsapp: v.whatsapp });
+    if (email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
+    if (!email && !v.whatsapp) return { ok: false, error: t.reach, field: "whatsapp" };
+    customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email: email || null, whatsapp: v.whatsapp });
   }
   const r = await startBooking(customer, { purpose: v.purpose || null, note: v.note || null });
   if (!r.ok) return { ok: false, error: startError(r) };

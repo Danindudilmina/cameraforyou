@@ -15,16 +15,19 @@ type Form = Required<DetailsInput>;
 
 /**
  * Details step (owner decision, 19 Dec 2026): the WhatsApp number first. A number we know goes
- * straight to Review; a new one also asks for a name, email (required, owner 20 Dec 2026) and
- * WhatsApp consent (unticked by default). A known number with no email on file is asked for one. What is typed is kept on this phone, so coming back never loses it.
+ * straight to Review; a new one also asks for a name, email (optional, owner 24 Dec 2026) and
+ * WhatsApp consent (unticked by default); one of those two is needed. The number stays open to change
+ * and is checked again if it was. What is typed is kept on this phone, so coming back never loses it.
  */
 export function DetailsForm() {
   const t = useMessages().checkout;
   const d = t.details;
   const [v, setV] = useState<Form>({ fullName: "", phone: "", email: "", whatsapp: false, purpose: "", note: "" });
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
-  /** "phone": only the number so far. "new": a number we don't know yet. "email": known, but no email yet. */
-  const [stage, setStage] = useState<"phone" | "new" | "email">("phone");
+  /** "phone": only the number so far. "new": a number we don't know yet. */
+  const [stage, setStage] = useState<"phone" | "new">("phone");
+  /** The number we last found to be new. */
+  const [checked, setChecked] = useState("");
   const [pending, start] = useTransition();
 
   // Bring back what was typed before on this phone (after the first render, so server and browser match).
@@ -61,28 +64,40 @@ export function DetailsForm() {
     e.preventDefault();
     setError(null);
     if (!normalizePhone(v.phone)) return setError({ text: d.errors.phone, field: "phone" });
-    if (stage !== "phone" && !EMAIL.test(v.email.trim())) return setError({ text: d.errors.email, field: "email" });
     start(async () => {
-      if (stage === "phone") {
-        const known = await checkPhone(v.phone);
-        if (!known.ok) return setError({ text: known.error, field: "phone" });
-        if (!known.known) return setStage("new");
-        if (known.needsEmail) return setStage("email");
+      const number = normalizePhone(v.phone)!;
+      let sent = v;
+      if (stage === "phone" || number !== checked) {
+        const r = await checkPhone(v.phone);
+        if (!r.ok) return setError({ text: r.error, field: "phone" });
+        if (r.known) {
+          // Nothing typed here changes the details of a number we know.
+          sent = { ...v, fullName: "", email: "" };
+          if (stage === "new" || !v.fullName) {
+            // Account then says "Welcome back" instead of listing what this phone doesn't have.
+            try {
+              localStorage.setItem(STORE, JSON.stringify({ phone: v.phone, known: true, shown: r.known }));
+            } catch {}
+          }
+        } else {
+          setChecked(number);
+          if (stage === "phone") return setStage("new");
+        }
       }
-      if (stage !== "new" && !v.fullName) {
-        // A number we know: Account then says "Welcome back" instead of listing what this phone doesn't have.
-        try {
-          localStorage.setItem(STORE, JSON.stringify({ phone: v.phone, email: v.email, known: true }));
-        } catch {}
+      if (sent === v) {
+        const email = v.email.trim();
+        if (v.fullName.trim().length < 3) return setError({ text: d.errors.name, field: "fullName" });
+        if (email && !EMAIL.test(email)) return setError({ text: d.errors.email, field: "email" });
+        if (!email && !v.whatsapp) return setError({ text: d.errors.reach, field: "whatsapp" });
       }
-      const r = await startCheckout(v);
+      const r = await startCheckout(sent);
       if (!r.ok) setError({ text: r.error, field: r.field });
     });
   };
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <p className="text-muted">{stage === "phone" ? d.phoneFirst : stage === "email" ? d.needEmail : d.newHere}</p>
+      <p className="text-muted">{stage === "phone" ? d.phoneFirst : d.newHere}</p>
 
       <TextField
         label={d.phone}
@@ -91,16 +106,10 @@ export function DetailsForm() {
         inputMode="tel"
         autoComplete="tel"
         value={v.phone}
-        readOnly={stage !== "phone"}
         onChange={(e) => set("phone", e.target.value)}
         validate={(x) => (normalizePhone(x) ? null : d.errors.phone)}
         error={fieldError("phone")}
       />
-      {stage !== "phone" && (
-        <button type="button" onClick={() => (setStage("phone"), setError(null))} className="-mt-2 flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-          {d.changeNumber}
-        </button>
-      )}
       {stage === "new" && (
         <TextField
           label={d.name}
@@ -113,7 +122,7 @@ export function DetailsForm() {
           error={fieldError("fullName")}
         />
       )}
-      {stage !== "phone" && (
+      {stage === "new" && (
         <TextField
           label={d.email}
           hint={d.emailHelp}
@@ -122,10 +131,9 @@ export function DetailsForm() {
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
-          autoFocus={stage === "email"}
           value={v.email}
           onChange={(e) => set("email", e.target.value)}
-          validate={(x) => (EMAIL.test(x.trim()) ? null : d.errors.email)}
+          validate={(x) => (!x.trim() || EMAIL.test(x.trim()) ? null : d.errors.email)}
           error={fieldError("email")}
         />
       )}
