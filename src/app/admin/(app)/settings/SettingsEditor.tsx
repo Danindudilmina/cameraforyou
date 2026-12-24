@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { Check, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
@@ -27,13 +27,15 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
   const shown = settingLayout.filter((s) => byKey.has(s.key) && (s.key !== "deposit_methods" || deposits || !byKey.get(s.key)!.confirmed));
   const groups = groupOrder.map((g) => ({ g, items: shown.filter((s) => s.group === g) })).filter((x) => x.items.length);
   /** A folded section opens first, then the page goes to it. */
-  const nav = useRef<HTMLElement>(null);
-  const jump = (id: string) => {
+  const jump = (id: string) => (e: React.MouseEvent) => {
     const el = document.getElementById(id);
     if (!el) return;
+    e.preventDefault();
+    // A mouse can't swipe: slide the row so the clicked button is in the middle and the next ones show.
+    const btn = e.currentTarget as HTMLElement;
+    const row = btn.parentElement!;
+    row.scrollTo({ left: btn.offsetLeft - (row.clientWidth - btn.offsetWidth) / 2 });
     if (el instanceof HTMLDetailsElement) el.open = true;
-    // The buttons take one, two or three rows: stop just below them.
-    if (nav.current) el.style.scrollMarginTop = `${parseFloat(getComputedStyle(nav.current).top) + nav.current.offsetHeight + 8}px`;
     el.scrollIntoView({ block: "start" });
     (el.querySelector("summary") ?? el).focus?.({ preventScroll: true });
   };
@@ -44,33 +46,13 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
   ];
   return (
     <div className="flex flex-col gap-4">
-      {/* Long page: jump straight to a section. Stays on screen while scrolling and never slides sideways (owner, 24 Dec): every button shows; phones, also turned sideways, get one drop-down so it does not cover the page. */}
-      <nav ref={nav} aria-label={t.jumpTo} className="sticky top-[calc(108px+env(safe-area-inset-top))] z-10 -mx-4 border-b border-line bg-off-white px-4 py-2 sm:-mx-6 sm:px-6">
-        <select aria-label={t.jumpTo} className={cn(inputClass, "[@media(min-width:640px)_and_(min-height:560px)]:hidden")} value="" onChange={(e) => jump(e.currentTarget.value)}>
-          <option value="" disabled>
-            {t.jumpTo}
-          </option>
-          {links.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-        <div className="hidden flex-wrap gap-2 [@media(min-width:640px)_and_(min-height:560px)]:flex">
-          {links.map((l) => (
-            <a
-              key={l.id}
-              href={`#${l.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                jump(l.id);
-              }}
-              className="flex min-h-11 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink"
-            >
-              {l.label}
-            </a>
-          ))}
-        </div>
+      {/* Long page: jump straight to a section. One row that slides sideways and stays on screen while scrolling (owner, 24 Dec: several rows took too much space). */}
+      <nav aria-label={t.jumpTo} className="sticky top-[calc(108px+env(safe-area-inset-top))] z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-off-white px-4 py-2 no-scrollbar sm:-mx-6 sm:px-6">
+        {links.map((l) => (
+          <a key={l.id} href={`#${l.id}`} onClick={jump(l.id)} className="flex min-h-11 shrink-0 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:border-ink">
+            {l.label}
+          </a>
+        ))}
       </nav>
       {launch}
       {groups.map(({ g, items }) => {
@@ -79,7 +61,7 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
           <FoldBox
             key={g}
             id={`g-${g}`}
-            className="scroll-mt-44 lg:scroll-mt-60"
+            className="scroll-mt-44"
             title={<h2 className="text-lg font-bold">{t.groups[g]}</h2>}
             note={`${items.map((s) => t.items[s.key].label).join(", ")} · ${ok === items.length ? t.allConfirmed : fill(t.someConfirmed, { n: ok, total: items.length })}`}
           >
