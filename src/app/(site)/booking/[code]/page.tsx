@@ -14,7 +14,7 @@ import { ExtendRequest } from "@/components/site/ExtendRequest";
 import { PaymentWatch } from "@/components/site/PaymentWatch";
 import { cn } from "@/lib/cn";
 import QRCode from "qrcode";
-import { bookingUrl, siteUrl } from "@/lib/booking/token";
+import { bookingUrl, shareUrl, siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -140,7 +140,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const waMain = s === "confirmed";
   const extendForm = canExtend ? <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} /> : null;
   // Also after the first visit (owner, 24 Dec 2026): the link opens the booking on another device.
-  const keepLink = (who === "link" || who === "customer") && !ENDED.includes(s) ? <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
+  const keepLink = who !== "staff" && !ENDED.includes(s) ? <KeepLink url={(who === "number" ? shareUrl : bookingUrl)(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
   const counterQr =
     s === "confirmed" || s === "picked_up"
       ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })

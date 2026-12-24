@@ -1910,7 +1910,7 @@ export const en = {
     thanksRequest: "Request sent",
     keep: {
       title: "Keep your booking link",
-      intro: "This private link opens your booking from any phone. It is saved on this device too, under Booking.",
+      intro: "This private link opens your booking on any phone or computer. Share it only with people you trust.",
       copy: "Copy link",
       copied: "Copied",
       whatsapp: "Send to my WhatsApp",

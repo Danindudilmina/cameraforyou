@@ -15,4 +15,9 @@ describe("the number remembered on a device", () => {
     expect(readSignedNumber("")).toBeNull();
     expect(readSignedNumber(undefined)).toBeNull();
   });
+  it("gets a share link that is not the private link", async () => {
+    const { bookingToken, hashToken, shareToken, tokenMatches } = await import("./token");
+    expect(tokenMatches(shareToken("a"), hashToken(bookingToken("a")))).toBe(false);
+    expect(shareToken("a")).not.toBe(shareToken("b"));
+  });
 });

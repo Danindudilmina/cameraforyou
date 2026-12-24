@@ -49,6 +49,15 @@ export function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
+/** The link given to someone who opened the booking by number: the same page, but never the signed agreement. */
+export function shareToken(bookingId: string): string {
+  return createHmac("sha256", secret()).update(`share:${bookingId}`).digest("base64url");
+}
+
+export function shareUrl(code: string, bookingId: string): string {
+  return `${siteUrl()}/booking/${code}?k=${shareToken(bookingId)}`;
+}
+
 export function bookingUrl(code: string, bookingId: string): string {
   return `${siteUrl()}/booking/${code}?k=${bookingToken(bookingId)}`;
 }
