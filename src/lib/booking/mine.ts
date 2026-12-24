@@ -1,7 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { one } from "@/lib/cn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mergeMine, parseMine, serializeMine, type MineEntry } from "./mine-list";
+import { provesOwner } from "./own-device";
+import type { BookingStatus } from "./service";
 import { bookingToken, tokenMatches } from "./token";
 
 /*
@@ -59,6 +62,21 @@ export async function bringMineBack(phone: string): Promise<void> {
   if (!theirs.length) return;
   await write(MINE_COOKIE, mergeMine(await readMine(), theirs));
   await write(AWAY_COOKIE, away.filter((e) => !theirs.includes(e)));
+}
+
+/** Is this the customer's own device? True when it holds the key of a booking that shows it (own-device.ts). */
+export async function isOwnDevice(customerId: string): Promise<boolean> {
+  const mine = await readMine();
+  if (!mine.length) return false;
+  const { data } = await createAdminClient()
+    .from("bookings")
+    .select("code, status, created_at, access_token_hash, customers!inner (created_at)")
+    .eq("customer_id", customerId)
+    .in("code", mine.map((e) => e.code));
+  return (data ?? []).some((b) => {
+    const since = one(b.customers)?.created_at as string | undefined;
+    return since && tokenMatches(mine.find((e) => e.code === b.code)?.k, b.access_token_hash) && provesOwner({ status: b.status as BookingStatus, createdAt: b.created_at }, since);
+  });
 }
 
 /** The saved link key for this booking on this phone, if any. */
