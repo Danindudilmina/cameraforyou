@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronRight, Lock, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
@@ -9,17 +9,32 @@ import { STATUS_LOOK } from "@/lib/booking/status-look";
 import { formatDay, formatDayTime, formatRs } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-/** Bookings of this phone and of the number entered on it (Booking tab): current ones open, past ones folded away. `wide`: each booking on one line across the page on tablets and computers. */
+/** Bookings of this phone and of the number entered on it (Booking tab): current ones open, past ones folded away. The two kinds are never mixed in one list: they show different things. `wide`: each booking on one line across the page on tablets and computers. */
 export function MyBookings({ current, past, wide = false }: { current: MyBooking[]; past: MyBooking[]; wide?: boolean }) {
   const t = getMessages().cart.placed;
+  const own = current.filter((b) => b.k);
+  const found = current.filter((b) => !b.k);
+  const list = (rows: MyBooking[]) => (
+    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+      {rows.map((b, i) => (
+        <Row key={b.k ?? i} b={b} wide={wide} />
+      ))}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-4">
-      {current.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-          {current.map((b, i) => (
-            <Row key={b.k ?? i} b={b} wide={wide} />
-          ))}
-        </ul>
+      {own.length > 0 && (
+        <section className="flex flex-col gap-2">
+          {found.length > 0 && <h2 className="text-lg font-semibold">{t.onThisDevice}</h2>}
+          {list(own)}
+        </section>
+      )}
+      {found.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t.byNumber}</h2>
+          <p className="text-sm text-muted">{t.lookOnly}</p>
+          {list(found)}
+        </section>
       )}
       {past.length > 0 && (
         <details className="rounded-card border border-line bg-surface" open={!current.length}>
@@ -31,7 +46,7 @@ export function MyBookings({ current, past, wide = false }: { current: MyBooking
           </ul>
         </details>
       )}
-      <p className="text-sm text-muted">{[...current, ...past].some((b) => !b.k) ? t.lookOnly : t.otherPhone}</p>
+      {!found.length && <p className="text-sm text-muted">{past.some((b) => !b.k) ? t.lookOnly : t.otherPhone}</p>}
     </div>
   );
 }
@@ -44,6 +59,7 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
     "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5",
     wide && "min-[768px]:grid-cols-[minmax(0,1fr)_12.5rem_6.5rem_1rem] min-[768px]:gap-x-4 min-[768px]:px-4",
   );
+  const Arrow = b.k ? ChevronRight : Lock;
   const when = b.k ? formatDayTime : formatDay;
   const inside = (
       <>
@@ -56,7 +72,7 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
             </>
           )}
         </span>
-        {b.k && <ChevronRight aria-hidden className={cn("size-4 shrink-0 justify-self-end text-muted", wide && "min-[768px]:col-start-4 min-[768px]:row-span-2 min-[768px]:row-start-1")} />}
+        <Arrow aria-hidden className={cn("size-4 shrink-0 justify-self-end text-muted", wide && "min-[768px]:col-start-4 min-[768px]:row-span-2 min-[768px]:row-start-1")} />
         <span className={cn("col-span-2 text-sm text-muted tabular", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1 min-[768px]:row-start-2")}>
           {when(new Date(b.pickupAt))} – {when(new Date(b.returnAt))}
         </span>
