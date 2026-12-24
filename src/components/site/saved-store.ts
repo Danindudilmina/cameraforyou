@@ -42,6 +42,13 @@ export function useSaved(): string[] {
   return parse(useSyncExternalStore(subscribe, read, () => EMPTY));
 }
 
+export function clearSaved() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
 export function setSaved(id: string, saved: boolean) {
   const list = parse(read()).filter((x) => x !== id);
   if (saved) list.unshift(id);

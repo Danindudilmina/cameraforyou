@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
 import { displayPhone, normalizePhone } from "@/lib/booking/rules";
+import { DETAILS_KEY as STORE, detailsChanged, onDetailsChange } from "./details-store";
 
 /*
  * "Your details" on Account (owner, 20 Dec 2026). Still no login (owner decision 16 Dec): the details
  * are kept on this phone only, in the same place checkout keeps them, so booking is quicker next time.
  * Nothing is sent to us until the customer books. A phone number never opens anyone's bookings.
  */
-const STORE = "cfy_details";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Details = { fullName: string; phone: string; email: string; whatsapp: boolean };
 const empty: Details = { fullName: "", phone: "", email: "", whatsapp: false };
@@ -40,6 +40,12 @@ export function MyDetails() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaved(read());
     setReady(true);
+    // Cleared with "Clear my details from this device": show it at once.
+    return onDetailsChange(() => {
+      const now = read();
+      setSaved(now);
+      if (!now) setForm(null);
+    });
   }, []);
 
   if (!ready) return null;
@@ -60,6 +66,7 @@ export function MyDetails() {
       localStorage.setItem(STORE, JSON.stringify(next));
     } catch {}
     setSaved(next);
+    detailsChanged();
     setForm(null);
     setJustSaved(true);
   };

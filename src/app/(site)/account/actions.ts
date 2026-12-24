@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CART_COOKIE, MAX_CART_LINES, parseCart, serializeCart } from "@/lib/booking/cart";
+import { COUPON_COOKIE } from "@/lib/booking/quote";
 import { MINE_COOKIE, mineKey, rememberMine } from "@/lib/booking/mine";
 import { hashToken, tokenMatches } from "@/lib/booking/token";
 
@@ -41,8 +42,9 @@ export async function saveToPhone(code: string, k: string): Promise<void> {
   if (b && b.access_token_hash === hashToken(k)) await rememberMine(code, b.id);
 }
 
-/** For a shared phone: forget the saved bookings here (nothing is deleted on our side). */
+/** For a shared device: forget the saved bookings here (nothing is deleted on our side). The rest is cleared in the browser. */
 export async function forgetPhone(): Promise<void> {
-  (await cookies()).delete(MINE_COOKIE);
-  redirect("/account?done=forgot");
+  const jar = await cookies();
+  jar.delete(MINE_COOKIE);
+  jar.delete(COUPON_COOKIE);
 }

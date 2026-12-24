@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
 import { normalizePhone } from "@/lib/booking/rules";
+import { DETAILS_KEY as STORE } from "./details-store";
 import { checkPhone, startCheckout, type DetailsInput } from "@/app/(site)/checkout/actions";
 
-const STORE = "cfy_details";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type Form = Required<DetailsInput>;
