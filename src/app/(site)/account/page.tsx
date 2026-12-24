@@ -53,24 +53,31 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
           {a.forgotten}
         </p>
       )}
-      <MyDetails />
+      {/* Phone: one column. Tablet and computer: details on the left, saved gear and this phone's choices on the right. */}
+      <div className="grid gap-5 min-[768px]:grid-cols-2 min-[768px]:items-start md:gap-x-8">
+        <div className="flex min-w-0 flex-col gap-5">
+          <MyDetails />
 
-      {mine.length > 0 && (
-        <ButtonLink href="/cart" variant="secondary" className="self-start">
-          {a.seeBookings}
-        </ButtonLink>
-      )}
+          {mine.length > 0 && (
+            <ButtonLink href="/cart" variant="secondary" className="self-start">
+              {a.seeBookings}
+            </ButtonLink>
+          )}
+        </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">{a.saved}</h2>
-        <SavedList items={items} limit={3} />
-      </section>
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">{a.saved}</h2>
+            <SavedList items={items} limit={3} />
+          </section>
 
-      {mine.length > 0 && <ForgetPhone />}
+          {mine.length > 0 && <ForgetPhone />}
 
-      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-        <ThemeRow />
-      </ul>
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+            <ThemeRow />
+          </ul>
+        </div>
+      </div>
     </>
   );
 }

@@ -69,7 +69,7 @@ export function MyDetails() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">{saved ? t.editTitle : t.signUpTitle}</h2>
         <p className="text-sm text-muted">{t.onThisPhone}</p>
-        <form onSubmit={save} noValidate className="flex max-w-xl flex-col gap-4">
+        <form onSubmit={save} noValidate className="flex flex-col gap-4">
           <TextField
             label={t.name}
             autoComplete="name"
@@ -142,7 +142,18 @@ export function MyDetails() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">{t.title}</h2>
+      {/* The line height stays that of a plain heading, so it lines up with "Saved gear" beside it. */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{t.title}</h2>
+        <button
+          type="button"
+          aria-label={t.editLabel}
+          onClick={() => (setForm(saved), setJustSaved(false))}
+          className="-my-2 flex min-h-11 min-w-11 items-center justify-center rounded-card px-2 font-medium underline underline-offset-4 hover:bg-hover"
+        >
+          {t.edit}
+        </button>
+      </div>
       {justSaved && (
         <p role="status" className="flex items-center gap-2 font-medium text-success">
           <CircleCheck aria-hidden className="size-5" />
@@ -157,16 +168,13 @@ export function MyDetails() {
           [t.email, saved.email],
           [t.whatsappShort, saved.fullName && saved.email ? (saved.whatsapp ? t.yes : t.no) : ""],
         ].filter(([, v]) => v).map(([k, v]) => (
-          <div key={k} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 min-[768px]:justify-start">
-            <dt className="text-muted min-[768px]:w-56">{k}</dt>
+          <div key={k} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+            <dt className="text-muted">{k}</dt>
             <dd className="font-medium break-all tabular">{v}</dd>
           </div>
         ))}
       </dl>
       <p className="text-sm text-muted">{saved.fullName && saved.email ? t.onThisPhone : t.partial}</p>
-      <Button variant="secondary" className="self-start" onClick={() => (setForm(saved), setJustSaved(false))}>
-        {t.edit}
-      </Button>
     </section>
   );
 }
