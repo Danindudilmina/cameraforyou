@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
-import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
@@ -34,28 +33,6 @@ export function MyBookings({ current, past, wide = false }: { current: MyBooking
       )}
       <p className="text-sm text-muted">{t.otherPhone}</p>
     </div>
-  );
-}
-
-/** Account: the first few bookings on this device, current ones before past ones. The full list is on the Booking tab. */
-export function RecentBookings({ current, past, limit = 3 }: { current: MyBooking[]; past: MyBooking[]; limit?: number }) {
-  const t = getMessages();
-  const all = [...current.map((b) => ({ b, again: false })), ...past.map((b) => ({ b, again: true }))];
-  if (!all.length) return null;
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">{t.cart.placed.title}</h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-        {all.slice(0, limit).map(({ b, again }) => (
-          <Row key={b.code} b={b} again={again} />
-        ))}
-      </ul>
-      {all.length > limit && (
-        <ButtonLink href="/cart#placed" variant="secondary" className="self-start">
-          {fill(t.account.allBookings, { n: all.length })}
-        </ButtonLink>
-      )}
-    </section>
   );
 }
 

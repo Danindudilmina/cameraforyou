@@ -60,6 +60,7 @@ async function Cart() {
             <EmptyState Icon={ShoppingBag} text={t.cart.empty}>
               <ButtonLink href="/gear">{t.cart.browse}</ButtonLink>
             </EmptyState>
+            <p className="text-sm text-muted">{t.cart.placed.otherPhone}</p>
           </>
         )}
       </div>
