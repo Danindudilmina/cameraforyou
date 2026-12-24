@@ -12,7 +12,8 @@ import { WhatsAppIcon } from "./icons";
 import { ThemeButton } from "@/components/ui/ThemeButton";
 import { useModalDialog } from "@/components/ui/useModalDialog";
 
-export type NavLink = { href: string; label: string };
+/** `menuOnly`: in the phone menu, not in the computer header. */
+export type NavLink = { href: string; label: string; menuOnly?: boolean };
 
 type Props = {
   /** Desktop header links. Only features that are built appear here. */
@@ -88,7 +89,7 @@ export function SiteHeader({
           </Link>
           <nav aria-label={t.nav.mainNav} className="ml-2 hidden md:block xl:ml-8">
             <ul className="flex items-center gap-1">
-              {links.map((l) => (
+              {links.filter((l) => !l.menuOnly).map((l) => (
                 <li key={l.href}>
                   <Link
                     href={l.href}

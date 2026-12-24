@@ -53,7 +53,7 @@ export function SiteChrome({
         links={[
           { href: "/gear", label: t.nav.gear },
           ...(showKits ? [{ href: "/kits", label: t.nav.kits }] : []),
-          ...(showFinder ? [{ href: "/finder", label: t.finder.navLink }] : []),
+          ...(showFinder ? [{ href: "/finder", label: t.finder.navLink, menuOnly: true }] : []),
           { href: "/cart", label: count ? `${t.nav.booking} (${count})` : t.nav.booking },
           { href: "/account", label: t.nav.account },
         ]}
