@@ -7,25 +7,27 @@ import { fill } from "@/i18n/fill";
 import type { MyBooking } from "@/lib/booking/my-bookings";
 import { STATUS_LOOK } from "@/lib/booking/status-look";
 import { formatDayTime, formatRs } from "@/lib/format";
+import { cn } from "@/lib/cn";
 
-/** Bookings already sent from this phone (Booking tab): current ones open, past ones folded away. */
-export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBooking[] }) {
+/** Bookings already sent from this phone (Booking tab): current ones open, past ones folded away. `wide`: two side by side on tablets and computers. */
+export function MyBookings({ current, past, wide = false }: { current: MyBooking[]; past: MyBooking[]; wide?: boolean }) {
   const t = getMessages().cart.placed;
+  const two = "min-[768px]:grid min-[768px]:grid-cols-2 min-[768px]:gap-3 min-[768px]:divide-y-0";
   return (
     <div className="flex flex-col gap-4">
       {current.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul className={cn("divide-y divide-line overflow-hidden rounded-card border border-line bg-surface", wide && two, wide && "min-[768px]:overflow-visible min-[768px]:rounded-none min-[768px]:border-0 min-[768px]:bg-transparent")}>
           {current.map((b) => (
-            <Row key={b.code} b={b} />
+            <Row key={b.code} b={b} card={wide} />
           ))}
         </ul>
       )}
       {past.length > 0 && (
         <details className="rounded-card border border-line bg-surface" open={!current.length}>
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">{fill(t.past, { n: past.length })}</summary>
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className={cn("divide-y divide-line border-t border-line", wide && two, wide && "min-[768px]:p-3")}>
             {past.map((b) => (
-              <Row key={b.code} b={b} again />
+              <Row key={b.code} b={b} again card={wide} />
             ))}
           </ul>
         </details>
@@ -36,11 +38,11 @@ export function MyBookings({ current, past }: { current: MyBooking[]; past: MyBo
 }
 
 /** The status is the same tag the shop sees (status-look). Three short lines, so four or more bookings fit on a phone screen. The full gear list and booking number are on the booking's own page. */
-function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
+function Row({ b, again = false, card = false }: { b: MyBooking; again?: boolean; card?: boolean }) {
   const t = getMessages();
   const [first = "", ...others] = b.items;
   return (
-    <li>
+    <li className={card ? "min-[768px]:overflow-hidden min-[768px]:rounded-card min-[768px]:border min-[768px]:border-line min-[768px]:bg-surface" : undefined}>
       <Link
         href={`/booking/${b.code}?k=${b.k}`}
         className="flex flex-col gap-1 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover"

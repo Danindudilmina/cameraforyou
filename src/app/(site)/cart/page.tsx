@@ -5,6 +5,7 @@ import { CircleAlert, CircleX, Plus, ShoppingBag } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
+import { cn } from "@/lib/cn";
 import { getAvailability, getCatalogue, getChosenDates } from "@/lib/catalogue/data";
 import { getBookingSettings, getCartLines, quoteCart, type QuoteLine } from "@/lib/booking/quote";
 import { ActionBar } from "@/components/layout/BottomNav";
@@ -44,13 +45,15 @@ async function Cart() {
   const known = lines.filter((l) => byId.has(l.id) || kitByLine.has(l.id));
 
   if (!known.length) {
+    // Two or more bookings use the whole width, side by side; one alone would leave half the page empty.
+    const wide = Math.max(placed.current.length, placed.past.length) > 1;
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10">
+      <div className={cn("mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10", wide && "min-[768px]:max-w-content")}>
         <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
         {placedCount ? (
           <>
-            <MyBookings {...placed} />
-            <ButtonLink href="/gear" size="lg">
+            <MyBookings {...placed} wide={wide} />
+            <ButtonLink href="/gear" size="lg" className={wide ? "min-[768px]:max-w-80" : undefined}>
               {t.cart.newBooking}
             </ButtonLink>
           </>
