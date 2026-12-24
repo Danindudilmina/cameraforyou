@@ -46,50 +46,39 @@ export function SelectGear({ id, name }: { id: string; name: string }) {
  * What is selected so far and the way forward. `cart` is the selection the server priced: until it
  * has caught up with the latest tap, the price is left out rather than shown wrong.
  */
-export function SelectionBar({ cart, total, allFree }: { cart: string; total: { total: string; days: string } | null; allFree: boolean }) {
+export function SelectionBar({ cart, total, allFree }: { cart: string; total: string | null; allFree: boolean }) {
   const messages = useMessages();
   const t = messages.catalogue.select;
   const lines = useCart();
   if (!lines.length) return null;
   const upToDate = serializeCart(lines) === cart;
-  const count = plural(t.count, cartCount(lines));
-  const notFree = upToDate && !allFree && (
-    <span className="flex items-center gap-1 text-sm font-medium text-danger">
-      <CircleAlert aria-hidden className="size-4 shrink-0" />
-      {t.someNotFree}
-    </span>
+  const summary = (
+    <p className="min-w-0 flex-1" aria-live="polite">
+      <span className="block font-semibold">{plural(t.count, cartCount(lines))}</span>
+      {upToDate && !allFree ? (
+        <span className="flex items-center gap-1 text-sm font-medium text-danger">
+          <CircleAlert aria-hidden className="size-4 shrink-0" />
+          {t.someNotFree}
+        </span>
+      ) : (
+        <span className="text-sm text-muted tabular">{upToDate && total ? total : "\u00a0"}</span>
+      )}
+    </p>
   );
-  const price = upToDate && total ? total : null;
   return (
     <>
       <ActionBar>
-        <p className="min-w-0 flex-1" aria-live="polite">
-          <span className="block font-semibold">{count}</span>
-          {notFree || (
-            <span className="text-sm text-muted tabular">{price ? `${price.total}, ${price.days}` : "\u00a0"}</span>
-          )}
-        </p>
+        {summary}
         <ButtonLink href="/cart" size="lg" className="flex-[1.2]">
           {messages.cart.continue}
         </ButtonLink>
       </ActionBar>
-      {/* Wider screens: one bar across the bottom, lined up with the page (owner, 24 Dec); it stops above the footer. The WhatsApp button sits above it. */}
-      <div className="sticky bottom-0 z-20 hidden border-t border-line bg-surface pt-3 pb-[max(12px,var(--safe-bottom))] md:block">
-        <div className="mx-auto flex max-w-content items-center gap-6 px-6" aria-live="polite">
-          <p className="min-w-0 flex-1">
-            <span className="block text-lg font-semibold">{count}</span>
-            {notFree}
-          </p>
-          {price && !notFree && (
-            <p className="text-right whitespace-nowrap tabular">
-              <span className="block text-lg font-semibold">{price.total}</span>
-              <span className="block text-sm text-muted">{price.days}</span>
-            </p>
-          )}
-          <ButtonLink href="/cart" size="lg" className="max-w-60 shrink-0">
-            {messages.cart.continue}
-          </ButtonLink>
-        </div>
+      {/* Wider screens: stays in view at the bottom of the list, clear of the WhatsApp button. */}
+      <div className="sticky bottom-[calc(16px+var(--safe-bottom))] z-20 mr-20 hidden items-center gap-6 self-end rounded-card whitespace-nowrap border border-ink bg-surface p-3 pl-4 md:flex">
+        {summary}
+        <ButtonLink href="/cart" className="min-w-44 shrink-0">
+          {messages.cart.continue}
+        </ButtonLink>
       </div>
     </>
   );
