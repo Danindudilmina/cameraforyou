@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CART_COOKIE, MAX_CART_LINES, parseCart, serializeCart } from "@/lib/booking/cart";
 import { COUPON_COOKIE } from "@/lib/booking/quote";
-import { mineKey, putMineAway, rememberMine } from "@/lib/booking/mine";
+import { keepNumber, mineKey, putMineAway, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { deviceTag, hashToken, tokenMatches } from "@/lib/booking/token";
 
@@ -46,6 +46,7 @@ export async function saveToPhone(code: string, k: string): Promise<void> {
 /** For a shared device: stop listing the saved bookings here (nothing is deleted on our side). The rest is done in the browser. */
 export async function forgetPhone(rawPhone: string): Promise<{ tag: string | null }> {
   await putMineAway();
+  await keepNumber(null);
   (await cookies()).delete(COUPON_COOKIE);
   const phone = normalizePhone(String(rawPhone).slice(0, 30));
   // The browser keeps the saved gear aside under this tag.

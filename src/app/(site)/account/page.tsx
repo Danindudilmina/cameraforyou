@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getMessages } from "@/i18n";
 import { getCatalogue } from "@/lib/catalogue/data";
-import { readMine } from "@/lib/booking/mine";
+import { readMine, readNumber } from "@/lib/booking/mine";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageLoading } from "@/components/site/PageLoading";
 import { SavedList, type SavedItem } from "@/components/site/SavedList";
@@ -38,7 +38,8 @@ async function savedItems(): Promise<SavedItem[]> {
 async function Account() {
   const t = getMessages();
   const a = t.account;
-  const [mine, items] = await Promise.all([readMine(), savedItems()]);
+  const [mine, number, items] = await Promise.all([readMine(), readNumber(), savedItems()]);
+  const hasBookings = mine.length > 0 || number !== null;
 
   return (
     <>
@@ -49,9 +50,9 @@ async function Account() {
       {/* Phone: one column. Tablet and computer: details on the left, saved gear and this phone's choices on the right. */}
       <div className="grid gap-5 min-[768px]:grid-cols-2 min-[768px]:items-start md:gap-x-8">
         <div className="flex min-w-0 flex-col gap-5">
-          <MyDetails hasBookings={mine.length > 0} />
+          <MyDetails hasBookings={mine.length > 0} listed={number !== null} />
 
-          {mine.length > 0 && (
+          {hasBookings && (
             <ButtonLink href="/cart" variant="secondary" className="self-start">
               {a.seeBookings}
             </ButtonLink>
@@ -64,7 +65,7 @@ async function Account() {
             <SavedList items={items} limit={3} />
           </section>
 
-          <ForgetPhone hasBookings={mine.length > 0} />
+          <ForgetPhone hasBookings={hasBookings} />
 
           {/* Not on a computer: the sun/moon button in the header is enough there (owner, 24 Dec). */}
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface md:hidden">

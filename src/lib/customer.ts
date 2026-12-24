@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /*
  * Customers book with name and WhatsApp number; email is optional (owner decision, 16 Dec 2026).
  * There is no customer login: the private booking link (and this phone's saved list) is the access.
- * A phone number on its own never opens a booking.
+ * A phone number on its own lists bookings but never opens one.
  */
 export type Customer = {
   id: string;

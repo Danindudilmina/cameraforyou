@@ -6,18 +6,18 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import type { MyBooking } from "@/lib/booking/my-bookings";
 import { STATUS_LOOK } from "@/lib/booking/status-look";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { formatDay, formatDayTime, formatRs } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-/** Bookings already sent from this phone (Booking tab): current ones open, past ones folded away. `wide`: each booking on one line across the page on tablets and computers. */
+/** Bookings of this phone and of the number entered on it (Booking tab): current ones open, past ones folded away. `wide`: each booking on one line across the page on tablets and computers. */
 export function MyBookings({ current, past, wide = false }: { current: MyBooking[]; past: MyBooking[]; wide?: boolean }) {
   const t = getMessages().cart.placed;
   return (
     <div className="flex flex-col gap-4">
       {current.length > 0 && (
         <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-          {current.map((b) => (
-            <Row key={b.code} b={b} wide={wide} />
+          {current.map((b, i) => (
+            <Row key={b.k ?? i} b={b} wide={wide} />
           ))}
         </ul>
       )}
@@ -25,13 +25,13 @@ export function MyBookings({ current, past, wide = false }: { current: MyBooking
         <details className="rounded-card border border-line bg-surface" open={!current.length}>
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">{fill(t.past, { n: past.length })}</summary>
           <ul className="divide-y divide-line border-t border-line">
-            {past.map((b) => (
-              <Row key={b.code} b={b} again wide={wide} />
+            {past.map((b, i) => (
+              <Row key={b.k ?? i} b={b} again wide={wide} />
             ))}
           </ul>
         </details>
       )}
-      <p className="text-sm text-muted">{t.otherPhone}</p>
+      <p className="text-sm text-muted">{[...current, ...past].some((b) => !b.k) ? t.lookOnly : t.otherPhone}</p>
     </div>
   );
 }
@@ -40,15 +40,13 @@ export function MyBookings({ current, past, wide = false }: { current: MyBooking
 function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean; wide?: boolean }) {
   const t = getMessages();
   const [first = "", ...others] = b.items;
-  return (
-    <li>
-      <Link
-        href={`/booking/${b.code}?k=${b.k}`}
-        className={cn(
-          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover",
-          wide && "min-[768px]:grid-cols-[minmax(0,1fr)_12.5rem_6.5rem_auto] min-[768px]:gap-x-4 min-[768px]:px-4",
-        )}
-      >
+  const box = cn(
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5",
+    wide && "min-[768px]:grid-cols-[minmax(0,1fr)_12.5rem_6.5rem_1rem] min-[768px]:gap-x-4 min-[768px]:px-4",
+  );
+  const when = b.k ? formatDayTime : formatDay;
+  const inside = (
+      <>
         <span className="flex min-w-0 font-semibold">
           <span className="truncate">{first}</span>
           {others.length > 0 && (
@@ -58,19 +56,29 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
             </>
           )}
         </span>
-        <ChevronRight aria-hidden className={cn("size-4 shrink-0 justify-self-end text-muted", wide && "min-[768px]:col-start-4 min-[768px]:row-span-2 min-[768px]:row-start-1")} />
+        {b.k && <ChevronRight aria-hidden className={cn("size-4 shrink-0 justify-self-end text-muted", wide && "min-[768px]:col-start-4 min-[768px]:row-span-2 min-[768px]:row-start-1")} />}
         <span className={cn("col-span-2 text-sm text-muted tabular", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1 min-[768px]:row-start-2")}>
-          {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
+          {when(new Date(b.pickupAt))} – {when(new Date(b.returnAt))}
         </span>
         <span className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted", wide && "min-[768px]:col-start-2 min-[768px]:row-span-2 min-[768px]:row-start-1")}>
           <StatusLabel {...STATUS_LOOK[b.kind]} size="tag" className="whitespace-nowrap">
             {t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
           </StatusLabel>
-          <span>{b.place}</span>
+          {b.k && <span>{b.place}</span>}
         </span>
         <span className={cn("shrink-0 text-right font-heading text-lg leading-6 font-bold text-ink tabular", wide && "min-[768px]:col-start-3 min-[768px]:row-span-2 min-[768px]:row-start-1")}>{formatRs(b.rentalFee)}</span>
-      </Link>
-      {(again || b.status === "returned") && (
+      </>
+  );
+  return (
+    <li>
+      {b.k ? (
+        <Link href={`/booking/${b.code}?k=${b.k}`} className={cn(box, "outline-offset-[-2px] hover:bg-hover")}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={box}>{inside}</div>
+      )}
+      {b.k && (again || b.status === "returned") && (
         <form action={bookAgain.bind(null, b.code)} className={cn("px-3 pb-1", wide && "min-[768px]:px-4")}>
           <button type="submit" aria-label={`${t.booking.bookAgain}: ${b.items.join(", ")}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <RotateCcw aria-hidden className="size-4 shrink-0" />

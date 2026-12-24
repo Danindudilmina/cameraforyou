@@ -7,7 +7,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
 import { ownBooking } from "@/lib/booking/checkout";
-import { bringMineBack, isOwnDevice, rememberMine } from "@/lib/booking/mine";
+import { bringMineBack, isOwnDevice, keepNumber, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -65,13 +65,14 @@ async function mayAsk(phone: string): Promise<boolean> {
  * Details, first part (owner decision, 19 Dec 2026): the WhatsApp number alone. A number we know
  * goes straight on; a new one also asks for a name. Anyone can type a number, so for a known one it
  * gives the full name and email only on their own device (isOwnDevice), and masked ones anywhere else
- * (owner, 24 Dec 2026). Never bookings. Also used by "Your details" on Account.
+ * (owner, 24 Dec 2026). Its bookings are then listed under Booking, to look at only (my-bookings.ts). Also used by "Your details" on Account.
  */
 export async function checkPhone(raw: string): Promise<{ ok: true; tag: string; known: ShownDetails | null } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
   if (!(await mayAsk(phone))) return { ok: false, error: getMessages().checkout.details.errors.tooMany };
   const c = await findCustomerByPhone(phone);
+  await keepNumber(c && phone);
   if (!c) return { ok: true, tag: deviceTag(phone), known: null };
   await bringMineBack(phone);
   const full = await isOwnDevice(c.id);

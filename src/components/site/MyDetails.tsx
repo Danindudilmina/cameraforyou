@@ -33,7 +33,8 @@ function read(): Details | null {
   }
 }
 
-export function MyDetails({ hasBookings }: { hasBookings: boolean }) {
+/** `listed`: the server remembers this device's number, so its bookings are listed. */
+export function MyDetails({ hasBookings, listed }: { hasBookings: boolean; listed: boolean }) {
   const t = useMessages().account.details;
   const errors = useMessages().checkout.details.errors;
   const [saved, setSaved] = useState<Details | null>(null);
@@ -70,7 +71,7 @@ export function MyDetails({ hasBookings }: { hasBookings: boolean }) {
   // Recognised at checkout, or hidden so far on a device that has bookings now: ask again, once per
   // visit, what we may show. It is in full once this turns out to be their own device.
   const asked = useRef("");
-  const missing = saved?.known && !saved.fullName && (!saved.shown || (!saved.shown.full && hasBookings)) ? saved : null;
+  const missing = saved?.known && !saved.fullName && (!saved.shown || !listed || (!saved.shown.full && hasBookings)) ? saved : null;
   useEffect(() => {
     if (!missing || asked.current === missing.phone) return;
     asked.current = missing.phone;
@@ -290,7 +291,7 @@ export function MyDetails({ hasBookings }: { hasBookings: boolean }) {
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted">{known ? [t.knownText, saved.shown && !saved.shown.full && t.hidden, !hasBookings && t.otherDevice].filter(Boolean).join(" ") : saved.fullName ? t.onThisPhone : t.partial}</p>
+      <p className="text-sm text-muted">{known ? [t.knownText, saved.shown && !saved.shown.full && t.hidden].filter(Boolean).join(" ") : saved.fullName ? t.onThisPhone : t.partial}</p>
     </section>
   );
 }

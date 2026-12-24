@@ -21,6 +21,19 @@ export function deviceTag(phone: string): string {
   return createHmac("sha256", secret()).update(`device:${phone}`).digest("base64url").slice(0, 24);
 }
 
+/** A number checked on this device, signed so nobody can write one themselves and skip the limit on checks. */
+export function signNumber(phone: string): string {
+  return `${phone}.${createHmac("sha256", secret()).update(`number:${phone}`).digest("base64url")}`;
+}
+
+export function readSignedNumber(value: string | undefined): string | null {
+  if (!value || value.length > 100) return null;
+  const phone = value.slice(0, value.indexOf("."));
+  const a = Buffer.from(value);
+  const b = Buffer.from(signNumber(phone));
+  return a.length === b.length && timingSafeEqual(a, b) ? phone : null;
+}
+
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
