@@ -58,10 +58,10 @@ export async function CatalogueView({ category, searchParams }: { category: stri
         <Suspense fallback={<GearGridSkeleton count={4} />}>
           <Results category={category} searchParams={searchParams} />
         </Suspense>
-        <Suspense fallback={null}>
-          <Selection />
-        </Suspense>
       </div>
+      <Suspense fallback={null}>
+        <Selection />
+      </Suspense>
     </>
   );
 }
@@ -74,7 +74,7 @@ async function Selection() {
   return (
     <SelectionBar
       cart={serializeCart(lines)}
-      total={quote ? `${formatRs(quote.rentalFee)}, ${plural(t.common.days, quote.days)}` : null}
+      total={quote ? { total: formatRs(quote.rentalFee), days: plural(t.common.days, quote.days) } : null}
       allFree={!quote || quote.allFree}
     />
   );

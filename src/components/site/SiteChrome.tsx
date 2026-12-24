@@ -25,6 +25,8 @@ const FOCUSED = /^\/checkout/;
 const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$/;
 /** No floating button over the checkout fields, or on a booking page (it has its own WhatsApp button). WhatsApp stays in the menu and footer. */
 const NO_WA_BUTTON = /^\/(checkout|booking\/)/;
+/** The gear lists have a bar across the bottom on wider screens too, once something is selected. */
+const WIDE_BAR = /^\/gear(\/[^/]+)?$/;
 /** On a phone it sat on the prices and Select buttons of these lists. */
 const NO_WA_ON_PHONE = /^\/(gear|kits|cart|saved)/;
 
@@ -64,7 +66,7 @@ export function SiteChrome({
       />
       <div data-focused={FOCUSED.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
-      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar" || NO_WA_ON_PHONE.test(pathname)} />}
+      {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} aboveWideBar={bar === "bar" && WIDE_BAR.test(pathname)} besideBar={bar === "bar" || NO_WA_ON_PHONE.test(pathname)} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
@@ -76,14 +78,15 @@ export function SiteChrome({
  * icon. On phones it steps aside while a page's own bar is there (choosing gear, booking), where it
  * covered prices and buttons; WhatsApp is still in the menu and footer (the one magenta button per view stays the page's main action); opens the free wa.me link.
  */
-function WhatsAppButton({ raised, besideBar }: { raised: boolean; besideBar: boolean }) {
+function WhatsAppButton({ raised, aboveWideBar, besideBar }: { raised: boolean; aboveWideBar: boolean; besideBar: boolean }) {
   const t = useMessages();
   return (
     <a
       href={whatsappLink()}
       aria-label={t.nav.whatsapp}
       className={cn(
-        "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6 md:bottom-[calc(24px+var(--safe-bottom))]",
+        "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full border border-white/25 bg-black text-white shadow-md md:right-6",
+        aboveWideBar ? "md:bottom-[calc(76px+16px+max(12px,var(--safe-bottom)))]" : "md:bottom-[calc(24px+var(--safe-bottom))]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-magenta",
         besideBar && "max-md:hidden",
         raised ? "bottom-[calc(96px+var(--safe-bottom))]" : "bottom-[calc(56px+16px+var(--safe-bottom))]",
