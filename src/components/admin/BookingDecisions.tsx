@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
@@ -154,6 +155,8 @@ export function CancelByUs({ code, paid }: { code: string; paid: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
+  // A ready reason, or "other" with the staff member's own words.
+  const [pick, setPick] = useState<string | null>(null);
   const [why, setWhy] = useState("");
   const [error, setError] = useState<string | null>(null);
   if (!open)
@@ -162,19 +165,50 @@ export function CancelByUs({ code, paid }: { code: string; paid: boolean }) {
         {a.cancelUs}
       </button>
     );
-  const confirm = () =>
+  const confirm = () => {
+    setError(null);
+    if (!pick) return setError(a.cancelUsChoose);
     start(async () => {
-      setError(null);
-      const r = await cancelByUs(code, why);
+      const r = await cancelByUs(code, pick === "other" ? why : pick);
       if (!r.ok) return setError(r.error);
       router.replace(`/admin/bookings/${code}?done=cancelled`);
     });
+  };
   return (
     <div className="flex flex-col gap-3 rounded-card border border-danger bg-surface p-4">
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">{a.cancelUsReason}</span>
-        <textarea rows={3} className={cn(inputClass, "py-2")} value={why} onChange={(e) => setWhy(e.target.value)} />
-      </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-medium">{a.cancelUsReason}</legend>
+        <div className="flex flex-wrap gap-2">
+          {[...a.cancelUsReasons.map((r) => ({ v: r, label: r })), { v: "other", label: a.cancelUsOther }].map(({ v, label }) => (
+            <label
+              key={v}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-center gap-2 rounded-card border px-3 font-medium has-focus-visible:outline-2 has-focus-visible:outline-magenta",
+                pick === v ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink",
+              )}
+            >
+              <input
+                type="radio"
+                name="cancel-reason"
+                className="sr-only"
+                checked={pick === v}
+                onChange={() => {
+                  setPick(v);
+                  setError(null);
+                }}
+              />
+              {pick === v && <Check aria-hidden className="size-4 shrink-0" />}
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {pick === "other" && (
+        <label className="flex flex-col gap-1">
+          <span className="font-medium">{a.cancelUsWrite}</span>
+          <textarea rows={3} autoFocus className={cn(inputClass, "py-2")} value={why} onChange={(e) => setWhy(e.target.value)} />
+        </label>
+      )}
       {error && (
         <p role="alert" className="font-medium text-danger">
           {error}
