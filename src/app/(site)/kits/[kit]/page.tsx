@@ -96,7 +96,7 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
 async function KitBookingPanel({ kit }: { kit: Kit }) {
   const t = getMessages();
   const [dates, settings] = await Promise.all([getChosenDates(), getPublicSettings()]);
-  // Deposits switched off (Settings → New features): no deposit line and no deposit note.
+  // Deposits switched off (Settings → Features on or off): no deposit line and no deposit note.
   const showDeposit = (await getFeatures()).deposits && kit.deposit > 0;
   const deposit = showDeposit ? [{ label: t.product.deposit, amount: kit.deposit }] : [];
   const ask = (

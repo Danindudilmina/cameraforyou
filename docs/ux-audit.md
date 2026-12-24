@@ -14,6 +14,7 @@
 | A17 | QR labels has branch groups and "Select all" for each, and Print stays in view. No search field was added |
 | A19 | If the database does not answer, the real admin shows "Something went wrong. Try again". No admin page is shown until the sign-in is checked |
 | A21 | The code box closes after a good scan. Without a camera it stays open, because then every code is typed |
+| A5 | After the fixes the owner chose to fold "New features" too. It is now the last section of Settings, called "Features on or off" (second commit) |
 | A28 | "Deposit accepted as" is hidden while deposits are off, but only once it is confirmed: the launch checklist still needs it confirmed |
 | A29 | Gear finder, Reviews, Unit and Staff use two columns on a computer. A group with one review leaves the other half empty |
 
@@ -38,7 +39,7 @@
 
 ## How to undo
 
-Everything is in one commit called "UX audit fixes". Undoing that one commit brings the old version back. No database change needs undoing.
+Everything is in one commit called "UX audit fixes", except the folded "Features on or off" section (A5) and the Back link on Change password, which are in a small second commit. To go back to the old version, undo the second commit first, then this one. No database change needs undoing.
 
 ---
 

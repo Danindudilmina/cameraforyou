@@ -40,7 +40,7 @@ export async function saveSetting(key: string, value: unknown, confirmed: boolea
   return { ok: true };
 }
 
-/** Owner only. Switches one Phase 6 feature on or off (Settings → New features). */
+/** Owner only. Switches one Phase 6 feature on or off (Settings → Features on or off). */
 export async function saveFeature(key: string, on: boolean): Promise<SaveResult> {
   const t = getMessages().admin.settings;
   const session = await requireStaff(["owner"]);

@@ -13,7 +13,7 @@ export const featuresSchema = z.object(Object.fromEntries(FEATURE_KEYS.map((k) =
 const ALL_OFF = Object.fromEntries(FEATURE_KEYS.map((k) => [k, false])) as Features;
 
 /**
- * Phase 6 switches (Settings → New features). Everything is OFF unless the owner switched it on.
+ * Phase 6 switches (Settings → Features on or off). Everything is OFF unless the owner switched it on.
  * A missing or broken row also means OFF.
  */
 export async function getFeatures(): Promise<Features> {

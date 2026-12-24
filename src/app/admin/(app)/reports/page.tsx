@@ -10,7 +10,7 @@ import { ReportsView } from "@/components/admin/ReportsView";
 export const instant = false;
 export const metadata: Metadata = { title: "Reports" };
 
-/** Owner only, and only when Reports is switched on in Settings → New features. */
+/** Owner only, and only when Reports is switched on in Settings → Features on or off. */
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   await requireStaff(["owner"]);
   const features = await getFeatures();

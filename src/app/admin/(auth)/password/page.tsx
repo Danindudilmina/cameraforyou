@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getMessages } from "@/i18n";
+import { BackLink } from "@/components/layout/trail";
 import { requireStaff } from "@/lib/auth";
 import { PasswordForm } from "./PasswordForm";
 
@@ -12,6 +13,10 @@ export default async function PasswordPage() {
   const t = getMessages().admin.reset;
   return (
     <>
+      {/* Close above the title, as on the other admin pages. */}
+      <div className="-mt-6 -mb-4">
+        <BackLink href="/admin/more" label={getMessages().admin.more.title} className="hover:bg-surface" />
+      </div>
       <h1 className="text-3xl font-bold">{t.title}</h1>
       <PasswordForm />
     </>

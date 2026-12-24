@@ -5,6 +5,8 @@ import { CircleAlert } from "lucide-react";
 import { useMessages } from "@/i18n/client";
 import { FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/features-shared";
 import { cn } from "@/lib/cn";
+import { FoldBox } from "@/components/ui/FoldBox";
+import { fill } from "@/i18n/fill";
 import { Switch } from "@/components/ui/Switch";
 import { saveFeature } from "./actions";
 
@@ -29,12 +31,14 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
   }
 
   return (
-    <section id="g-features" aria-labelledby="g-features-h" className="flex scroll-mt-32 flex-col gap-3">
-      <h2 id="g-features-h" className="text-xl font-bold">
-        {t.title}
-      </h2>
+    <FoldBox
+      id="g-features"
+      className="scroll-mt-44 sm:scroll-mt-32"
+      title={<h2 className="text-lg font-bold">{t.title}</h2>}
+      note={`${FEATURE_KEYS.map((k) => t.items[k].label).join(", ")} · ${fill(t.onCount, { n: FEATURE_KEYS.filter((k) => state[k]).length, total: FEATURE_KEYS.length })}`}
+    >
       <p className="text-sm text-muted">{t.intro}</p>
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="-mx-4 divide-y divide-line">
         {FEATURE_KEYS.map((key) => (
           <li key={key}>
             <label className={cn("flex min-h-14 items-center justify-between gap-4 px-4 py-3", canEdit && "cursor-pointer")}>
@@ -49,11 +53,11 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
         ))}
       </ul>
       {error && (
-        <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-danger">
+        <p role="alert" className="mt-3 flex items-start gap-1.5 text-sm font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
       )}
-    </section>
+    </FoldBox>
   );
 }

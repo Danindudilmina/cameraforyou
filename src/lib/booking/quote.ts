@@ -157,7 +157,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   const byId = new Map(catalogue.products.map((p) => [p.id, p]));
   const kitById = new Map(kits.map((k) => [k.id, k]));
   const days = chargedDays(pickupAt(dates), returnAt(dates), s.graceHours);
-  // Deposits switched off (Settings → New features): every deposit is Rs 0, and that is what the
+  // Deposits switched off (Settings → Features on or off): every deposit is Rs 0, and that is what the
   // booking saves. Switched on again, each item's own deposit is used.
   const dep = (amount: number) => (features.deposits ? amount : 0);
 

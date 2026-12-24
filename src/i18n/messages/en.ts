@@ -1385,7 +1385,8 @@ export const en = {
       add: "Add",
       remove: "Remove",
       features: {
-        title: "New features",
+        title: "Features on or off",
+        onCount: "{n} of {total} on",
         intro: "Each one is off until you switch it on. While off, customers never see it.",
         on: "On",
         off: "Off",

@@ -267,7 +267,7 @@ async function BookingPanel({ product: p }: { product: ProductDetail }) {
   const today = colomboDateKey(new Date());
   const busyDays = await getBusyDays(p.id, today, addDays(today, settings.rules.maxDaysAhead));
   const pageUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}${productHref(p)}`;
-  // Deposits switched off (Settings → New features): no deposit line and no deposit note.
+  // Deposits switched off (Settings → Features on or off): no deposit line and no deposit note.
   const showDeposit = (await getFeatures()).deposits && p.deposit > 0;
   const deposit = showDeposit ? [{ label: t.product.deposit, amount: p.deposit }] : [];
 

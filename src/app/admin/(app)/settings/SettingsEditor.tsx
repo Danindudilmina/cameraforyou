@@ -36,9 +36,9 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
     (el.querySelector("summary") ?? el).focus?.({ preventScroll: true });
   };
   const links = [
-    { id: "g-features", label: t.features.title },
     ...(launch ? [{ id: "g-launch", label: t.launch }] : []),
     ...groups.map(({ g }) => ({ id: `g-${g}`, label: t.groups[g] })),
+    { id: "g-features", label: t.features.title },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -50,7 +50,6 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
           </a>
         ))}
       </nav>
-      {features}
       {launch}
       {groups.map(({ g, items }) => {
         const ok = items.filter((s) => byKey.get(s.key)!.confirmed).length;
@@ -70,6 +69,7 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
           </FoldBox>
         );
       })}
+      {features}
     </div>
   );
 }
