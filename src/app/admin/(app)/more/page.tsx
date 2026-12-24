@@ -58,10 +58,10 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
           {t.reset.done}
         </p>
       )}
-      {/* Two columns that fill up one after the other, so a short group leaves no gap beside a long one. */}
-      <div className="md:columns-2 md:gap-4">
+      {/* One column at every size (owner, 24 Dec). */}
+      <div className="flex flex-col gap-4">
         {groups.map((g) => (
-          <section key={g.title} className="mb-4 flex break-inside-avoid flex-col gap-1.5">
+          <section key={g.title} className="flex flex-col gap-1.5">
             <h2 className="text-sm font-semibold text-muted [font-stretch:100%]">{g.title}</h2>
             <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {g.links.map(({ href, label, Icon }) => (

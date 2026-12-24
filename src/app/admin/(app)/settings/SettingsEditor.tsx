@@ -65,7 +65,7 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
             title={<h2 className="text-lg font-bold">{t.groups[g]}</h2>}
             note={`${items.map((s) => t.items[s.key].label).join(", ")} · ${ok === items.length ? t.allConfirmed : fill(t.someConfirmed, { n: ok, total: items.length })}`}
           >
-            <div className="grid gap-4 md:grid-cols-2 md:items-start">
+            <div className="flex flex-col gap-4">
               {items.map((s) => (
                 <SettingCard key={s.key} row={byKey.get(s.key)!} editor={s.editor} places={places} canEdit={canEdit} />
               ))}

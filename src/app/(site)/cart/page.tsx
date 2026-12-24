@@ -45,15 +45,13 @@ async function Cart() {
   const known = lines.filter((l) => byId.has(l.id) || kitByLine.has(l.id));
 
   if (!known.length) {
-    // Two or more bookings use the whole width, side by side; one alone would leave half the page empty.
-    const wide = Math.max(placed.current.length, placed.past.length) > 1;
     return (
-      <div className={cn("mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10", wide && "min-[768px]:max-w-content")}>
+      <div className={cn("mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 md:pt-10", placedCount > 0 && "min-[768px]:max-w-content")}>
         <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
         {placedCount ? (
           <>
-            <MyBookings {...placed} wide={wide} />
-            <ButtonLink href="/gear" size="lg" className={wide ? "min-[768px]:max-w-80" : undefined}>
+            <MyBookings {...placed} wide />
+            <ButtonLink href="/gear" size="lg" className="min-[768px]:max-w-80">
               {t.cart.newBooking}
             </ButtonLink>
           </>
