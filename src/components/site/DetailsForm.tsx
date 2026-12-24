@@ -69,6 +69,12 @@ export function DetailsForm() {
         if (!known.known) return setStage("new");
         if (known.needsEmail) return setStage("email");
       }
+      if (stage !== "new" && !v.fullName) {
+        // A number we know: Account then says "Welcome back" instead of listing what this phone doesn't have.
+        try {
+          localStorage.setItem(STORE, JSON.stringify({ phone: v.phone, email: v.email, known: true }));
+        } catch {}
+      }
       const r = await startCheckout(v);
       if (!r.ok) setError({ text: r.error, field: r.field });
     });

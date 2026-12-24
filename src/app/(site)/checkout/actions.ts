@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect, RedirectType } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
@@ -13,6 +13,7 @@ import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { startBooking, submitBooking, type PayChoice, type StartResult } from "@/lib/booking/service";
 import { bookingToken } from "@/lib/booking/token";
+import { createNumberLimit } from "@/lib/number-limit";
 
 export type Result = { ok: true } | { ok: false; error: string; field?: string };
 
@@ -46,14 +47,25 @@ function startError(r: Extract<StartResult, { ok: false }>): string {
   }
 }
 
+const numberLimit = createNumberLimit();
+
+/** False when this visitor has asked about too many different numbers. */
+async function mayAsk(phone: string): Promise<boolean> {
+  const h = await headers();
+  // Netlify's own header first: a visitor can't write that one themselves.
+  const visitor = h.get("x-nf-client-connection-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  return numberLimit(visitor, phone);
+}
+
 /**
  * Details, first part (owner decision, 19 Dec 2026): the WhatsApp number alone. A number we know
  * goes straight on; a new one also asks for a name and email. Says only "known" or not: never a
- * name or any other detail of whoever owns the number.
+ * name or any other detail of whoever owns the number. Also used by "Your details" on Account.
  */
 export async function checkPhone(raw: string): Promise<{ ok: true; known: boolean; needsEmail: boolean } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
+  if (!(await mayAsk(phone))) return { ok: false, error: getMessages().checkout.details.errors.tooMany };
   const c = await findCustomerByPhone(phone);
   // Email is required (owner, 20 Dec 2026): a returning customer without one is asked for it.
   return { ok: true, known: Boolean(c), needsEmail: !c?.email };
@@ -71,6 +83,8 @@ export async function startCheckout(input: DetailsInput): Promise<Result> {
   const v = parsed.data;
   const phone = normalizePhone(v.phone);
   if (!phone) return { ok: false, error: t.phone, field: "phone" };
+
+  if (!(await mayAsk(phone))) return { ok: false, error: t.tooMany, field: "phone" };
 
   const email = v.email.toLowerCase();
   let customer = await findCustomerByPhone(phone);
