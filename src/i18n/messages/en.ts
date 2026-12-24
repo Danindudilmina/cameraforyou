@@ -2041,7 +2041,7 @@ export const en = {
   account: {
     title: "Account",
     intro: "No login needed. Your details are saved on this device.",
-    seeBookings: "See your bookings",
+    allBookings: "See all {n} bookings",
     saved: "Saved gear",
     open: "Open",
     forget: "Remove your details",
@@ -2061,6 +2061,7 @@ export const en = {
       needEmail: "Welcome back! Add your email so we can send your booking updates.",
       welcomeBack: "Welcome back!",
       knownText: "We already have your details. Just choose your gear and book.",
+      otherDevice: "Booked on another device? Open your booking link here once, and your bookings are listed on this page too.",
       editTitle: "Change your details",
       onThisPhone: "Saved on this device only. We get your name and email when you book.",
       name: "Full name",

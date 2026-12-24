@@ -33,7 +33,7 @@ function read(): Details | null {
   }
 }
 
-export function MyDetails() {
+export function MyDetails({ hasBookings }: { hasBookings: boolean }) {
   const t = useMessages().account.details;
   const errors = useMessages().checkout.details.errors;
   const [saved, setSaved] = useState<Details | null>(null);
@@ -258,7 +258,7 @@ export function MyDetails() {
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted">{known ? t.knownText : saved.fullName && saved.email ? t.onThisPhone : t.partial}</p>
+      <p className="text-sm text-muted">{known ? `${t.knownText}${hasBookings ? "" : ` ${t.otherDevice}`}` : saved.fullName && saved.email ? t.onThisPhone : t.partial}</p>
     </section>
   );
 }
