@@ -16,6 +16,11 @@ export function bookingToken(bookingId: string): string {
   return createHmac("sha256", secret()).update(`booking:${bookingId}`).digest("base64url");
 }
 
+/** Marks what a device put aside for this number, without keeping the number there. Opens nothing. */
+export function deviceTag(phone: string): string {
+  return createHmac("sha256", secret()).update(`device:${phone}`).digest("base64url").slice(0, 24);
+}
+
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

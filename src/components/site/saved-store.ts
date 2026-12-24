@@ -1,12 +1,14 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { putAside, takeBack } from "@/lib/saved-away";
 
 /*
  * Saved gear is kept on this device (no account needed). Phase 3 adds accounts; saved items
  * can then follow the customer to other devices.
  */
 const KEY = "cfy_saved";
+const AWAY = "cfy_saved_away";
 const listeners = new Set<() => void>();
 const EMPTY = "[]";
 
@@ -42,10 +44,26 @@ export function useSaved(): string[] {
   return parse(useSyncExternalStore(subscribe, read, () => EMPTY));
 }
 
-export function clearSaved() {
+/** Clears the list. With a tag (the person's number was known) it is put aside for them. */
+export function clearSaved(tag: string | null) {
   try {
+    const list = parse(read());
+    if (tag && list.length) localStorage.setItem(AWAY, putAside(localStorage.getItem(AWAY), tag, list));
     localStorage.removeItem(KEY);
   } catch {}
+  listeners.forEach((l) => l());
+}
+
+/** The same number entered again on this device: their saved gear is back. */
+export function bringSavedBack(tag: string) {
+  try {
+    const back = takeBack(localStorage.getItem(AWAY), tag, parse(read()));
+    if (!back) return;
+    localStorage.setItem(KEY, JSON.stringify(back.saved));
+    localStorage.setItem(AWAY, back.away);
+  } catch {
+    return;
+  }
   listeners.forEach((l) => l());
 }
 

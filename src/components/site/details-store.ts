@@ -35,6 +35,16 @@ export function detailsChanged() {
   listeners.forEach((l) => l());
 }
 
+/** The number saved here, if any. */
+export function savedPhone(): string {
+  try {
+    const d = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? "null") as { phone?: unknown } | null;
+    return typeof d?.phone === "string" ? d.phone : "";
+  } catch {
+    return "";
+  }
+}
+
 export function clearDetails() {
   try {
     localStorage.removeItem(DETAILS_KEY);

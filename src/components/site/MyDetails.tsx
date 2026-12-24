@@ -8,6 +8,7 @@ import { useMessages } from "@/i18n/client";
 import { displayPhone, normalizePhone } from "@/lib/booking/rules";
 import { checkPhone, type ShownDetails } from "@/app/(site)/checkout/actions";
 import { DETAILS_KEY as STORE, detailsChanged, onDetailsChange } from "./details-store";
+import { bringSavedBack } from "./saved-store";
 
 /*
  * "Your details" on Account (owner, 20 Dec 2026). Still no login (owner decision 16 Dec): the details
@@ -131,6 +132,7 @@ export function MyDetails({ hasBookings }: { hasBookings: boolean }) {
         try {
           const r = await checkPhone(number);
           if (!r.ok) return setFailed(r.error);
+          bringSavedBack(r.tag);
           if (r.known) return keep({ ...empty, phone, known: true, shown: r.known });
           setChecked(number);
           if (stage !== "phone") return save(phone);

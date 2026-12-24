@@ -12,7 +12,7 @@ import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { startBooking, submitBooking, type PayChoice, type StartResult } from "@/lib/booking/service";
-import { bookingToken } from "@/lib/booking/token";
+import { bookingToken, deviceTag } from "@/lib/booking/token";
 import { maskEmail, maskName } from "@/lib/mask";
 import { createNumberLimit } from "@/lib/number-limit";
 
@@ -66,13 +66,13 @@ async function mayAsk(phone: string): Promise<boolean> {
  * goes straight on; a new one also asks for a name. Anyone can type a number, so for a known one it
  * gives only masked details (owner, 24 Dec 2026): never a full name or email, and never bookings. Also used by "Your details" on Account.
  */
-export async function checkPhone(raw: string): Promise<{ ok: true; known: ShownDetails | null } | { ok: false; error: string }> {
+export async function checkPhone(raw: string): Promise<{ ok: true; tag: string; known: ShownDetails | null } | { ok: false; error: string }> {
   const phone = normalizePhone(raw.slice(0, 30));
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
   if (!(await mayAsk(phone))) return { ok: false, error: getMessages().checkout.details.errors.tooMany };
   const c = await findCustomerByPhone(phone);
   if (c) await bringMineBack(phone);
-  return { ok: true, known: c && { name: maskName(c.fullName), email: maskEmail(c.email), whatsapp: c.whatsappOptIn } };
+  return { ok: true, tag: deviceTag(phone), known: c && { name: maskName(c.fullName), email: maskEmail(c.email), whatsapp: c.whatsappOptIn } };
 }
 
 /**

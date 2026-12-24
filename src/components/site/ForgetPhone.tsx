@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/Button";
 import { useMessages } from "@/i18n/client";
 import { forgetPhone } from "@/app/(site)/account/actions";
 import { clearCart, useCart } from "./cart-store";
-import { clearDetails, useHasDetails } from "./details-store";
+import { clearDetails, savedPhone, useHasDetails } from "./details-store";
 import { clearSaved, useSaved } from "./saved-store";
 
 /**
  * There is no login, so no logout: this clears everything personal from a shared device (owner, 24 Dec 2026).
  * Details, bookings list, saved gear and gear being chosen. Nothing is deleted or cancelled on our side.
+ * Bookings and saved gear are only put aside: the same number entered here again brings them back.
  * Shown only when there is something to clear; asks once more before doing it.
  */
 export function ForgetPhone({ hasBookings }: { hasBookings: boolean }) {
@@ -29,13 +30,14 @@ export function ForgetPhone({ hasBookings }: { hasBookings: boolean }) {
   const clear = () =>
     start(async () => {
       setResult(null);
+      let tag: string | null;
       try {
-        await forgetPhone();
+        ({ tag } = await forgetPhone(savedPhone()));
       } catch {
         return setResult("failed");
       }
       clearDetails();
-      clearSaved();
+      clearSaved(tag);
       clearCart();
       setSure(false);
       setResult("done");

@@ -7,6 +7,7 @@ import { Checkbox, TextField } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
 import { normalizePhone } from "@/lib/booking/rules";
 import { DETAILS_KEY as STORE } from "./details-store";
+import { bringSavedBack } from "./saved-store";
 import { checkPhone, startCheckout, type DetailsInput } from "@/app/(site)/checkout/actions";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -70,6 +71,7 @@ export function DetailsForm() {
       if (stage === "phone" || number !== checked) {
         const r = await checkPhone(v.phone);
         if (!r.ok) return setError({ text: r.error, field: "phone" });
+        bringSavedBack(r.tag);
         if (r.known) {
           // Nothing typed here changes the details of a number we know.
           sent = { ...v, fullName: "", email: "" };
