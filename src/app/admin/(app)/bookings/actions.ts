@@ -203,7 +203,7 @@ export async function cancelByUs(code: string, why: string): Promise<Result> {
   }
   await audit(me.userId, "booking.cancel_by_us", code, { reason: r.data, refund: paid });
   await sendEmail({
-    ...customerEmails.cancelled(facts(b), { refund: paid, refundText: `${r.data} ${refundText(paid ? formatRs(paid) : null)}` }),
+    ...customerEmails.cancelled(facts(b), { refund: paid, refundText: `${/[.!?]$/.test(r.data) ? r.data : `${r.data}.`} ${refundText(paid ? formatRs(paid) : null)}` }),
     template: "cancelled",
     to: b.customer.email,
     bookingId: b.id,
