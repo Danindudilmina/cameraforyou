@@ -161,16 +161,16 @@ export function MyDetails() {
         </p>
       )}
       <dl className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-        {/* Only what this phone knows. "Not given" would look as if we had lost their details. */}
+        {/* Every row, also the ones this phone doesn't know yet (owner, 24 Dec). The line below says we may already have them. */}
         {[
           [t.name, saved.fullName],
           [t.phone, saved.phone && (normalizePhone(saved.phone) ? displayPhone(normalizePhone(saved.phone)!) : saved.phone)],
           [t.email, saved.email],
           [t.whatsappShort, saved.fullName && saved.email ? (saved.whatsapp ? t.yes : t.no) : ""],
-        ].filter(([, v]) => v).map(([k, v]) => (
+        ].map(([k, v]) => (
           <div key={k} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
             <dt className="text-muted">{k}</dt>
-            <dd className="font-medium break-all tabular">{v}</dd>
+            <dd className={v ? "font-medium break-all tabular" : "text-muted"}>{v || t.notAdded}</dd>
           </div>
         ))}
       </dl>

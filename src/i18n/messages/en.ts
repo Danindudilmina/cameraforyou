@@ -2068,6 +2068,7 @@ export const en = {
       cancel: "Cancel",
       edit: "Edit",
         editLabel: "Edit your details",
+        notAdded: "Not added yet",
       saved: "Saved on this phone.",
     },
   },
