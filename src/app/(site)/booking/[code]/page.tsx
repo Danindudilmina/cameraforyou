@@ -139,6 +139,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
     !(await waReady(b.customer.phone));
   const waMain = s === "confirmed";
   const extendForm = canExtend ? <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} /> : null;
+  // Also after the first visit (owner, 24 Dec 2026): the link is the only way to open the booking on another device.
+  const keepLink = who !== "staff" && !ENDED.includes(s) ? <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
   const counterQr =
     s === "confirmed" || s === "picked_up"
       ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
@@ -221,7 +223,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       {waStart && (
         <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
           <h2 className="font-semibold">{bt.waStartTitle}</h2>
-          <p className="text-muted">{bt.waStartText}</p>
+          <p className="text-muted">{b.customer.email ? bt.waStartText : bt.waStartTextNoEmail}</p>
           {/* The next step once booked (WhatsApp audit, 20 Dec 2026): the customer starts the chat. Solid only when the page has no payment step. */}
           <ButtonLink
             href={whatsappLink(fill(bt.waStartMessage, { code: b.code }))}
@@ -236,7 +238,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       )}
 
       {who === "link" && k && <SaveToPhone code={b.code} k={k} />}
-      {done && who !== "staff" && <KeepLink url={bookingUrl(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} />}
+      {done && keepLink}
 
       {(s === "confirmed" || s === "picked_up") && who !== "staff" && (
         // Shown at the counter: it only identifies the booking to signed-in staff.
@@ -252,6 +254,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           </div>
         </section>
       )}
+      {!done && keepLink}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.items}</h2>

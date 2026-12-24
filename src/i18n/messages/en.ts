@@ -1910,7 +1910,7 @@ export const en = {
     thanksRequest: "Request sent",
     keep: {
       title: "Keep your booking link",
-      intro: "This private link opens your booking from any phone. It is saved on this phone too, under Booking.",
+      intro: "This private link opens your booking from any phone. It is saved on this device too, under Booking.",
       copy: "Copy link",
       copied: "Copied",
       whatsapp: "Send to my WhatsApp",
@@ -2006,6 +2006,7 @@ export const en = {
     whatsappMessage: "Hi! About my booking {code}.",
     waStartTitle: "One step left for WhatsApp updates",
     waStartText: "Tap below and press send in WhatsApp. Once your message reaches us, we'll send your updates there. Until then you get them by email.",
+    waStartTextNoEmail: "Tap below and press send in WhatsApp. Once your message reaches us, we'll send your updates there. Until then we can't message you.",
     waStartButton: "Send us a WhatsApp",
     waStartMessage: "Hi! Please send updates for my booking {code} on WhatsApp.",
     bankTitle: "Pay by bank transfer",

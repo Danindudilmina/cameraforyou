@@ -7,7 +7,7 @@ import { WhatsAppIcon } from "@/components/layout/icons";
 import { useMessages } from "@/i18n/client";
 import { saveToPhone } from "@/app/(site)/account/actions";
 
-/** After sending a booking: the private link, to copy or send to their own WhatsApp chat. */
+/** On a booking that is not over: the private link, to copy or send to their own WhatsApp chat. */
 export function KeepLink({ url, phoneDigits }: { url: string; phoneDigits: string }) {
   const bt = useMessages().booking;
   const [copied, setCopied] = useState(false);
