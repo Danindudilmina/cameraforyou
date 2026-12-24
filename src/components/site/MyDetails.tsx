@@ -40,7 +40,7 @@ export function MyDetails() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaved(read());
     setReady(true);
-    // Cleared with "Clear my details from this device": show it at once.
+    // Cleared with "Remove your details": show it at once.
     return onDetailsChange(() => {
       const now = read();
       setSaved(now);
