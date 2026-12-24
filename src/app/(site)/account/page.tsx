@@ -73,7 +73,8 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
           {mine.length > 0 && <ForgetPhone />}
 
-          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          {/* Not on a computer: the sun/moon button in the header is enough there (owner, 24 Dec). */}
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface md:hidden">
             <ThemeRow />
           </ul>
         </div>
