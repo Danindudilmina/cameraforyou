@@ -2045,7 +2045,7 @@ export const en = {
     open: "Open",
     forget: "Remove your details",
     forgetHelp: "Using a shared phone or computer? Remove your details from it when you finish.",
-    forgetAsk: "This removes your details, bookings list, saved gear and selected gear from this device. Your bookings are not cancelled: open them again from their private link.",
+    forgetAsk: "This removes your details, bookings list, saved gear and selected gear from this device. Your bookings are not cancelled: enter the same WhatsApp number on this device to see them again.",
     forgetFailed: "That didn't work. Check your connection and try again.",
     forgetConfirm: "Yes, remove everything",
     forgotten: "Your details are removed from this device.",

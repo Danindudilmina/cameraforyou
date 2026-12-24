@@ -7,7 +7,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
 import { ownBooking } from "@/lib/booking/checkout";
-import { rememberMine } from "@/lib/booking/mine";
+import { bringMineBack, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -71,6 +71,7 @@ export async function checkPhone(raw: string): Promise<{ ok: true; known: ShownD
   if (!phone) return { ok: false, error: getMessages().checkout.details.errors.phone };
   if (!(await mayAsk(phone))) return { ok: false, error: getMessages().checkout.details.errors.tooMany };
   const c = await findCustomerByPhone(phone);
+  if (c) await bringMineBack(phone);
   return { ok: true, known: c && { name: maskName(c.fullName), email: maskEmail(c.email), whatsapp: c.whatsappOptIn } };
 }
 
