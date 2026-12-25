@@ -25,7 +25,7 @@ const toneBar: Record<Tone, string> = {
 const barStyle = (k: CalKind) => toneBar[STATUS_LOOK[k].tone];
 /** Always in the colour key; the others only when one is on screen. */
 const KEY: CalKind[] = ["waiting", "booked", "out", "overdue", "maintenance", "block"];
-const KEY_EXTRA: CalKind[] = ["back", "finished"];
+const KEY_EXTRA: CalKind[] = ["missed", "back", "finished"];
 
 const SPANS = [7, 14, 28] as const;
 /** Wide enough to read each day; more days scroll sideways inside the box (the unit names stay). */
@@ -321,7 +321,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
                                 {cutStart && <ArrowLeft aria-hidden className="size-3 shrink-0" />}
                                 <BarIcon aria-hidden className="size-3.5 shrink-0" />
                                 <span className="flex min-w-0 flex-col">
-                                  <span className="truncate font-semibold">{b.kind === "overdue" ? `${c.kinds.overdue}: ${b.who}` : b.who || c.kinds[b.kind]}</span>
+                                  <span className="truncate font-semibold">{b.kind === "overdue" || b.kind === "missed" ? `${c.kinds[b.kind]}: ${b.who}` : b.who || c.kinds[b.kind]}</span>
                                   <span className="truncate opacity-80 tabular">{b.code ?? (cutStart ? "" : formatTime(b.from))}{b.code && !cutStart ? ` · ${formatTime(b.from)}` : ""}</span>
                                 </span>
                                 {cutEnd && <ArrowRight aria-hidden className="ml-auto size-3 shrink-0" />}

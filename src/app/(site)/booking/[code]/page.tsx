@@ -19,7 +19,7 @@ import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
-import { pickupMissed, STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
+import { STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { PaymentList } from "@/components/booking/PaymentList";
@@ -76,9 +76,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
   const settings = await getBookingSettings();
   const s = b.status;
-  const kind = statusKind(s, b.returnAt, settings.graceHours, new Date());
-  const missed = pickupMissed(s, b.pickupAt, new Date());
-  const look = missed ? STATUS_LOOK.waiting : STATUS_LOOK[kind];
+  const kind = statusKind(b, settings.graceHours, new Date());
+  const missed = kind === "missed";
+  const look = STATUS_LOOK[kind];
   const cardReady = settings.payhereEnabled && payhereConfig() !== null;
   const paid = paidAdvance(b);
   // Paid, being checked and still to pay, from the payments themselves (also right after pickup).

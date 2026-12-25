@@ -163,7 +163,7 @@ export async function unitNow(db: Db, u: Unit, now = new Date()): Promise<UnitNe
     .in("bookings.status", ["confirmed", "picked_up", "returned"]);
   const rows = (items ?? []).map((i) => ({ ...i, b: one(i.bookings as unknown as { code: string; status: string; pickup_at: string; return_at: string; customers: unknown }) }));
   const out = rows.find((r) => r.b?.status === "picked_up" && r.item_status === "active");
-  if (out?.b) return { kind: "return", code: out.b.code, customer: one(out.b.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.b.return_at)), overdue: statusKind("picked_up", out.b.return_at, (await getBookingSettings()).graceHours, now) === "overdue" };
+  if (out?.b) return { kind: "return", code: out.b.code, customer: one(out.b.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.b.return_at)), overdue: statusKind({ status: "picked_up", pickupAt: out.b.pickup_at, returnAt: out.b.return_at }, (await getBookingSettings()).graceHours, now) === "overdue" };
   const back = rows.find((r) => r.b && ["picked_up", "returned"].includes(r.b.status) && r.item_status === "returned" && !r.inspected_at);
   if (back?.b) return { kind: "inspect", code: back.b.code };
   const endOfToday = colomboDateTime(colomboDateKey(new Date(now.getTime() + 86_400_000)), 0);

@@ -102,7 +102,7 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
     db.from("units").select("id, serial_number, label, products (name), locations!units_location_id_fkey (slug, name)").eq("active", true).is("archived_at", null).order("created_at"),
     db
       .from("unit_reservations")
-      .select("id, unit_id, kind, period, reason, bookings (code, status, return_at, customers (full_name))")
+      .select("id, unit_id, kind, period, reason, bookings (code, status, pickup_at, return_at, customers (full_name))")
       .eq("active", true)
       .overlaps("period", `[${winStart.toISOString()},${winEnd.toISOString()})`),
     db.from("locations").select("slug, name").eq("active", true).order("name"),
@@ -120,7 +120,7 @@ export async function loadCalendar(sp: Record<string, string | string[] | undefi
     return {
       id: r.id,
       unitId: r.unit_id,
-      kind: b ? statusKind(b.status as BookingStatus, b.return_at, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block",
+      kind: b ? statusKind({ status: b.status as BookingStatus, pickupAt: b.pickup_at, returnAt: b.return_at }, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block",
       from: range?.from ?? new Date(0),
       to: range?.to ?? new Date(0),
       who: b ? fullName.split(/\s+/)[0] || b.code : (r.reason ?? ""),

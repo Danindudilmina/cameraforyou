@@ -181,7 +181,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             {b.customer.fullName} <span className="tracking-wide whitespace-nowrap text-muted">{b.code}</span>
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <BookingStatusLabel status={b.status} returnAt={b.returnAt} graceHours={settings.graceHours} now={now} />
+            <BookingStatusLabel status={b.status} pickupAt={b.pickupAt} returnAt={b.returnAt} graceHours={settings.graceHours} now={now} />
             <span className="rounded bg-surface px-1.5 text-sm font-semibold">{b.location.name}</span>
             {b.isDemo && <span className="rounded bg-surface px-1.5 text-sm font-semibold text-muted">DEMO</span>}
           </div>

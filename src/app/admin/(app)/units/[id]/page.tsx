@@ -33,7 +33,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const [{ data: items }, { data: maint }, { data: res }] = await Promise.all([
     db.from("booking_items").select("line_total, bookings (code, status, pickup_at, return_at, customers (full_name))").eq("unit_id", id).limit(200),
     db.from("maintenance").select("id, reason, started_at, ended_at, cost").eq("unit_id", id).order("started_at", { ascending: false }).limit(50),
-    db.from("unit_reservations").select("kind, period, bookings (code, status, return_at)").eq("unit_id", id).eq("active", true),
+    db.from("unit_reservations").select("kind, period, bookings (code, status, pickup_at, return_at)").eq("unit_id", id).eq("active", true),
   ]);
   const now = new Date();
   const { graceHours } = await getBookingSettings();
@@ -46,7 +46,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const income = earned.reduce((n, x) => n + x.fee, 0);
   const ranges = (res ?? []).map((r) => {
     const b = one(r.bookings);
-    const kind: StatusKind = b ? statusKind(b.status as BookingStatus, b.return_at, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block";
+    const kind: StatusKind = b ? statusKind({ status: b.status as BookingStatus, pickupAt: b.pickup_at, returnAt: b.return_at }, graceHours, now) : r.kind === "maintenance" ? "maintenance" : "block";
     return { kind, code: b?.code ?? null, range: parseRange(r.period as string) };
   }).filter((r) => r.range);
   const current = ranges.find((r) => r.range!.from <= now && r.range!.to > now);
@@ -84,7 +84,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
                         </span>
                         <span className="flex flex-wrap items-center gap-2 text-sm text-muted tabular">
                           {formatDayTime(new Date(x.b.pickup_at))}
-                          <BookingStatusLabel status={x.b.status as BookingStatus} returnAt={x.b.return_at} graceHours={graceHours} now={now} size="tag" />
+                          <BookingStatusLabel status={x.b.status as BookingStatus} pickupAt={x.b.pickup_at} returnAt={x.b.return_at} graceHours={graceHours} now={now} size="tag" />
                         </span>
                       </Link>
                     </li>

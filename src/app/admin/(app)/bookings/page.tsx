@@ -15,7 +15,7 @@ import { SearchField } from "@/components/ui/SearchField";
 import { moneyState, type LedgerLine } from "@/lib/booking/counter";
 import { gearNames } from "@/lib/gear-names";
 import { lateBy } from "@/lib/late";
-import { statusKind } from "@/lib/booking/status-look";
+import { STATUS_LOOK, statusKind, TONE_TEXT } from "@/lib/booking/status-look";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -130,15 +130,16 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
       .limit(20),
   ]);
   const rows = (open ?? []) as Row[];
-  const kind = (r: Row) => statusKind(r.status, r.return_at, graceHours, now);
+  const kind = (r: Row) => statusKind({ status: r.status, pickupAt: r.pickup_at, returnAt: r.return_at }, graceHours, now);
   const byReturn = (l: Row[]) => [...l].sort((p, q) => p.return_at.localeCompare(q.return_at));
   // The most urgent first; each group is one step of a booking.
   const groups: { title: string; rows: Row[]; empty?: string }[] = [
     { title: a.requests, rows: rows.filter((r) => (r.status === "awaiting_review" && me.role === "owner") || r.status === "payment_review"), empty: a.noRequests },
     { title: a.groupOverdue, rows: byReturn(rows.filter((r) => kind(r) === "overdue")) },
+    { title: a.missed, rows: rows.filter((r) => kind(r) === "missed") },
     { title: a.groupBack, rows: byReturn(rows.filter((r) => r.status === "returned")) },
     { title: a.groupOut, rows: byReturn(rows.filter((r) => kind(r) === "out")) },
-    { title: a.upcoming, rows: rows.filter((r) => r.status === "confirmed") },
+    { title: a.upcoming, rows: rows.filter((r) => kind(r) === "booked") },
     { title: a.waitingPayment, rows: rows.filter((r) => r.status === "awaiting_payment") },
     { title: a.recent, rows: (ended ?? []) as Row[] },
   ];
@@ -176,7 +177,7 @@ function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; n
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {rows.map((r) => {
-        const kind = statusKind(r.status, r.return_at, graceHours, now);
+        const kind = statusKind({ status: r.status, pickupAt: r.pickup_at, returnAt: r.return_at }, graceHours, now);
         const out = r.status === "picked_up" || r.status === "returned" || r.status === "closed";
         const owed = OPEN.includes(r.status) ? moneyState(r.rental_fee, r.payments ?? []).rentalOwed : 0;
         const gear = (r.booking_items ?? []).flatMap((i) => one(i.products)?.name ?? []);
@@ -184,8 +185,8 @@ function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; n
         return (
           <li key={r.code} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-3 hover:bg-hover sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:px-4">
             <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 sm:col-span-1">
-              <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs" />
-              {kind === "overdue" && <span className="text-sm font-semibold whitespace-nowrap text-danger tabular">{lateBy(new Date(r.return_at), now, t.today.late)}</span>}
+              <BookingStatusLabel status={r.status} pickupAt={r.pickup_at} returnAt={r.return_at} graceHours={graceHours} now={now} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs" />
+              {(kind === "overdue" || kind === "missed") && <span className={cn("text-sm font-semibold whitespace-nowrap tabular", TONE_TEXT[STATUS_LOOK[kind].tone])}>{lateBy(new Date(kind === "missed" ? r.pickup_at : r.return_at), now, t.today.late)}</span>}
               <span className="ml-auto flex items-center gap-2 text-sm tracking-wide whitespace-nowrap text-muted sm:hidden">
                 {r.code}
                 <ChevronRight aria-hidden className="size-4 shrink-0" />

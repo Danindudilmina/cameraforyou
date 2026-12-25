@@ -13,7 +13,7 @@ import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { JobList, type Job } from "@/components/admin/JobList";
-import { pickupMissed, STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
+import { STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -112,7 +112,7 @@ export default async function TodayPage() {
         button: a.startReturn,
       });
     }
-    if (pickupMissed(r.status as BookingStatus, r.pickup_at, now)) need(URGENT.missed, { ...common(r), tag: todo(a.notCollected), late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
+    if (statusKind({ status: r.status as BookingStatus, pickupAt: r.pickup_at, returnAt: r.return_at }, settings.graceHours, now) === "missed") need(URGENT.missed, { ...common(r), tag: { ...STATUS_LOOK.missed, text: t.bookings.missed }, late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
   }
   for (const p of owed ?? []) {
     const b = one(p.bookings);
@@ -138,7 +138,7 @@ export default async function TodayPage() {
     const b = one(m.bookings);
     if (m.template === "free_again" && !b) continue; // listed on its own below
     if (!b || !stillNeeded(m.template, b.status)) continue;
-    const kind = statusKind(b.status as BookingStatus, b.return_at, settings.graceHours, now);
+    const kind = statusKind({ status: b.status as BookingStatus, pickupAt: b.pickup_at, returnAt: b.return_at }, settings.graceHours, now);
     const g: Job & { labels: string[] } = messages.get(b.code) ?? {
       key: b.code,
       code: b.code,
@@ -146,7 +146,7 @@ export default async function TodayPage() {
       demo: Boolean(b.is_demo),
       place: one(b.locations)?.name,
       when: fill(a.forPickup, { when: formatDayTime(new Date(b.pickup_at)) }),
-      tag: { ...STATUS_LOOK[kind], text: kind === "overdue" ? t.bookings.overdue : t.bookings.status[b.status as BookingStatus] },
+      tag: { ...STATUS_LOOK[kind], text: kind === "overdue" ? t.bookings.overdue : kind === "missed" ? t.bookings.missed : t.bookings.status[b.status as BookingStatus] },
       labels: [],
       href: `/admin/bookings/${b.code}#whatsapp`,
       button: a.sendWhatsapp,

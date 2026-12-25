@@ -63,7 +63,7 @@ function Action({ b, wide }: { b: MyBooking; wide: boolean }) {
     </span>
   );
   if (b.kind === "overdue") return say(p.returnNow, [!!b.lateFee && fill(p.lateFee, { amount: formatRs(b.lateFee) }), !!b.toPay && fill(p.rentalToPay, { amount: formatRs(b.toPay) })]);
-  if (b.missed) return say(p.callUs, [p.newTime]);
+  if (b.kind === "missed") return say(p.callUs, [p.newTime]);
   if (!b.toPay || !when) {
     const paid = b.toPay === 0;
     return (
@@ -90,7 +90,7 @@ function Dates({ b }: { b: MyBooking }) {
   const from = formatDayTime(new Date(b.pickupAt));
   const to = formatDayTime(new Date(b.returnAt));
   if (b.kind === "overdue") return fill(p.wasDue, { when: to });
-  if (b.missed) return fill(p.pickupWas, { when: from });
+  if (b.kind === "missed") return fill(p.pickupWas, { when: from });
   if (b.kind === "out") return <span className="font-medium text-ink">{fill(p.returnBy, { when: to })}</span>;
   if (b.kind === "waiting" || b.kind === "booked")
     return (
@@ -121,8 +121,8 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
         )}
       >
         <span className={cn("col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1", wide && "min-[768px]:col-span-1")}>
-          <StatusLabel {...(b.missed ? STATUS_LOOK.waiting : STATUS_LOOK[b.kind])} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
-            {b.missed ? t.booking.missed : t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
+          <StatusLabel {...STATUS_LOOK[b.kind]} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
+            {b.kind === "missed" ? t.booking.missed : t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
           </StatusLabel>
           {b.late && <span className={cn("text-sm font-semibold whitespace-nowrap tabular", TONE_TEXT[STATUS_LOOK[b.kind].tone])}>{b.late}</span>}
           <ChevronRight aria-hidden className={cn("ml-auto size-4 shrink-0 text-muted", wide && "min-[768px]:hidden")} />
