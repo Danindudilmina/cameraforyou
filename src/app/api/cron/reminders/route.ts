@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { runReminders } from "@/lib/messages/reminders";
 import { deleteOldIdImages, emailNewErrors } from "@/lib/housekeeping";
+import { clearOldAlertContacts } from "@/lib/alert-cleanup";
 
 /**
  * Hourly reminders. Called by the host's scheduler with "Authorization: Bearer <CRON_SECRET>"
@@ -13,6 +14,6 @@ export async function GET(request: Request) {
   const expected = Buffer.from(`Bearer ${secret}`);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return new Response("Unauthorized", { status: 401 });
   const sent = await runReminders();
-  const [idImagesDeleted, errors] = await Promise.all([deleteOldIdImages(), emailNewErrors()]);
-  return Response.json({ ok: true, sent, idImagesDeleted, errors }, { headers: { "Cache-Control": "no-store" } });
+  const [idImagesDeleted, errors, alertContactsCleared] = await Promise.all([deleteOldIdImages(), emailNewErrors(), clearOldAlertContacts()]);
+  return Response.json({ ok: true, sent, idImagesDeleted, errors, alertContactsCleared }, { headers: { "Cache-Control": "no-store" } });
 }
