@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField, inputClass } from "@/components/ui/Field";
 import { DateTimeField, DateTimeRangeField } from "@/components/ui/DatePickers";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -55,7 +56,7 @@ export function MoneySentButton({ code, paymentId, label }: { code: string; paym
 }
 
 export function ExtensionDecision({ code, requestId }: { code: string; requestId: string }) {
-  const x = useMessages().admin.extra;
+  const { extra: x, reasons } = useMessages().admin;
   const { pending, run, err } = useRun();
   const [declining, setDeclining] = useState(false);
   const [why, setWhy] = useState("");
@@ -74,7 +75,7 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
       </div>
       {declining && (
         <div className="flex flex-col gap-2">
-          <TextField label={x.declineReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+          <ReasonField label={x.declineReason} reasons={reasons.noExtension} value={why} onChange={setWhy} />
           <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => decideExtension(code, requestId, false, why), () => told("notextended"))}>
             {x.decline}
           </Button>
@@ -170,7 +171,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
         <DateTimeRangeField label={x.changeDates} from={p} to={r} fromTimeLabel={x.newPickup} untilTimeLabel={x.newReturn} onChange={(np, nr) => { setP(np); setR(nr); check(np, nr); }} />
       )}
       {preview && <p className="font-medium">{preview}</p>}
-      <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <ReasonField label={x.discountReason} reasons={t.reasons.changeDates} value={why} onChange={setWhy} />
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
           {x.saveDates}
@@ -185,7 +186,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
 }
 
 export function DiscountForm({ code }: { code: string }) {
-  const x = useMessages().admin.extra;
+  const { extra: x, reasons } = useMessages().admin;
   const { pending, run, err } = useRun();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -199,7 +200,7 @@ export function DiscountForm({ code }: { code: string }) {
   return (
     <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
       <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
-      <TextField label={x.discountReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <ReasonField label={x.discountReason} reasons={reasons.discount} value={why} onChange={setWhy} />
       <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
         {x.saveDiscount}
       </Button>
@@ -209,7 +210,7 @@ export function DiscountForm({ code }: { code: string }) {
 }
 
 export function NoShowButton({ code }: { code: string }) {
-  const c = useMessages().admin.counter;
+  const { counter: c, reasons } = useMessages().admin;
   const { pending, run, err } = useRun();
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState("");
@@ -221,7 +222,7 @@ export function NoShowButton({ code }: { code: string }) {
     );
   return (
     <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
-      <TextField label={c.lowerReason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+      <ReasonField label={c.lowerReason} reasons={reasons.noShow} value={why} onChange={setWhy} />
       <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => markNoShow(code, why))}>
         {c.noShowConfirm}
       </Button>

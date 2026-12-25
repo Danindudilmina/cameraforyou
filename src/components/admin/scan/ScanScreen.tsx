@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox, TextField, inputClass } from "@/components/ui/Field";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -52,7 +53,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
     if (mode !== "lookup") setList((l) => [{ key, tone: r.tone, title: r.title }, ...l].slice(0, 100));
   };
 
-  // A pickup, return or booking opens by itself. Not for scans sent late, after a lost connection:
+  // The booking page opens by itself. Not for scans sent late, after a lost connection:
   // by then staff may be in the middle of something else.
   const go = (r: ScanReply, key: string, replace = false) => {
     if (mode !== "lookup" || !r.open) return show(r, key);
@@ -237,7 +238,7 @@ function StockList({ title, rows, tone }: { title: string; rows: StockRow[]; ton
 
 /** What a look-up scan offers next (docs/addon-qr-whatsapp.md, "What a scan offers"). */
 function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => void }) {
-  const m = useMessages().admin.scan;
+  const { scan: m, reasons } = useMessages().admin;
   const [form, setForm] = useState<"maint" | "ready" | null>(null);
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("3");
@@ -306,7 +307,7 @@ function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => 
           )}
           {form === "maint" ? (
             <div className="flex flex-col gap-3">
-              <TextField label={m.maintReason} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+              <ReasonField label={m.maintReason} reasons={reasons.maintenance} value={reason} onChange={setReason} />
               <TextField label={m.maintDays} inputMode="numeric" value={days} onChange={(e) => setDays(e.currentTarget.value.replace(/\D/g, "").slice(0, 2))} />
               <Button variant="secondary" loading={busy} onClick={() => void run(() => sendToMaintenance({ unitId: r.unit!.id, reason, days: Number(days || 0) }))}>
                 {m.toMaintenance}
@@ -325,7 +326,7 @@ function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => 
           {n.reason && <p className="text-muted">{n.reason}</p>}
           {form === "ready" ? (
             <div className="flex flex-col gap-3">
-              <TextField label={m.readyNote} optional value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+              <ReasonField label={m.readyNote} optional none={reasons.noNote} reasons={reasons.ready} value={reason} onChange={setReason} />
               <Button variant="secondary" loading={busy} onClick={() => void run(() => markReady(n.reservationId, reason))}>
                 {m.markReady}
               </Button>

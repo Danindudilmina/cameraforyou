@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Printer, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { markFound, replaceLabel, reportLost } from "@/app/admin/(app)/units/actions";
@@ -15,6 +15,11 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
   const router = useRouter();
   const [open, setOpen] = useState<"replace" | "lost" | null>(null);
   const [why, setWhy] = useState("");
+  // Each form has its own list of reasons, so a choice never carries over.
+  const toggle = (form: "replace" | "lost") => {
+    setWhy("");
+    setOpen(open === form ? null : form);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -54,7 +59,7 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
           {t.labels.print}
         </a>
         {isOwner && (
-          <Button variant="secondary" onClick={() => setOpen(open === "replace" ? null : "replace")} aria-expanded={open === "replace"}>
+          <Button variant="secondary" onClick={() => toggle("replace")} aria-expanded={open === "replace"}>
             <RefreshCw aria-hidden className="size-5" />
             {t.labels.replace}
           </Button>
@@ -65,7 +70,7 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
               {t.lost.found}
             </Button>
           ) : (
-            <Button variant="danger" onClick={() => setOpen(open === "lost" ? null : "lost")} aria-expanded={open === "lost"}>
+            <Button variant="danger" onClick={() => toggle("lost")} aria-expanded={open === "lost"}>
               <CircleAlert aria-hidden className="size-5" />
               {t.lost.report}
             </Button>
@@ -74,7 +79,7 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
       {open && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted">{open === "replace" ? t.labels.replaceHint : t.lost.hint}</p>
-          <TextField label={open === "replace" ? t.labels.replaceReason : t.lost.reason} value={why} onChange={(e) => setWhy(e.currentTarget.value)} />
+          <ReasonField key={open} label={open === "replace" ? t.labels.replaceReason : t.lost.reason} reasons={open === "replace" ? t.reasons.newLabel : t.reasons.lost} value={why} onChange={setWhy} />
           <Button
             variant={open === "lost" ? "danger" : "secondary"}
             className="self-start"

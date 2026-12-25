@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, SelectField, TextField, inputClass } from "@/components/ui/Field";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { formatRs } from "@/lib/format";
@@ -93,7 +94,7 @@ export function ReturnWizard(p: ReturnProps) {
   const next = async () => {
     setError(null);
     if (s.step === 2) {
-      if (s.damages.some((d) => d.what.trim().length < 3)) return setError(c.reasonNeeded);
+      if (s.damages.some((d) => d.what.trim().length < 3)) return setError(c.damageNeeded);
       if (s.lower.on && (s.lower.amount === "" || s.lower.reason.trim().length < 3)) return setError(c.reasonNeeded);
     }
     if (s.step < STEPS.length - 1) return go(s.step + 1);
@@ -198,7 +199,7 @@ export function ReturnWizard(p: ReturnProps) {
                 {s.lower.on && (
                   <div className="flex flex-col gap-3">
                     <TextField label={c.lateFee} inputMode="numeric" value={s.lower.amount} onChange={(e) => set({ lower: { ...s.lower, amount: e.currentTarget.value.replace(/\D/g, "") } })} />
-                    <TextField label={c.lowerReason} value={s.lower.reason} onChange={(e) => set({ lower: { ...s.lower, reason: e.currentTarget.value } })} />
+                    <ReasonField label={c.lowerReason} reasons={t.reasons.lowerLateFee} value={s.lower.reason} onChange={(reason) => set({ lower: { ...s.lower, reason } })} />
                   </div>
                 )}
               </>

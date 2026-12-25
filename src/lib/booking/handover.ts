@@ -259,7 +259,7 @@ export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unk
   let at = firstScan.length ? new Date(Math.min(...firstScan)) : now;
   if (v.returnedAt) {
     const typed = new Date(`${v.returnedAt.at}:00+05:30`);
-    if (Number.isNaN(typed.getTime()) || typed > now || typed < new Date(b.pickupAt)) return { ok: false, error: getMessages().admin.calendar.badDates };
+    if (Number.isNaN(typed.getTime()) || typed > now || typed < new Date(b.pickupAt)) return { ok: false, error: getMessages().admin.scan.timeWrong };
     at = typed;
   }
 

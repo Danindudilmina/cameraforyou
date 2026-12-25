@@ -10,8 +10,6 @@ describe("parseScan", () => {
   });
   it("reads a booking QR", () => {
     expect(parseScan("https://cameraforyou.lk/admin/bookings/CFY-7K4M")).toEqual({ kind: "booking", code: "CFY-7K4M" });
-    expect(parseScan("https://cameraforyou.lk/admin/scan?code=CFY-7K4M")).toEqual({ kind: "booking", code: "CFY-7K4M" });
-    expect(parseScan("https://cameraforyou.lk/admin/scan?code=nonsense")).toBeNull();
     expect(parseScan("cfy-7k4m")).toEqual({ kind: "booking", code: "CFY-7K4M" });
   });
   it("forgives how a short code is typed", () => {

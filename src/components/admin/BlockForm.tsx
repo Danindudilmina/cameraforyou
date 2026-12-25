@@ -7,17 +7,17 @@ import { Button } from "@/components/ui/Button";
 import { RadioCard, TextField } from "@/components/ui/Field";
 import { DateTimeRangeField, SearchList } from "@/components/ui/DatePickers";
 import { Sheet } from "@/components/ui/Sheet";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { addBlock, endBlock } from "@/app/admin/(app)/calendar/actions";
 
 export function BlockForm({ units, today }: { units: { id: string; label: string }[]; today: string }) {
-  const c = useMessages().admin.calendar;
+  const { calendar: c, reasons } = useMessages().admin;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState({ unitId: units[0]?.id ?? "", kind: "maintenance" as "maintenance" | "block", from: `${today}T09:00`, to: `${today}T19:00`, reason: "" });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.currentTarget.value });
 
   const save = () =>
     start(async () => {
@@ -51,11 +51,11 @@ export function BlockForm({ units, today }: { units: { id: string; label: string
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 font-medium">{c.kindField}</legend>
             {(["maintenance", "block"] as const).map((k) => (
-              <RadioCard key={k} name="kind" label={c.blockKinds[k]} checked={f.kind === k} onChange={() => setF({ ...f, kind: k })} />
+              <RadioCard key={k} name="kind" label={c.blockKinds[k]} checked={f.kind === k} onChange={() => setF({ ...f, kind: k, reason: "" })} />
             ))}
           </fieldset>
           <DateTimeRangeField label={c.blockDays} from={f.from} to={f.to} onChange={(from, to) => setF({ ...f, from, to })} fromTimeLabel={c.from} untilTimeLabel={c.until} />
-          <TextField label={c.reason} hint={c.reasonHint} optional value={f.reason} onChange={set("reason")} maxLength={200} />
+          <ReasonField key={f.kind} label={c.reason} optional none={reasons.noNote} reasons={f.kind === "maintenance" ? reasons.maintenance : reasons.block} value={f.reason} onChange={(reason) => setF({ ...f, reason })} />
           {error && (
             <p role="alert" className="font-medium text-danger">
               {error}

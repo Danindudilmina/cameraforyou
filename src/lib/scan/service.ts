@@ -11,7 +11,7 @@ import { siteUrl } from "@/lib/booking/token";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { lostScannedEmail } from "@/lib/messages/templates";
 import { parseScan } from "@/lib/labels/codes";
-import { openForBooking, openForUnit } from "./open";
+import { openForUnit } from "./open";
 import { addScannedUnit } from "@/lib/booking/pickup-changes";
 import type { BookingView } from "@/lib/booking/service";
 import { getBookingSettings } from "@/lib/booking/quote";
@@ -48,7 +48,7 @@ export type ScanReply = {
   lost?: { since: string; reason: string | null };
   /** For a free unit: its page on the site, to start a booking for a customer at the counter. */
   bookHref?: string;
-  /** The pickup, return or booking page the Scan screen opens by itself. */
+  /** The booking page the Scan screen opens by itself. */
   open?: string;
 };
 
@@ -207,7 +207,7 @@ async function lostAlert(db: Db, u: Unit, me: StaffSession) {
 export async function lookupScan(me: StaffSession, input: ScanInput): Promise<ScanReply> {
   const db = createAdminClient();
   const m = t();
-  // Pickups and returns are for the owner and staff only.
+  // Booking pages are for the owner and staff only.
   const canOpen = me.role !== "partner";
   const found = await find(db, input.raw);
   const stop = common(found, me);
@@ -216,11 +216,10 @@ export async function lookupScan(me: StaffSession, input: ScanInput): Promise<Sc
     return stop;
   }
   if (found.kind === "booking") {
-    const { data: b } = await db.from("bookings").select("id, code, status, booking_items (item_status, inspected_at)").eq("code", found.code).maybeSingle();
+    const { data: b } = await db.from("bookings").select("id, code").eq("code", found.code).maybeSingle();
     await save(db, { input, me, purpose: "lookup", found, result: b ? "booking" : "unknown", bookingId: b?.id });
     if (!b) return { tone: "bad", result: "unknown", title: m.unknown };
-    const toCheck = b.booking_items.some((i) => i.item_status === "returned" && !i.inspected_at);
-    return { tone: "good", result: "booking", title: fill(m.bookingFound, { code: b.code }), bookingCode: b.code, open: canOpen ? openForBooking({ code: b.code, status: b.status, toCheck }) : undefined };
+    return { tone: "good", result: "booking", title: fill(m.bookingFound, { code: b.code }), bookingCode: b.code, open: canOpen ? `/admin/bookings/${b.code}` : undefined };
   }
   if (found.kind !== "unit") return { tone: "bad", result: "unknown", title: m.unknown };
   const u = found.unit;

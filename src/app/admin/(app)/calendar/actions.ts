@@ -16,7 +16,7 @@ const blockInput = z.object({
   kind: z.enum(["maintenance", "block"]),
   from: local,
   to: local,
-  reason: z.string().trim().max(200).optional(),
+  reason: z.string().trim().max(300).optional(),
 });
 
 /** Times typed in the form are Colombo time (+05:30 all year). */

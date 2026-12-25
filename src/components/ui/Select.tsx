@@ -77,7 +77,7 @@ export function Select({ id, name, value, defaultValue, onChange, autoSubmit, di
 
   const show = () => {
     const r = button.current?.getBoundingClientRect();
-    setUp(Boolean(r && window.innerHeight - r.bottom < 280 && r.top > window.innerHeight - r.bottom));
+    setUp(Boolean(r && window.innerHeight - r.bottom < 312 && r.top > window.innerHeight - r.bottom));
     setActive(Math.max(0, options.findIndex((o) => o.value === current)));
     setOpen(true);
   };
@@ -142,7 +142,7 @@ export function Select({ id, name, value, defaultValue, onChange, autoSubmit, di
           aria-labelledby={buttonId}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           className={cn(
-            "absolute inset-x-0 z-30 max-h-64 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface py-1 shadow-sm",
+            "absolute inset-x-0 z-30 max-h-72 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface py-1 shadow-sm",
             up ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >

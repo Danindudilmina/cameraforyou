@@ -165,9 +165,9 @@ describe("pickup by scanning", () => {
     expect(junk.result).toBe("unknown");
   });
 
-  it("a booking QR opens its pickup, and nothing changes yet", async () => {
-    const r = await scan.lookupScan(me as never, input(`https://cameraforyou.lk/admin/scan?code=${code}`));
-    expect(r.open).toBe(`/admin/bookings/${code}/pickup`);
+  it("a booking QR opens its booking, and nothing changes yet", async () => {
+    const r = await scan.lookupScan(me as never, input(`https://cameraforyou.lk/admin/bookings/${code}`));
+    expect(r.open).toBe(`/admin/bookings/${code}`);
     expect((await fresh()).status).toBe("confirmed");
     const partner = await scan.lookupScan({ ...me, role: "partner" } as never, input(code, "typed"));
     expect(partner.open).toBeUndefined();
@@ -181,9 +181,9 @@ describe("pickup by scanning", () => {
 });
 
 describe("return by scanning", () => {
-  it("an item or booking QR opens the return while the gear is out", async () => {
-    expect((await scan.lookupScan(me as never, input(url(A)))).open).toBe(`/admin/bookings/${code}/return?scan=${A.short_code}`);
-    expect((await scan.lookupScan(me as never, input(code, "typed"))).open).toBe(`/admin/bookings/${code}/return`);
+  it("an item or booking QR opens the booking while the gear is out", async () => {
+    expect((await scan.lookupScan(me as never, input(url(A)))).open).toBe(`/admin/bookings/${code}?scan=${A.short_code}`);
+    expect((await scan.lookupScan(me as never, input(code, "typed"))).open).toBe(`/admin/bookings/${code}`);
     expect((await fresh()).status).toBe("picked_up");
   });
 
@@ -215,8 +215,8 @@ describe("return by scanning", () => {
     expect(res?.length).toBe(2);
   });
 
-  it("scans of gear that is back open the check", async () => {
-    for (const raw of [url(A), code]) expect((await scan.lookupScan(me as never, input(raw))).open).toBe(`/admin/bookings/${code}/return`);
+  it("scans of gear that is back open the booking", async () => {
+    for (const raw of [url(A), code]) expect((await scan.lookupScan(me as never, input(raw))).open).toBe(`/admin/bookings/${code}`);
   });
 
   it("checking the gear settles the deposit and frees the units", async () => {

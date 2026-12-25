@@ -157,11 +157,13 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   };
   const done = typeof sp.done === "string" ? DONE[sp.done] : undefined;
 
+  // Opened by scanning an item: Start pickup or Start return ticks it, so nobody scans it twice.
+  const scanned = typeof sp.scan === "string" && b.items.some((i) => i.shortCode === sp.scan) ? `?scan=${encodeURIComponent(sp.scan)}` : "";
   const main =
     b.status === "confirmed"
-      ? { href: `/admin/bookings/${b.code}/pickup`, label: t.admin.today.startPickup }
+      ? { href: `/admin/bookings/${b.code}/pickup${scanned}`, label: t.admin.today.startPickup }
       : b.status === "picked_up"
-        ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.today.startReturn }
+        ? { href: `/admin/bookings/${b.code}/return${scanned}`, label: t.admin.today.startReturn }
         : b.status === "returned" && b.items.some((i) => i.itemStatus === "returned" && !i.inspectedAt)
           ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.scan.inspectTitle }
           : null;

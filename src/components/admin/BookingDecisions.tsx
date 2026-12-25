@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,8 @@ type Props = {
 
 export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }: Props) {
   const a = useMessages().admin.bookings;
-  const back = useMessages().admin.counter.back;
+  const { counter, reasons } = useMessages().admin;
+  const back = counter.back;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -45,12 +47,9 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
     });
   };
 
-  const reasonBox = (label: string, confirm: string, onConfirm: () => void, extra?: React.ReactNode) => (
+  const reasonBox = (label: string, list: readonly string[], confirm: string, onConfirm: () => void, extra?: React.ReactNode) => (
     <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">{label}</span>
-        <textarea rows={3} className={cn(inputClass, "py-2")} value={why} onChange={(e) => setWhy(e.target.value)} />
-      </label>
+      <ReasonField multiline label={label} reasons={list} value={why} onChange={setWhy} />
       {extra}
       <div className="flex flex-wrap gap-2">
         <Button variant="danger" loading={pending} onClick={onConfirm}>
@@ -96,7 +95,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
             {a.approveId}
           </Button>
           {mode === "reject" ? (
-            reasonBox(a.rejectReason, a.rejectConfirm, () => run("rejected", () => rejectBooking(code, why, idProblem)), <Checkbox label={a.rejectIdProblem} checked={idProblem} onChange={(e) => setIdProblem(e.target.checked)} />)
+            reasonBox(a.rejectReason, reasons.notApproved, a.rejectConfirm, () => run("rejected", () => rejectBooking(code, why, idProblem)), <Checkbox label={a.rejectIdProblem} checked={idProblem} onChange={(e) => setIdProblem(e.target.checked)} />)
           ) : (
             <Button variant="secondary" onClick={() => setMode("reject")}>
               {a.reject}
@@ -130,7 +129,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
             </Button>
           )}
           {mode === "rejectSlip" ? (
-            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, why)))}</div>
+            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, reasons.noMoney, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, why)))}</div>
           ) : (
             <Button variant="secondary" className="self-start max-md:order-3" onClick={() => setMode("rejectSlip")}>
               {a.rejectSlip}

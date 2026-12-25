@@ -146,7 +146,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const keepLink = who !== "staff" && !ENDED.includes(s) ? <KeepLink url={(who === "number" ? shareUrl : bookingUrl)(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
   const counterQr =
     s === "confirmed" || s === "picked_up"
-      ? await QRCode.toString(`${siteUrl()}/admin/scan?code=${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
+      ? await QRCode.toString(`${siteUrl()}/admin/bookings/${b.code}`, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
       : "";
 
   return (

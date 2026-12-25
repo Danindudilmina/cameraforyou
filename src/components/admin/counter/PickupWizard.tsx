@@ -16,6 +16,7 @@ import { finishPickup, removePickupGear } from "@/app/admin/(app)/bookings/count
 import { addGearByScan, scanForBooking, swapScannedUnit } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
@@ -61,7 +62,8 @@ type State = {
 const STEPS = ["id", "items", "photos", "money", "sign"];
 
 export function PickupWizard(p: PickupProps) {
-  const c = useMessages().admin.counter;
+  const t = useMessages().admin;
+  const c = t.counter;
   const router = useRouter();
   const online = useOnline();
   const key = `cfy_pickup_${p.code}`;
@@ -332,7 +334,7 @@ export function PickupWizard(p: PickupProps) {
               </div>
               {!i.unitId && <Checkbox label={c.steps.items} checked={Boolean(s.ticks[i.id])} onChange={(e) => set({ ticks: { ...s.ticks, [i.id]: e.currentTarget.checked } })} />}
               {i.unitId && !s.scanned[i.id] && !i.added && p.isOwner && (
-                <TextField label={sc.skip} hint={sc.skipReason} optional value={s.skips[i.id] ?? ""} onChange={(e) => set({ skips: { ...s.skips, [i.id]: e.currentTarget.value } })} />
+                <ReasonField label={sc.skip} hint={sc.skipReason} optional none={sc.skipNone} reasons={t.reasons.skipScan} value={s.skips[i.id] ?? ""} onChange={(reason) => set({ skips: { ...s.skips, [i.id]: reason } })} />
               )}
               {i.inBox.length > 0 && (
                 <div className="flex flex-col">
@@ -403,7 +405,7 @@ export function PickupWizard(p: PickupProps) {
                   {s.lower.on && (
                     <div className="flex flex-col gap-3">
                       <TextField label={c.newDeposit} inputMode="numeric" value={s.lower.amount} onChange={(e) => set({ lower: { ...s.lower, amount: e.currentTarget.value.replace(/\D/g, "") } })} />
-                      <TextField label={c.lowerReason} value={s.lower.reason} onChange={(e) => set({ lower: { ...s.lower, reason: e.currentTarget.value } })} />
+                      <ReasonField label={c.lowerReason} reasons={t.reasons.lowerDeposit} value={s.lower.reason} onChange={(reason) => set({ lower: { ...s.lower, reason } })} />
                     </div>
                   )}
                 </>

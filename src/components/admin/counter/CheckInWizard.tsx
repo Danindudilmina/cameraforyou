@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, ScanLine } from "lucide-react";
-import { Checkbox, TextField } from "@/components/ui/Field";
+import { Checkbox } from "@/components/ui/Field";
 import { DateTimeField } from "@/components/ui/DatePickers";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
 import { useMessages } from "@/i18n/client";
@@ -15,6 +15,7 @@ import { finishCheckIn } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking } from "@/app/admin/(app)/scan/actions";
 import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
+import { ReasonField } from "@/components/admin/ReasonField";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
 import { WizardFrame, useOnline, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
@@ -210,7 +211,7 @@ export function CheckInWizard(p: CheckInProps) {
               {!i.backAt && !isBack(i) && p.isOwner && (
                 <div className="flex flex-col gap-2">
                   <Checkbox label={sc.lostBox} checked={Boolean(s.lost[i.id]?.on)} onChange={(e) => set({ lost: { ...s.lost, [i.id]: { on: e.currentTarget.checked, reason: s.lost[i.id]?.reason ?? "" } } })} />
-                  {s.lost[i.id]?.on && <TextField label={sc.lostWhat} value={s.lost[i.id].reason} onChange={(e) => set({ lost: { ...s.lost, [i.id]: { on: true, reason: e.currentTarget.value } } })} />}
+                  {s.lost[i.id]?.on && <ReasonField label={sc.lostWhat} reasons={t.reasons.lostByCustomer} value={s.lost[i.id].reason} onChange={(reason) => set({ lost: { ...s.lost, [i.id]: { on: true, reason } } })} />}
                 </div>
               )}
             </section>
@@ -226,7 +227,7 @@ export function CheckInWizard(p: CheckInProps) {
           {s.time.on && (
             <div className="flex flex-col gap-3">
               <DateTimeField label={sc.returnTime} value={s.time.at} onChange={(at) => set({ time: { ...s.time, at } })} />
-              <TextField label={sc.timeReason} value={s.time.reason} onChange={(e) => set({ time: { ...s.time, reason: e.currentTarget.value } })} />
+              <ReasonField label={sc.timeReason} reasons={t.reasons.returnTime} value={s.time.reason} onChange={(reason) => set({ time: { ...s.time, reason } })} />
             </div>
           )}
         </section>
