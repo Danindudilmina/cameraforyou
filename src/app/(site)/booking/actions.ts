@@ -3,7 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { revalidatePath } from "next/cache";
-import { cancelByCustomer, canViewBooking, facts, loadBooking, recordSlip, slipFolder } from "@/lib/booking/service";
+import { cancelByCustomer, canViewBooking, facts, loadBooking, recordSlip, slipFolder, takesSlip } from "@/lib/booking/service";
 import { clashFor, priceForDates } from "@/lib/booking/changes";
 import { siteUrl } from "@/lib/booking/token";
 import { formatDayTime, formatRs } from "@/lib/format";
@@ -25,7 +25,7 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 export async function slipUploadLink(code: string, k: string | null, type: string): Promise<{ ok: true; path: string; token: string } | { ok: false }> {
   const b = await own(code, k);
   const ext = EXT[type];
-  if (!b || b.status !== "awaiting_payment" || !ext) return { ok: false };
+  if (!b || !takesSlip(b) || !ext) return { ok: false };
   const path = `${slipFolder(b)}${crypto.randomUUID()}.${ext}`;
   const { data, error } = await createAdminClient().storage.from("slips").createSignedUploadUrl(path);
   if (error || !data) return { ok: false };

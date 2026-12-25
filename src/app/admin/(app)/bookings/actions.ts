@@ -9,7 +9,8 @@ import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
 import { bankPayments, isOverpaidRefund, moneyState } from "@/lib/booking/counter";
 import { settleOverpaid } from "@/lib/booking/changes";
-import { cancelAndRefund, facts, loadBooking, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
+import { alreadyThere, stableId } from "@/lib/stable-id";
+import { cancelAndRefund, facts, loadBooking, slipNeedsStaff, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -91,19 +92,40 @@ export async function rejectBooking(code: string, why: string, idProblem: boolea
   return done(code);
 }
 
-/** Only for a slip whose gear could not be reserved (payment_review): record the money and try to book again. */
+/**
+ * Only for a slip whose gear could not be reserved, or that came after the booking had ended: record
+ * the money and try to book again. If the gear is still taken, an ended booking owes the money back.
+ */
 export async function approveSlip(code: string): Promise<Result> {
   const me = await requireStaff(["owner", "staff"]);
   const b = await loadBooking(code);
   const slip = b && pendingSlip(b);
-  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
+  if (!b || !slipNeedsStaff(b.status) || !slip) return { ok: false, error: "There is no slip waiting on this booking." };
   const db = createAdminClient();
   const { error: pe } = await db.from("payments").update({ status: "confirmed", reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", slip.id).eq("status", "pending");
   if (pe) return { ok: false, error: pe.message };
-  const { error } = await move(b.id, "confirmed", me.userId, "Advance received");
+  const begun = b.status !== "payment_review" && new Date(b.pickupAt) <= new Date();
+  const { error } = begun ? { error: true } : await move(b.id, "confirmed", me.userId, "Advance received");
   if (error) {
     // Money is in but the gear could not be reserved again: never lose the payment silently.
     await audit(me.userId, "payment.unreservable", code, { payment: slip.id });
+    if (b.status !== "payment_review") {
+      const { error: re } = await db.from("payments").insert({
+        id: stableId(b.id, "refund", "ended", slip.id),
+        booking_id: b.id,
+        customer_id: b.customer.id,
+        kind: "refund",
+        method: "bank_transfer",
+        amount: slip.amount,
+        status: "pending",
+        reference: b.code,
+        note: "Paid after the booking had ended, and the gear was taken",
+        recorded_by: me.userId,
+      });
+      if (re && !alreadyThere(re)) return { ok: false, error: re.message };
+      revalidatePath(`/admin/bookings/${code}`);
+      return { ok: false, error: `${begun ? "The pickup time has passed" : "The gear is no longer free"}, so this can't be booked. ${formatRs(slip.amount)} is now waiting to be sent back (see Money on this page). To rent other gear, make a new booking.` };
+    }
     return { ok: false, error: "Payment recorded, but the gear is no longer free. Refund the advance or offer other gear, then cancel the booking." };
   }
   await audit(me.userId, "payment.approve", code, { payment: slip.id, amount: slip.amount });
@@ -164,8 +186,13 @@ export async function rejectSlip(code: string, paymentId: string, why: string): 
     return done(code);
   }
   const slip = b && pendingSlip(b);
-  if (!b || b.status !== "payment_review" || !slip) return { ok: false, error: "There is no slip payment on this booking." };
+  if (!b || !slipNeedsStaff(b.status) || !slip) return { ok: false, error: "There is no slip payment on this booking." };
   await db.from("payments").update(reviewed).eq("id", slip.id).eq("status", "pending");
+  if (b.status !== "payment_review") {
+    // The booking had ended already: nothing to reopen, and nothing to send back.
+    await audit(me.userId, "payment.reject", code, { payment: slip.id, reason: r.data, booking: `stays ${b.status}` });
+    return done(code);
+  }
   const settings = await getBookingSettings();
   const deadline = windowDeadline(new Date(), new Date(b.pickupAt), settings.paymentWindow);
   const { error } = await move(b.id, "awaiting_payment", me.userId, r.data, deadline);

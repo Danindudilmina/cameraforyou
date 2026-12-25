@@ -99,6 +99,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           ? fill(bt.missedText, { when: formatDayTime(new Date(b.pickupAt)), place: b.location.name })
         : s === "confirmed"
           ? fill(bt.next.confirmed, { date: formatDayTime(new Date(b.pickupAt)), place: b.location.name, deposit: depositText(b.depositTotal) })
+          : s === "expired" && pendingSlip(b)
+            ? bt.next.expired_paid
           : ((bt.next as Record<string, string>)[s] ?? null);
 
   const bank = settings.bank;

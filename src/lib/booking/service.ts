@@ -486,11 +486,21 @@ export function slipFolder(b: Pick<BookingView, "id">) {
   return `${b.id}/`;
 }
 
+/** Waiting for the bank transfer, or its time ran out while the customer was paying: their slip is still taken. */
+export function takesSlip(b: Pick<BookingView, "status" | "events" | "payments">): boolean {
+  if (b.status === "awaiting_payment") return true;
+  return b.status === "expired" && b.events.some((e) => e.toStatus === "awaiting_payment") && !b.payments.some((p) => p.kind === "advance" && p.status !== "rejected");
+}
+
+/** A slip staff must decide on: the gear could not be booked, or the booking had already ended when the money came. */
+export const slipNeedsStaff = (status: string) => ["payment_review", "expired", "cancelled"].includes(status);
+
 export async function recordSlip(b: BookingView, path: string): Promise<{ ok: boolean }> {
   if (!path.startsWith(slipFolder(b)) || path.includes("..")) return { ok: false };
   // The other tab was first: this payment is already recorded.
   if (b.status === "confirmed" && paidSlip(b)) return { ok: true };
-  if (b.status !== "awaiting_payment") return { ok: false };
+  if (b.status === "expired" && pendingSlip(b)) return { ok: true };
+  if (!takesSlip(b)) return { ok: false };
   const db = createAdminClient();
   const confirm = () => db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Paid by bank transfer, slip uploaded" });
   // One slip per payment due: two taps or two tabs at the same moment get the same id, and only the first is kept.
@@ -513,10 +523,15 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
     }
     if (error) return { ok: false };
   }
-  const confirmed = await confirm();
+  // Never book dates that have already begun: the money is then for staff to decide on.
+  const tooLate = b.status === "expired" && new Date(b.pickupAt) <= new Date();
+  const confirmed = tooLate ? { error: true } : await confirm();
   if (confirmed.error) {
-    const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
-    if (moved.error) return { ok: false };
+    // The gear went to someone else. If the booking can't wait for staff either (its time ran out), the
+    // slip stays on it as money to decide on: staff are told below, and it is on Today until they do.
+    const review = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
+    // Shown as ended now, not when the timed job next runs: the page must not ask them to pay again.
+    if (review.error) await db.rpc("move_booking", { p_booking: b.id, p_to: "expired", p_reason: "Payment came after the time ran out" });
   } else {
     // If this fails, loadBooking settles it the next time the booking is opened.
     await countSlipAsPaid(slip.id);

@@ -19,9 +19,11 @@ type Props = {
   idVerified: boolean;
   /** Bank payments staff can open or mark "Money not found": uploaded slips and transfers at the counter. */
   slips: { id: string; amount: string; url: string | null; isPdf: boolean; atPickup: boolean }[];
+  /** The slip still waits for a decision: its gear was not free. */
+  slipWaits: boolean;
 };
 
-export function BookingDecisions({ code, status, isOwner, id, idVerified, slips }: Props) {
+export function BookingDecisions({ code, status, isOwner, id, idVerified, slips, slipWaits }: Props) {
   const a = useMessages().admin.bookings;
   const { counter, reasons } = useMessages().admin;
   const back = counter.back;
@@ -32,8 +34,10 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slips 
   const [why, setWhy] = useState("");
   const [idProblem, setIdProblem] = useState(false);
 
-  // The gear could not be reserved, so staff must decide. Any other slip already counts as paid.
-  const waiting = status === "payment_review";
+  // The gear could not be reserved (or the booking had ended), so staff must decide. Any other slip already counts as paid.
+  const ended = slipWaits && status !== "payment_review";
+  const waiting = slipWaits;
+  const quiet = status === "cancelled" || ended;
 
   // The green message at the top of the page says what happened, as after a pickup.
   const run = (done: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -132,7 +136,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slips 
             </Button>
           )}
           {open ? (
-            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, reasons.noMoney, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, slip.id, why)))}</div>
+            <div className="max-md:order-3">{reasonBox(quiet ? a.rejectReasonPrivate : a.rejectReason, reasons.noMoney, ended ? a.rejectSlip : quiet ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, slip.id, why)))}</div>
           ) : (
             <Button variant="secondary" className="self-start max-md:order-3" onClick={() => (setWhy(""), setMode({ slip: slip.id }))}>
               {a.rejectSlip}

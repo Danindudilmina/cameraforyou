@@ -58,7 +58,9 @@ export default async function TodayPage() {
   const graceMs = settings.graceHours * 3_600_000;
 
   const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name, phone), booking_items (id, unit_id, products (name), units (serial_number))";
-  const [{ data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
+  const [{ data: late }, { data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
+    // Slips that came after the booking had ended.
+    db.from("payments").select(`id, bookings!inner (${sel})`).eq("status", "pending").eq("kind", "advance").in("bookings.status", ["expired", "cancelled"]).order("created_at"),
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
     db.from("payments").select("id, amount, kind, bookings (code, is_demo, locations (name), customers (full_name, phone), booking_items (id, unit_id, products (name), units (serial_number)))").eq("status", "pending").in("kind", ["refund", "deposit_out"]).order("created_at"),
     db.from("extension_requests").select("id, new_return_at, bookings (code, is_demo, locations (name), customers (full_name, phone), booking_items (id, unit_id, products (name), units (serial_number)))").eq("status", "pending").order("created_at"),
@@ -114,6 +116,10 @@ export default async function TodayPage() {
       });
     }
     if (statusKind({ status: r.status as BookingStatus, pickupAt: r.pickup_at, returnAt: r.return_at }, settings.graceHours, now) === "missed") need(URGENT.missed, { ...common(r), tag: { ...STATUS_LOOK.missed, text: t.bookings.missed }, late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
+  }
+  for (const p of late ?? []) {
+    const b = one(p.bookings) as Row | null;
+    if (b) need(URGENT.request, { ...common(b), tag: todo(a.checkSlip), when: fill(a.forPickup, { when: formatDayTime(new Date(b.pickup_at)) }), button: a.open });
   }
   for (const p of owed ?? []) {
     const b = one(p.bookings);

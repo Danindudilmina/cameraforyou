@@ -16,7 +16,7 @@ import { agreedLateRule, bankPayments, lateFee, moneyState, shownPayments } from
 import { lateBy } from "@/lib/late";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
 import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
-import { refundIfWeCancel, loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
+import { slipNeedsStaff, refundIfWeCancel, loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingBreakdown, staffDiscount } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
@@ -253,6 +253,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         isOwner={isOwner}
         id={id}
         idVerified={b.customer.verification === "verified"}
+        slipWaits={waitingSlip !== null && slipNeedsStaff(b.status)}
         slips={slips.map((p, n) => ({ id: p.id, amount: formatRs(p.amount), url: slipUrls[n], isPdf: Boolean(p.slipPath?.endsWith(".pdf")), atPickup: p.kind === "balance" }))}
       />
       {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}

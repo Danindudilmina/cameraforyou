@@ -2132,6 +2132,7 @@ export const en = {
       payment_review: "We'll confirm as soon as we see the money arrive.",
       confirmed: "Collect it on {date} from {place}. Bring your original ID{deposit? and the {deposit} refundable deposit|}.",
       expired: "The time to finish ran out and the gear was released.",
+      expired_paid: "We have your payment slip, but the time to pay ran out and someone else has booked this gear. We'll contact you to offer other gear or send your money back.",
       rejected: "We couldn't approve this booking.",
       cancelled: "This booking was cancelled.",
     },
