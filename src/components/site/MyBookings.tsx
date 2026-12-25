@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, CircleCheck, Clock, RotateCcw } from "lucide-react";
+import { Check, ChevronRight, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
@@ -36,33 +36,46 @@ export function MyBookings({ current, past, byNumber, wide = false }: { current:
   );
 }
 
+/** When or how the money is due. Not listed (waiting for the shop, or ended): the price alone, there is nothing to do yet. */
+const PAY_WHEN: Partial<Record<MyBooking["status"], "pickup" | "transfer" | "now">> = {
+  awaiting_payment: "transfer",
+  confirmed: "pickup",
+  picked_up: "now",
+  returned: "now",
+  closed: "now",
+};
+
 /**
- * One amount only, the one that matters: what is left to pay, or the price once paid (or when neither is known).
- * With `wide` its lines stand level with the left side: payment status beside the booking status, the amount beside the gear.
+ * The payment as one plain instruction (owner's choice of three, 25 Dec): "Pay Rs 6,500 at pickup" stands out;
+ * once paid it is a quiet "Paid Rs 9,500". Never a second coloured status: the row has one, the booking's.
  */
 function Payment({ b, wide }: { b: MyBooking; wide: boolean }) {
   const p = getMessages().cart.placed;
-  const owed = b.toPay ?? 0;
-  const part = owed > 0 && owed < b.rentalFee;
-  return (
-    <span className={cn("flex items-center gap-x-2 justify-self-end whitespace-nowrap tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1 min-[768px]:flex-col min-[768px]:items-end min-[768px]:gap-y-1 min-[768px]:self-start")}>
-      <span className={cn("flex items-center gap-1 text-sm font-semibold", owed > 0 ? "text-warning" : "text-success", wide && "min-[768px]:h-[30px]")}>
-        {b.toPay !== null && (
-          <>
-            {owed > 0 ? <Clock aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0" />}
-            {part ? p.leftToPay : owed > 0 ? p.toPay : p.paid}
-          </>
-        )}
+  const when = PAY_WHEN[b.status];
+  const place = cn("justify-self-end text-right tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1");
+  if (!b.toPay || !when) {
+    const paid = b.toPay === 0;
+    return (
+      <span className={cn(place, "flex items-center gap-1 text-sm whitespace-nowrap text-muted")}>
+        {paid && <Check aria-hidden className="size-4 shrink-0" />}
+        {paid ? fill(p.paid, { amount: formatRs(b.rentalFee) }) : formatRs(b.rentalFee)}
       </span>
-      <span className={cn("font-semibold", wide && "min-[768px]:text-xl min-[768px]:leading-6 min-[768px]:font-bold")}>{formatRs(owed || b.rentalFee)}</span>
-      {part && wide && <span className="hidden text-sm text-muted min-[768px]:block">{fill(p.ofTotal, { amount: formatRs(b.rentalFee) })}</span>}
+    );
+  }
+  return (
+    <span className={cn(place, "flex flex-wrap items-baseline justify-end gap-x-1", wide && "min-[768px]:flex-col min-[768px]:items-end")}>
+      <span className={cn("font-semibold whitespace-nowrap", wide && "min-[768px]:text-xl min-[768px]:leading-7 min-[768px]:font-bold")}>{fill(p.pay, { amount: formatRs(b.toPay) })}</span>
+      <span className="text-sm whitespace-nowrap text-muted">
+        {p.when[when]}
+        {wide && b.toPay < b.rentalFee && <span className="hidden min-[768px]:inline"> · {fill(p.partPaid, { amount: formatRs(b.rentalFee - b.toPay) })}</span>}
+      </span>
     </span>
   );
 }
 
 /**
  * One order on every width (owner, 25 Dec): status, gear (the largest words), dates, place. The payment is on the right:
- * beside the place on phones, level with the status and the gear with `wide` from 768px.
+ * beside the place on phones, in the middle of the right side with `wide` from 768px.
  * The status is the same tag the shop sees (status-look). The full gear list and booking number are on the booking's own page.
  */
 function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean; wide?: boolean }) {
@@ -74,7 +87,7 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
       <Link
         href={`/booking/${b.code}${b.k ? `?k=${b.k}` : ""}`}
         className={cn(
-          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-3 outline-offset-[-2px] hover:bg-hover",
+          "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-3 outline-offset-[-2px] hover:bg-hover",
           wide && "min-[768px]:grid-cols-[minmax(0,1fr)_auto_auto] min-[768px]:gap-x-4 min-[768px]:px-4",
         )}
       >
