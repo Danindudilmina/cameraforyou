@@ -10,7 +10,8 @@ const SHOWN = ["advance", "balance", "refund"];
 /** Every rental payment on a booking: how, when, how much and whether we have checked it. */
 export function PaymentList({ payments }: { payments: BookingView["payments"] }) {
   const t = getMessages().booking.payments;
-  const rows = shownPayments(payments).filter((p) => SHOWN.includes(p.kind));
+  // A refund that was dropped or replaced was never sent: only staff need to see it.
+  const rows = shownPayments(payments).filter((p) => SHOWN.includes(p.kind) && !(p.kind === "refund" && p.status === "rejected"));
   if (!rows.length) return null;
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">

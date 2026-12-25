@@ -36,7 +36,7 @@ export async function handoverUploadLink(b: BookingView, kind: "pickup" | "retur
   return { bucket: BUCKETS[target], path: data.path, token: data.token };
 }
 
-const ledger = (b: BookingView): LedgerLine[] => b.payments.map((p) => ({ kind: p.kind, method: p.method, amount: p.amount, status: p.status }));
+const ledger = (b: BookingView): LedgerLine[] => b.payments.map((p) => ({ kind: p.kind, method: p.method, amount: p.amount, status: p.status, corrects: p.corrects }));
 
 /** What the counter must take at pickup, from the server's own numbers. */
 export function pickupDue(b: BookingView) {

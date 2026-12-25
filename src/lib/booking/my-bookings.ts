@@ -27,7 +27,7 @@ function toPayNow(status: BookingStatus, advance: number, owed: number | null): 
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
 
-const COLS = "code, status, pickup_at, return_at, rental_fee, advance_amount, access_token_hash, locations (name), price_snapshot, booking_items (daily_price, products (name)), booking_events (to_status), payments (kind, method, amount, status)";
+const COLS = "code, status, pickup_at, return_at, rental_fee, advance_amount, access_token_hash, locations (name), price_snapshot, booking_items (daily_price, products (name)), booking_events (to_status), payments (kind, method, amount, status, corrects:corrects_payment_id)";
 
 /**
  * The bookings placed on this phone, each checked against its private key, and those of the number

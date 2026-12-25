@@ -36,7 +36,7 @@ type Row = {
   payments: LedgerLine[] | null;
 };
 
-const SELECT = "code, status, pickup_at, return_at, rental_fee, is_demo, customers (full_name), locations (name), booking_items (products (name)), payments (kind, method, amount, status)";
+const SELECT = "code, status, pickup_at, return_at, rental_fee, is_demo, customers (full_name), locations (name), booking_items (products (name)), payments (kind, method, amount, status, corrects:corrects_payment_id)";
 /** Bookings that still need something: shown however old they are. */
 const OPEN: BookingStatus[] = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up", "returned"];
 

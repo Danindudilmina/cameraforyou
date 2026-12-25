@@ -7,7 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
-import { bankPayments, moneyState } from "@/lib/booking/counter";
+import { bankPayments, isOverpaidRefund, moneyState } from "@/lib/booking/counter";
+import { settleOverpaid } from "@/lib/booking/changes";
 import { cancelAndRefund, facts, loadBooking, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
@@ -148,10 +149,12 @@ export async function rejectSlip(code: string, paymentId: string, why: string): 
       const { error: re } = await db.from("payments").update(reviewed).in("id", refunds.map((p) => p.id)).eq("status", "pending");
       if (re) return { ok: false, error: re.message };
     }
+    // Nothing was paid too much if the money never came.
+    else await settleOverpaid(code, me.userId);
     await audit(me.userId, "payment.reject", code, { payment: paid.id, reason: r.data, booking: `stays ${b.status}` });
     if (b.status !== "cancelled") {
       await sendEmail({
-        ...customerEmails.slipNotMatched(facts(b), { reason: r.data, balance: formatRs(moneyState(b.rentalFee, [...b.payments, entry]).rentalOwed) }),
+        ...customerEmails.slipNotMatched(facts(b), { reason: r.data, balance: formatRs(moneyState(b.rentalFee, [...b.payments.filter((p) => !(p.status === "pending" && isOverpaidRefund(p))), entry]).rentalOwed) }),
         template: "slip_not_matched",
         to: b.customer.email,
         bookingId: b.id,

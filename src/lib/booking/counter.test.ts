@@ -113,3 +113,16 @@ describe("settleDeposit", () => {
     }
   });
 });
+
+describe("paid too much after the booking got shorter", () => {
+  const paid = { kind: "advance", method: "bank_transfer", amount: 17550, status: "confirmed" };
+  const back = (status: string) => ({ kind: "refund", method: "bank_transfer", amount: 11050, status, corrects: "p1" });
+  it("no longer counts as paid, whether it is waiting or sent", () => {
+    for (const s of ["pending", "confirmed"]) expect(moneyState(6500, [paid, back(s)])).toMatchObject({ rentalPaid: 6500, rentalOwed: 0 });
+    expect(moneyState(13000, [paid, back("confirmed")]).rentalOwed).toBe(6500);
+    expect(moneyState(13000, [paid, back("rejected")]).rentalOwed).toBe(0);
+  });
+  it("the refund of a cancelled booking leaves what was paid as it is", () => {
+    expect(moneyState(17550, [paid, { ...back("pending"), amount: 17550, corrects: null }]).rentalPaid).toBe(17550);
+  });
+});

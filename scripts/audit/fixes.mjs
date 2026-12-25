@@ -70,3 +70,12 @@ await problem(6, async () => {
   const x = await make({}, "now", [[nik.id, 1]], 1); await move(x, 2); b = await bk(x.code); ok(6, "Not paid yet: the amount to pay now follows the new price", "17000 17000", `${b.rental_fee} ${b.advance_amount}`);
   await own.act("addDiscount", [x.code, 500, "Regular customer"], `/admin/bookings/${x.code}`); await move(x, 3); b = await bk(x.code); ok(6, "Staff discount stays: 8,500 x 3 less 10% less 500", "22450 3050", `${b.rental_fee} ${b.discount_amount}`); ok(6, "…and the booking page shows both discounts", true, await addsUp(x, ["22,450", "2,550", "500"]));
 });
+await problem(7, async () => {
+  const lens = (await sql("select id, daily_price from products where archived_at is null and published and discount_tiers is null and daily_price=6500 limit 1"))[0]; const paid = async () => { const r = await make({}, "now", [[lens.id, 1]], 3); await S.slip(r.v, r.code, r.k); return r; };
+  let r = await paid(); await move(r, 1); let b = await bk(r.code); ok(7, "Paid 17,550 for 3 days, shortened to 1 day: 11,050 waits to be sent back", "advance 17550 confirmed, refund 11050 pending", pays(b));
+  ok(7, "The customer sees it", true, (await r.v.get(`/booking/${r.code}?k=${r.k}`)).plain.includes("Rs 11,050 will be sent back to you")); ok(7, "Staff see it on Today", true, (await st.get("/admin/today")).plain.includes(r.code));
+  await move(r, 2); b = await bk(r.code); ok(7, "Then made 2 days (13,000): replaced by 4,550, not added", "advance 17550 confirmed, refund 11050 rejected, refund 4550 pending", pays(b));
+  await r.v.act("cancelBooking", [r.code, r.k], `/booking/${r.code}`); b = await bk(r.code); ok(7, "Then cancelled in time: only the 13,000 left goes back, 17,550 in all", 17550, b.pays.filter((p) => p.kind === "refund" && p.status === "pending").reduce((n, p) => n + p.amount, 0));
+  r = await paid(); await move(r, 1); b = await bk(r.code); const slip = b.pays.find((p) => p.kind === "advance").id; await st.act("rejectSlip", [r.code, slip, "Not in the bank app"], `/admin/bookings/${r.code}`); b = await bk(r.code);
+  ok(7, "If the money never came, nothing goes back", 0, b.pays.filter((p) => p.kind === "refund" && p.status === "pending").length); ok(7, "…and 6,500 is due at pickup", true, (await r.v.get(`/booking/${r.code}?k=${r.k}`)).plain.includes("Rs 6,500"));
+});

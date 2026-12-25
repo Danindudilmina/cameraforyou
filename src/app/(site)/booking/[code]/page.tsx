@@ -129,8 +129,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const late = overdue ? (await returnQuote(b, new Date())).late : null;
   const refunds = b.payments.filter((p) => p.kind === "refund" && p.method !== "adjustment" && p.status !== "rejected");
   const refundTotal = formatRs(refunds.reduce((n, p) => n + p.amount, 0));
-  const refundLine = s !== "cancelled" ? null
-    : refunds.length ? fill(refunds.some((p) => p.status === "pending") ? bt.refund.due : bt.refund.sent, { amount: refundTotal })
+  const refundLine = refunds.length ? fill(refunds.some((p) => p.status === "pending") ? bt.refund.due : bt.refund.sent, { amount: refundTotal })
+    : s !== "cancelled" ? null
     : rentalPaid > 0 ? bt.refund.none : bt.cancelNothingPaid;
   const canExtend = (s === "confirmed" || s === "picked_up") && who !== "staff" && !ext;
   // Customer-started chat first: we only send WhatsApp updates once their own message has reached us.

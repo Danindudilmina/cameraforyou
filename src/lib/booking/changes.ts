@@ -6,7 +6,9 @@ import { findCoupon, getBookingSettings } from "./quote";
 import { staffDiscount } from "./breakdown";
 import { reprice, savedCoupon, savedKits, savedLines, type Repriced } from "./reprice";
 import { advanceAmount, type AdvanceRule } from "./rules";
-import type { BookingView } from "./service";
+import { loadBooking, type BookingView } from "./service";
+import { givenBack, isOverpaidRefund, notReceived } from "./counter";
+import { alreadyThere, stableId } from "@/lib/stable-id";
 
 /*
  * Date changes and extensions use the prices, discounts and grace period frozen on the booking,
@@ -78,7 +80,43 @@ export async function applyDates(b: BookingView, pickup: Date, ret: Date, by: { 
     const failed = e ?? results.find((r) => r.error)?.error;
     if (failed) console.error("Price details not saved:", failed.message);
   }
+  await settleOverpaid(b.code, by.userId);
   return { ok: true, days, fee };
+}
+
+/**
+ * Paid more than the rental costs now (a shorter booking): the difference waits to be sent back, like
+ * any refund. Worked out again after each change, so an older one still waiting is replaced, never added to.
+ */
+export async function settleOverpaid(code: string, by: string): Promise<void> {
+  const b = await loadBooking(code);
+  if (!b) return;
+  const db = createAdminClient();
+  const waiting = b.payments.filter((p) => p.status === "pending" && isOverpaidRefund(p));
+  const waitingSum = waiting.reduce((n, p) => n + p.amount, 0);
+  const paid = b.payments.filter((p) => p.status === "confirmed" && (p.kind === "advance" || p.kind === "balance"));
+  const net = paid.reduce((n, p) => n + p.amount, 0) - notReceived(b.payments) - givenBack(b.payments) + waitingSum;
+  const over = Math.max(0, net - b.rentalFee);
+  if (over === waitingSum) return;
+  if (waiting.length) {
+    const { error } = await db.from("payments").update({ status: "rejected", reviewed_by: by, reviewed_at: new Date().toISOString() }).in("id", waiting.map((p) => p.id)).eq("status", "pending");
+    if (error) throw new Error(error.message);
+  }
+  if (!over) return;
+  const { error } = await db.from("payments").insert({
+    id: stableId(b.id, "refund", "overpaid", b.payments.length),
+    booking_id: b.id,
+    customer_id: b.customer.id,
+    kind: "refund",
+    method: "bank_transfer",
+    amount: over,
+    status: "pending",
+    reference: b.code,
+    corrects_payment_id: paid.sort((x, y) => y.amount - x.amount)[0].id,
+    note: "Paid more than the rental costs after a change",
+    recorded_by: by,
+  });
+  if (error && !alreadyThere(error)) throw new Error(error.message);
 }
 
 /** Is every unit on the booking free for the new time? Returns the booking (or block) in the way. */

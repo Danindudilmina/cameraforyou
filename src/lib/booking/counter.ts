@@ -5,13 +5,15 @@
  *   advance, balance          rental money from the customer (income)
  *   late_fee, damage_charge   charges (income)
  *   refund                    rental money paid back (reduces income); with method "adjustment" it
- *                             cancels a slip payment that never reached the bank (nothing was sent)
+ *                             cancels a slip payment that never reached the bank (nothing was sent).
+ *                             A real refund that names a payment gives back what was paid too much
+ *                             when the booking got shorter; one that names none is for a cancelled booking.
  *   deposit_in, deposit_out   refundable deposit taken and given back (never income)
  * A charge or balance with method "adjustment" was taken out of the deposit, so it lowers the
  * deposit still held instead of being new money from the customer.
  */
 
-export type LedgerLine = { kind: string; method: string; amount: number; status: string };
+export type LedgerLine = { kind: string; method: string; amount: number; status: string; corrects?: string | null };
 
 const sum = (lines: LedgerLine[], pred: (l: LedgerLine) => boolean) => lines.filter(pred).reduce((n, l) => n + l.amount, 0);
 const ok = (l: LedgerLine) => l.status === "confirmed";
@@ -32,11 +34,18 @@ export function notReceived(lines: LedgerLine[]): number {
   return sum(lines, (l) => ok(l) && l.kind === "refund" && l.method === "adjustment");
 }
 
+/** Paid too much after the booking got shorter: owed back or already sent, so it no longer pays for the rental. */
+export const isOverpaidRefund = (l: LedgerLine) => l.kind === "refund" && l.method !== "adjustment" && l.status !== "rejected" && Boolean(l.corrects);
+
+export function givenBack(lines: LedgerLine[]): number {
+  return sum(lines, isOverpaidRefund);
+}
+
 /**
  * Payments as people should read them: a slip whose money never came is one line marked notFound,
  * not a "received" line plus a correcting line. The ledger itself keeps both entries.
  */
-export function shownPayments<T extends LedgerLine & { id: string; corrects?: string | null }>(lines: T[]): (T & { notFound: boolean })[] {
+export function shownPayments<T extends LedgerLine & { id: string }>(lines: T[]): (T & { notFound: boolean })[] {
   const missing = correctedIds(lines);
   return lines
     .filter((l) => !(l.kind === "refund" && l.method === "adjustment"))
@@ -44,7 +53,7 @@ export function shownPayments<T extends LedgerLine & { id: string; corrects?: st
 }
 
 /** The payments a correcting entry says never reached the bank. */
-function correctedIds(lines: (LedgerLine & { corrects?: string | null })[]) {
+function correctedIds(lines: LedgerLine[]) {
   return new Set(lines.flatMap((l) => (ok(l) && l.kind === "refund" && l.method === "adjustment" && l.corrects ? [l.corrects] : [])));
 }
 
@@ -52,19 +61,19 @@ function correctedIds(lines: (LedgerLine & { corrects?: string | null })[]) {
  * Rental paid by bank transfer that staff can still mark "Money not found": a slip uploaded by the
  * customer, or a transfer made at the pickup counter (with or without a photo of it).
  */
-export function bankPayments<T extends LedgerLine & { id: string; slipPath: string | null; corrects?: string | null }>(lines: T[]): T[] {
+export function bankPayments<T extends LedgerLine & { id: string; slipPath: string | null }>(lines: T[]): T[] {
   const missing = correctedIds(lines);
   return lines.filter((l) => ok(l) && !missing.has(l.id) && ((l.kind === "advance" && l.slipPath) || (l.kind === "balance" && l.method === "bank_transfer")));
 }
 
 export function moneyState(rentalFee: number, lines: LedgerLine[]): MoneyState {
-  const rentalPaid = sum(lines, (l) => ok(l) && (l.kind === "advance" || l.kind === "balance")) - notReceived(lines);
+  const rentalPaid = sum(lines, (l) => ok(l) && (l.kind === "advance" || l.kind === "balance")) - notReceived(lines) - givenBack(lines);
   const depositIn = sum(lines, (l) => ok(l) && l.kind === "deposit_in");
   const depositOut = sum(lines, (l) => ok(l) && l.kind === "deposit_out");
   const takenFromDeposit = sum(lines, (l) => ok(l) && l.method === "adjustment" && ["balance", "late_fee", "damage_charge"].includes(l.kind));
   const pendingBack = sum(lines, (l) => l.status === "pending" && (l.kind === "refund" || l.kind === "deposit_out"));
   return {
-    rentalPaid,
+    rentalPaid: Math.max(0, rentalPaid),
     rentalOwed: Math.max(0, rentalFee - rentalPaid),
     depositHeld: depositIn - depositOut - takenFromDeposit,
     owedBack: pendingBack,

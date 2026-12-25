@@ -7,7 +7,7 @@ import { isOpenAt, nextOpenAt, pickupAt, returnAt, type ChosenDates } from "@/li
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey, readNumber } from "./mine";
-import { bankPayments, notReceived } from "./counter";
+import { bankPayments, givenBack, notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
@@ -155,7 +155,7 @@ export function partText(b: Pick<BookingView, "advance" | "rentalFee">): string 
 
 /** Advance money confirmed so far (refunds are separate entries). */
 export function paidAdvance(b: BookingView): number {
-  return Math.max(0, b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0) - notReceived(b.payments));
+  return Math.max(0, b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0) - notReceived(b.payments) - givenBack(b.payments));
 }
 
 async function countSlipAsPaid(paymentId: string): Promise<boolean> {
