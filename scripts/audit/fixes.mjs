@@ -27,3 +27,11 @@ await problem(1, async () => {
   const p = S.person({ whatsapp: true }), go = () => { const v = new S.Visitor(); const [f, t] = slot(1); S.choose(v, f, t, [[cam.id, 1]]); return S.book(v, p); };
   await Promise.all([go(), go()]); ok(1, "Two first bookings with a new number at once: one customer", 1, (await sql("select count(*)::int n from customers where phone=$1", [`+94${p.phone.slice(1)}`]))[0].n);
 });
+await problem(2, async () => {
+  const r = await make({}, "now"); const link = async () => { const l = (await r.v.act("slipUploadLink", [r.code, r.k, "image/jpeg"], `/booking/${r.code}`)).value; await S.upload("slips", l.path, l.token); return l.path; };
+  const [one, two] = [await link(), await link()], send = (p) => r.v.act("confirmSlip", [r.code, r.k, p], `/booking/${r.code}`).then((x) => x.value?.ok);
+  const said = await Promise.all([send(one), send(two), send(one)]); const b = await bk(r.code);
+  ok(2, "Slip sent three times at once from two tabs: one payment, booked", `confirmed advance ${b.rental_fee} confirmed`, `${b.status} ${pays(b)}`);
+  ok(2, "Every tab is told it worked", "true,true,true", said); ok(2, "One 'booked' email", 1, mails(b, "slip_received"));
+  ok(2, "Sent again a moment later from the other tab: still fine, still one payment", "true 1", `${await send(two)} ${(await bk(r.code)).pays.length}`);
+});

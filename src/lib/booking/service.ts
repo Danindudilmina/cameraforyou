@@ -16,6 +16,7 @@ import { getBookingSettings, getCartLines, quoteCart, type BookingSettings, type
 import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, shareToken, siteUrl, tokenMatches } from "./token";
 import { freeAlertsSoon } from "@/lib/alerts";
+import { alreadyThere, stableId } from "@/lib/stable-id";
 
 export type BookingStatus =
   | "held" | "awaiting_review" | "awaiting_payment" | "payment_review" | "confirmed"
@@ -482,11 +483,17 @@ export function slipFolder(b: Pick<BookingView, "id">) {
 }
 
 export async function recordSlip(b: BookingView, path: string): Promise<{ ok: boolean }> {
-  if (b.status !== "awaiting_payment" || !path.startsWith(slipFolder(b)) || path.includes("..")) return { ok: false };
+  if (!path.startsWith(slipFolder(b)) || path.includes("..")) return { ok: false };
+  // The other tab was first: this payment is already recorded.
+  if (b.status === "confirmed" && paidSlip(b)) return { ok: true };
+  if (b.status !== "awaiting_payment") return { ok: false };
   const db = createAdminClient();
-  const { data: slip, error } = await db
-    .from("payments")
-    .insert({
+  const confirm = () => db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Paid by bank transfer, slip uploaded" });
+  // One slip per payment due: two taps or two tabs at the same moment get the same id, and only the first is kept.
+  const slip = { id: pendingSlip(b)?.id ?? stableId(b.id, "advance", b.payments.filter((p) => p.kind === "advance").length) };
+  if (!pendingSlip(b)) {
+    const { error } = await db.from("payments").insert({
+      id: slip.id,
       booking_id: b.id,
       customer_id: b.customer.id,
       kind: "advance",
@@ -495,11 +502,14 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
       status: "pending",
       reference: b.code,
       slip_path: path,
-    })
-    .select("id")
-    .single();
-  if (error) return { ok: false };
-  const confirmed = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Paid by bank transfer, slip uploaded" });
+    });
+    if (alreadyThere(error)) {
+      await confirm();
+      return { ok: true };
+    }
+    if (error) return { ok: false };
+  }
+  const confirmed = await confirm();
   if (confirmed.error) {
     const moved = await db.rpc("move_booking", { p_booking: b.id, p_to: "payment_review", p_by: b.customer.authUserId });
     if (moved.error) return { ok: false };
