@@ -467,7 +467,7 @@ export const en = {
       damageWhat: "What happened",
       damageCharge: "Charge",
       lateFee: "Late fee",
-      lateBy: "{hours} hours late: {days} extra day(s) at the daily rate",
+      lateBy: "{hours} hours late: {charged} charged, each at the daily price ÷ 24.",
       notLate: "Back on time: no late fee.",
       lowerLate: "Lower the late fee",
       rentalOwed: "Rental still owed",
@@ -1559,7 +1559,6 @@ export const en = {
         untilHoursBefore: "Or until this many hours before pickup, if sooner",
         minHoursBefore: "Cancelled at least this many hours before pickup",
         refundPercent: "Paid money refunded %",
-        lateBlock: "Charge one more day for every",
         bank: "Bank",
         branch: "Branch",
         accountName: "Account name",
@@ -1608,7 +1607,7 @@ export const en = {
         cancellation_by_us: { label: "Cancellation by us", help: "How much of what the customer paid goes back when we cancel. Nothing paid yet: nothing to refund." },
         late_return: {
           label: "Late return",
-          help: "One extra day at the normal daily rate, again each time this many hours start after the grace period (set under Rental times and notice). New bookings only: earlier ones keep the hours they were booked with.",
+          help: "Charged by the hour: each hour late, or part of one, costs the daily price ÷ 24. The first hours are free: change how many under Rental times and notice, Late grace period.",
         },
         id_image_retention_days: {
           label: "ID image deletion",
@@ -2080,8 +2079,8 @@ export const en = {
     missed: "Pickup missed",
     missedText: "Your pickup was {when} at {place}. Call us to arrange a new time.",
     overdueText: "It was due back {when}. Bring it back to {place} now, or call us.",
-    lateSoFar: "Late fee so far: {fee} ({days}). You pay it when you return the gear.",
-    lateDays: { one: "1 late day", other: "{n} late days" },
+    lateSoFar: "Late fee so far: {fee} ({hours}). You pay it when you return the gear.",
+    lateHours: { one: "1 hour charged", other: "{n} hours charged" },
     refund: { due: "{amount} will be sent back to you.", sent: "We sent {amount} back to you.", none: "What you paid is not refunded, because it was cancelled close to pickup." },
     /** Short words for the small tag in "Your bookings". */
     statusTag: {
@@ -2341,7 +2340,7 @@ export const en = {
     },
     overdue: {
       subject: "Your gear is overdue: {code}",
-      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. A late fee of one extra day applies for every {lateEvery} late, or part of that, after a short grace period.",
+      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. After a short grace period, each hour late, or part of an hour, adds a late fee of the daily price divided by 24.",
     },
     extensionApproved: {
       subject: "More time approved: {code}",
@@ -2356,7 +2355,6 @@ export const en = {
     settlementNone: "Your full deposit of {back} is given back ({method}).",
     settlementChargesOnly: "You paid charges of {charged}.",
     chargeLine: "{what}: {amount}",
-    lateEvery: { one: "hour", other: "{n} hours" },
     refundLine: "We'll send {amount} back to you within 3 working days.",
     noRefundLine: "No refund is due.",
     owner: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedLateHours, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
+import { feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
@@ -8,23 +8,18 @@ describe("lateFee", () => {
     expect(lateFee(at(0), at(2), 2, 8000).fee).toBe(0);
     expect(lateFee(at(0), at(-5), 2, 8000).fee).toBe(0);
   });
-  it("charges a day each time the hours in Settings start", () => {
-    expect(lateFee(at(0), at(2), 2, 8000, 6).fee).toBe(0);
-    expect(lateFee(at(0), at(8), 2, 8000, 6)).toMatchObject({ days: 1, fee: 8000 });
-    expect(lateFee(at(0), at(8.5), 2, 8000, 6)).toMatchObject({ days: 2, fee: 16000 });
+  it("charges each started hour after the grace at the daily price ÷ 24", () => {
+    expect(lateFee(at(0), at(2.1), 2, 8000)).toMatchObject({ charged: 1, fee: 333 });
+    expect(lateFee(at(0), at(5), 2, 8000)).toMatchObject({ charged: 3, fee: 1000 });
+    expect(lateFee(at(0), at(12), 2, 8000)).toMatchObject({ charged: 10, fee: 3333 });
+    expect(lateFee(at(0), at(24), 2, 8000)).toMatchObject({ charged: 22, fee: 7333 });
+    expect(lateFee(at(0), at(26), 2, 8000)).toMatchObject({ charged: 24, fee: 8000 });
   });
-  it("keeps the hours a booking was made with, 24 for older ones", () => {
-    expect(agreedLateHours({ late_hours: 6 })).toBe(6);
-    expect(agreedLateHours({})).toBe(24);
-    expect(agreedLateHours(null)).toBe(24);
+  it("is never more than the old rule of a day for each started 24 hours", () => {
+    for (let h = 0; h <= 200; h += 0.5) expect(lateFee(at(0), at(h), 2, 8500).fee).toBeLessThanOrEqual(h <= 2 ? 0 : Math.ceil((h - 2) / 24) * 8500);
   });
-  it("charges one day for each started 24 hours after the grace", () => {
-    expect(lateFee(at(0), at(2.1), 2, 8000)).toMatchObject({ days: 1, fee: 8000 });
-    expect(lateFee(at(0), at(26), 2, 8000)).toMatchObject({ days: 1, fee: 8000 });
-    expect(lateFee(at(0), at(26.5), 2, 8000)).toMatchObject({ days: 2, fee: 16000 });
-  });
-  it("uses the daily total of every item", () => {
-    expect(lateFee(at(0), at(10), 2, 8000 + 400).fee).toBe(8400);
+  it("adds up all items on the booking", () => {
+    expect(lateFee(at(0), at(14), 2, 8000 + 400).fee).toBe(4200);
   });
 });
 

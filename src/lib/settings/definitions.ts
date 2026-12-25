@@ -38,7 +38,7 @@ export const settingSchemas = {
   payment_window: z.object({ hours, until_hours_before_pickup: hours }),
   cancellation_by_customer: z.array(z.object({ min_hours_before: hours, refund_percent: percent })).min(1),
   cancellation_by_us: z.object({ refund_percent: percent }),
-  late_return: z.object({ per_started_hours: z.number().int().min(1).max(72), after_grace: z.boolean(), rate: z.literal("daily") }),
+  late_return: z.object({ per_started_hours: z.number().int().min(1), after_grace: z.boolean(), rate: z.literal("daily") }),
   id_image_retention_days: z.number().int().min(1).max(3650),
   payhere_enabled: z.boolean(),
   bank_details: z.object({
@@ -141,7 +141,8 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
     },
   },
   { key: "cancellation_by_us", group: "cancellations", editor: { kind: "object", fields: [{ kind: "number", path: "refund_percent", label: "refundPercent", unit: "percent" }] } },
-  { key: "late_return", group: "cancellations", editor: { kind: "object", fields: [{ kind: "number", path: "per_started_hours", label: "lateBlock", unit: "hours" }] } },
+  // The fee is by the hour (`lateFee` in booking/counter.ts); the number once saved here is no longer used.
+  { key: "late_return", group: "cancellations", editor: { kind: "fixed" } },
   { key: "id_image_retention_days", group: "privacy", editor: { kind: "number", unit: "days" } },
   {
     key: "bank_details",

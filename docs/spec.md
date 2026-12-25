@@ -410,7 +410,7 @@ All of these are stored in **Settings** and editable by admin without code. The 
 | Payment window after approval | 12 hours, or until 2 hours before pickup if sooner |
 | Cancellation by customer | Over 48 hours before pickup: full advance back. 24 to 48 hours: half. Under 24 hours: none. |
 | Cancellation by us | Full refund |
-| Late return | One extra day at the normal daily rate for each started 24 hours after the grace period |
+| Late return | By the hour after the grace period: each started hour costs the daily price ÷ 24 (owner, 26 Dec 2026) |
 | ID image deletion | 90 days after the last booking closes, unless there is an open damage or payment dispute |
 
 ### Price calculation

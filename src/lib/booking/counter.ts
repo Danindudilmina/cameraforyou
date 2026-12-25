@@ -78,24 +78,16 @@ export function leftToPay(rentalFee: number, lines: LedgerLine[]): number | null
   return owed > 0 && lines.some((l) => l.status === "pending" && (l.kind === "advance" || l.kind === "balance")) ? null : owed;
 }
 
-/** Late hours for bookings made before the owner could change them (25 Dec 2026). */
-export const DEFAULT_LATE_HOURS = 24;
-
-/** The late hours saved on the booking when it was made. */
-export function agreedLateHours(snapshot: unknown): number {
-  const hours = (snapshot as { late_hours?: unknown } | null)?.late_hours;
-  return typeof hours === "number" && hours >= 1 ? hours : DEFAULT_LATE_HOURS;
-}
-
 /**
- * Late fee: one extra day at the normal daily rate each time `perStartedHours` start, counted after
- * the grace period (Settings: late grace hours, late return). Returned within the grace: no fee.
+ * Late fee (owner, 26 Dec 2026): each hour late, or part of one, costs the daily price ÷ 24. The grace
+ * hours (Settings) are never charged. Before this it was a whole day for each started 24 hours, which
+ * is never less, so bookings made earlier use the hourly fee too.
  */
-export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, dailyTotal: number, perStartedHours = DEFAULT_LATE_HOURS) {
+export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, dailyTotal: number) {
   const hoursLate = Math.max(0, (actualReturn.getTime() - agreedReturn.getTime()) / 3_600_000);
-  if (hoursLate <= graceHours) return { hoursLate, days: 0, fee: 0 };
-  const days = Math.ceil((hoursLate - graceHours) / perStartedHours - 1e-9);
-  return { hoursLate, days, fee: days * dailyTotal };
+  if (hoursLate <= graceHours) return { hoursLate, charged: 0, fee: 0 };
+  const charged = Math.ceil(hoursLate - graceHours - 1e-9);
+  return { hoursLate, charged, fee: Math.round((charged * dailyTotal) / 24) };
 }
 
 export type Charge = { kind: "balance" | "late_fee" | "damage_charge"; amount: number; note: string };

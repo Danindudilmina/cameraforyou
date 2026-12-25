@@ -330,7 +330,6 @@ export async function holdGear(
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,
-    late_hours: settings.lateHours,
     cancellation: settings.cancellation,
   };
   const id = randomUUID();

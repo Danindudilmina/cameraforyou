@@ -175,7 +175,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         {overdue && (
           <>
             <p className="text-lg">{fill(bt.overdueText, { when: formatDayTime(new Date(b.returnAt)), place: b.location.name })}</p>
-            {late && late.fee > 0 && <p className="font-medium tabular">{fill(bt.lateSoFar, { fee: formatRs(late.fee), days: plural(bt.lateDays, late.days) })}</p>}
+            {late && late.fee > 0 && <p className="font-medium tabular">{fill(bt.lateSoFar, { fee: formatRs(late.fee), hours: plural(bt.lateHours, late.charged) })}</p>}
             <ButtonLink href={`tel:${business.phoneE164}`} size="lg">
               <Phone aria-hidden className="size-5" />
               {fill(t.nav.call, { phone: business.phoneDisplay })}

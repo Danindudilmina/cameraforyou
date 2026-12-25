@@ -23,7 +23,7 @@ type Method = "cash" | "bank_transfer";
 export type ReturnProps = {
   code: string;
   items: Item[];
-  quote: { lateFee: number; lateDays: number; hoursLate: number; rentalOwed: number; depositHeld: number };
+  quote: { lateFee: number; lateCharged: number; hoursLate: number; rentalOwed: number; depositHeld: number };
   /** False while deposits are off for this booking: the step is then called Payment. */
   hasDeposit: boolean;
   bank: BankAccount | null;
@@ -201,7 +201,7 @@ export function ReturnWizard(p: ReturnProps) {
             <h2 className="font-semibold">{c.lateFee}</h2>
             {p.quote.lateFee > 0 ? (
               <>
-                <p>{fill(c.lateBy, { hours: Math.round(p.quote.hoursLate), days: p.quote.lateDays })}</p>
+                <p>{fill(c.lateBy, { hours: Math.round(p.quote.hoursLate), charged: p.quote.lateCharged })}</p>
                 {row(c.lateFee, late)}
                 <Checkbox label={c.lowerLate} checked={s.lower.on} onChange={(e) => set({ lower: { ...s.lower, on: e.currentTarget.checked } })} />
                 {s.lower.on && (
