@@ -27,7 +27,9 @@ async function makeDetector(): Promise<Detector> {
     } catch {}
   }
   const lib = await import("barcode-detector/ponyfill");
-  lib.prepareZXingModule({
+  // Loaded and made ready now, not at the first picture.
+  await lib.prepareZXingModule({
+    fireImmediately: true,
     overrides: {
       locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? `/vendor/zxing_reader.wasm?v=${lib.ZXING_WASM_VERSION}` : prefix + path),
     },
@@ -35,12 +37,14 @@ async function makeDetector(): Promise<Detector> {
   return new lib.BarcodeDetector({ formats: ["qr_code"] }) as unknown as Detector;
 }
 
-export function Scanner({ onCode, autoStart = true, paused = false, goodKey = null }: { onCode: (raw: string, method: "camera" | "typed") => void; autoStart?: boolean; paused?: boolean; /** Changes with every good scan: the typing box then closes, so the list below comes back into view. */ goodKey?: string | null }) {
+export function Scanner({ onCode, autoStart = true, paused = false, goodKey = null }: { /** Return the check's promise: the scanner says "Checking" and reads nothing else until it is done. */ onCode: (raw: string, method: "camera" | "typed") => void | Promise<void>; autoStart?: boolean; paused?: boolean; /** Changes with every good scan: the typing box then closes, so the list below comes back into view. */ goodKey?: string | null }) {
   const m = useMessages().admin.scan;
   useSoundUnlock();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
-  const detector = useRef<Detector | null>(null);
+  const detector = useRef<Promise<Detector> | null>(null);
+  const checking = useRef(false);
+  const [busy, setBusy] = useState(false);
   const last = useRef<{ raw: string; at: number }>({ raw: "", at: 0 });
   const pausedRef = useRef(paused);
   const onCodeRef = useRef(onCode);
@@ -61,6 +65,30 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
     onCodeRef.current = onCode;
   });
 
+  const loadDetector = useCallback(() => {
+    detector.current ??= makeDetector().catch((e) => {
+      // Try again at the next start (e.g. the connection dropped while loading).
+      detector.current = null;
+      throw e;
+    });
+    return detector.current;
+  }, []);
+
+  const check = useCallback(async (raw: string, method: "camera" | "typed") => {
+    if (checking.current) return;
+    const running = onCodeRef.current(raw, method);
+    if (!running) return;
+    checking.current = true;
+    setBusy(true);
+    try {
+      await running;
+    } finally {
+      checking.current = false;
+      last.current.at = Date.now();
+      setBusy(false);
+    }
+  }, []);
+
   const stop = useCallback(() => {
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
@@ -72,6 +100,9 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
     if (!window.isSecureContext) return setCam("insecure");
     if (!navigator.mediaDevices?.getUserMedia) return setCam("none");
     setCam("starting");
+    // The reader loads while the camera opens.
+    const ready = loadDetector();
+    ready.catch(() => undefined);
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
       stream.current = s;
@@ -82,7 +113,7 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
       const track = s.getVideoTracks()[0];
       const caps = (track?.getCapabilities?.() ?? {}) as { torch?: boolean };
       setTorch(caps.torch ? false : null);
-      detector.current ??= await makeDetector();
+      await ready;
       setCam("on");
     } catch (e) {
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -90,7 +121,12 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
       const name = (e as { name?: string }).name;
       setCam(name === "NotAllowedError" || name === "SecurityError" ? "denied" : name === "NotFoundError" || name === "OverconstrainedError" ? "none" : "denied");
     }
-  }, []);
+  }, [loadDetector]);
+
+  // Have the reader ready before anyone taps Start camera.
+  useEffect(() => {
+    if (window.isSecureContext) loadDetector().catch(() => undefined);
+  }, [loadDetector]);
 
   // Start when shown; stop when the page is hidden or left (the camera light goes off).
   useEffect(() => {
@@ -109,7 +145,7 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
     };
   }, [autoStart, start, stop]);
 
-  // Read a few frames a second while the camera is on.
+  // Read about ten pictures a second while the camera is on.
   useEffect(() => {
     if (cam !== "on") return;
     let alive = true;
@@ -117,24 +153,25 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
     const tick = async () => {
       if (!alive) return;
       const v = video.current;
-      if (v && detector.current && v.readyState >= 2 && !pausedRef.current) {
+      if (v && detector.current && v.readyState >= 2 && !pausedRef.current && !checking.current) {
         try {
-          const found = await detector.current.detect(v);
+          const found = await (await detector.current).detect(v);
           const raw = found[0]?.rawValue?.trim();
           const now = Date.now();
           // The same label held in front of the camera counts once (until 2.5 s after it leaves).
-          if (raw && (raw !== last.current.raw || now - last.current.at > 2500)) onCodeRef.current(raw, "camera");
+          const fresh = raw && (raw !== last.current.raw || now - last.current.at > 2500);
           if (raw) last.current = { raw, at: now };
+          if (fresh && alive) void check(raw, "camera");
         } catch {}
       }
-      timer = setTimeout(tick, 150);
+      timer = setTimeout(tick, 80);
     };
     void tick();
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [cam]);
+  }, [cam, check]);
 
   const toggleTorch = async () => {
     const track = stream.current?.getVideoTracks()[0];
@@ -149,8 +186,8 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
 
   const submitTyped = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!typed.trim()) return;
-    onCode(typed.trim(), "typed");
+    if (!typed.trim() || checking.current) return;
+    void check(typed.trim(), "typed");
     setTyped("");
   };
 
@@ -169,7 +206,7 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
           </div>
         )}
         {cam === "on" && (
-          <p className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-sm font-medium text-white">{m.pointAt}</p>
+          <p className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-sm font-medium text-white" role={busy ? "status" : undefined}>{busy ? m.checking : m.pointAt}</p>
         )}
       </div>
 
@@ -219,7 +256,7 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
             spellCheck={false}
             enterKeyHint="go"
           />
-          <Button type="submit" variant="secondary" className="self-start">
+          <Button type="submit" variant="secondary" className="self-start" loading={busy} loadingLabel={m.checking}>
             {m.typeSubmit}
           </Button>
         </form>

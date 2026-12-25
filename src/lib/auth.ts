@@ -19,8 +19,9 @@ export type StaffSession = {
  * Who is signed in to the admin, checked on the server.
  * Owner, staff and partner must have passed two-step verification (aal2) in this session.
  * Returns why not, so pages can send people to the right step.
+ * `onSignedIn` runs once the sign-in itself is proven (both steps), while the role is still being read.
  */
-export async function getStaffSession(): Promise<
+export async function getStaffSession(onSignedIn?: () => void): Promise<
   { ok: true; session: StaffSession } | { ok: false; reason: "signed-out" | "needs-mfa" | "not-staff" }
 > {
   await connection();
@@ -31,6 +32,7 @@ export async function getStaffSession(): Promise<
   if (error && isAuthRetryableFetchError(error)) throw error;
   if (error || !data?.claims?.sub) return { ok: false, reason: "signed-out" };
   const claims = data.claims;
+  if (claims.aal === "aal2") onSignedIn?.();
 
   const { data: profile, error: noProfile } = await supabase
     .from("profiles")
@@ -56,7 +58,26 @@ export async function getStaffSession(): Promise<
 
 /** Use at the top of every admin page and server action. Pass the roles allowed. */
 export async function requireStaff(roles: StaffRole[] = ["owner", "staff", "partner"]): Promise<StaffSession> {
-  const result = await getStaffSession();
+  return allowed(await getStaffSession(), roles);
+}
+
+/**
+ * requireStaff, with the first reading of data started at the same time as the role check, so the
+ * page or scan waits once and not twice (owner, 25 Dec 2026: scanning felt slow). `read` starts only
+ * for someone signed in with both steps, must only read, and its result is given only to an allowed role.
+ */
+export async function requireStaffAnd<T>(roles: StaffRole[], read: () => Promise<T>): Promise<[StaffSession, T]> {
+  let reading: Promise<T> | null = null;
+  const result = await getStaffSession(() => {
+    reading = read();
+    // If the person turns out not to be allowed, a failed reading must not surface anywhere.
+    reading.catch(() => undefined);
+  });
+  const session = allowed(result, roles);
+  return [session, await (reading ?? read())];
+}
+
+function allowed(result: Awaited<ReturnType<typeof getStaffSession>>, roles: StaffRole[]): StaffSession {
   if (!result.ok) {
     if (result.reason === "needs-mfa") redirect("/admin/verify");
     if (result.reason === "not-staff") redirect("/admin/login?error=not-staff");

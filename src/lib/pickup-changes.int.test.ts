@@ -9,6 +9,8 @@ import { createHash, randomUUID } from "node:crypto";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/messages/send", () => ({ sendEmail: async () => ({ ok: true }), ownerEmail: () => "owner@example.invalid", emailConfigured: () => false }));
+// Deposits on here, so the added item's deposit is checked too. The real reader needs the running site.
+vi.mock("@/lib/features", () => ({ getFeatures: async () => ({ reports: false, kits: false, coupons: false, free_alerts: false, gear_finder: false, reviews: false, deposits: true }) }));
 vi.mock("@/lib/booking/quote", () => ({ getBookingSettings: async () => ({ prepGapHours: 2, graceHours: 1, discounts: [] }) }));
 const { createAdminClient } = await import("@/lib/supabase/admin");
 const { loadBooking } = await import("@/lib/booking/service");
@@ -105,7 +107,7 @@ describe("add gear at pickup by scanning", () => {
       await db.from("unit_reservations").delete().in("id", (rows ?? []).map((x) => x.id));
       expect(msg.result).toBe("busy");
       expect(msg.title).toContain(bookedSoon.short_code);
-      expect(msg.title).toMatch(/from .*9am/);
+      expect(msg.title).toMatch(/from .*9:00 am/);
       expect(msg.detail).toContain(spare.short_code);
       expect((await fresh()).items).toHaveLength(2);
     }

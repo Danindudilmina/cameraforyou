@@ -76,7 +76,11 @@ type Unit = {
   moving_since: string | null;
   moving_block: string | null;
   products: { name: string } | { name: string }[] | null;
+  /** Only when asked for (WHERE_SELECT). */
+  booking_items?: UnitBooking[];
 };
+
+type UnitBooking = { id: string; item_status: string; inspected_at: string | null; bookings: unknown };
 
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 const unitName = (u: Unit) => one(u.products)?.name ?? "";
@@ -91,18 +95,22 @@ function scanTime(input: ScanInput, now = new Date()): Date {
 
 type Found = { kind: "unit"; unit: Unit; labelId: string | null } | { kind: "booking"; code: string } | { kind: "replaced" } | { kind: "unknown" };
 
-async function find(db: Db, raw: string): Promise<Found> {
+/** What the scan needs to know about where the unit is, read together with the unit itself. */
+const WHERE_SELECT = `${UNIT_SELECT}, booking_items (id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name)))`;
+
+async function find(db: Db, raw: string, where = false): Promise<Found> {
+  const select = where ? WHERE_SELECT : UNIT_SELECT;
   const target = parseScan(raw);
   if (!target) return { kind: "unknown" };
   if (target.kind === "booking") return { kind: "booking", code: target.code };
   if (target.kind === "short") {
-    const { data } = await db.from("units").select(UNIT_SELECT).eq("short_code", target.code).maybeSingle();
-    return data ? { kind: "unit", unit: data as Unit, labelId: null } : { kind: "unknown" };
+    const { data } = await db.from("units").select(select).eq("short_code", target.code).maybeSingle();
+    return data ? { kind: "unit", unit: data as unknown as Unit, labelId: null } : { kind: "unknown" };
   }
-  const { data: label } = await db.from("unit_labels").select(`id, active, units (${UNIT_SELECT})`).eq("code", target.code).maybeSingle();
+  const { data: label } = await db.from("unit_labels").select(`id, active, units (${select})`).eq("code", target.code).maybeSingle<{ id: string; active: boolean; units: Unit | Unit[] | null }>();
   if (!label) return { kind: "unknown" };
   if (!label.active) return { kind: "replaced" };
-  const unit = one(label.units as Unit | Unit[] | null);
+  const unit = one(label.units);
   return unit ? { kind: "unit", unit, labelId: label.id } : { kind: "unknown" };
 }
 
@@ -156,17 +164,22 @@ function common(found: Found, me: StaffSession): ScanReply | null {
 const unitRef = (u: Unit) => ({ id: u.id, shortCode: u.short_code, name: unitName(u) });
 
 /** Where a unit is now, for the general Scan screen and to stop wrong scans at the counter. */
-export async function unitNow(db: Db, u: Unit, now = new Date()): Promise<UnitNext> {
+export async function unitNow(db: Db, u: Unit, now = new Date(), settings?: Promise<{ graceHours: number }>): Promise<UnitNext> {
   if (u.lost_at) return { kind: "lost" };
   if (u.moving_to) return { kind: "moving", to: await placeName(db, u.moving_to), since: formatDayTime(new Date(u.moving_since ?? now)) };
-  const { data: items } = await db
-    .from("booking_items")
-    .select("id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name))")
-    .eq("unit_id", u.id)
-    .in("bookings.status", ["confirmed", "picked_up", "returned"]);
-  const rows = (items ?? []).map((i) => ({ ...i, b: one(i.bookings as unknown as { code: string; status: string; pickup_at: string; return_at: string; customers: unknown }) }));
+  const items: UnitBooking[] =
+    u.booking_items ??
+    (
+      await db
+        .from("booking_items")
+        .select("id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name))")
+        .eq("unit_id", u.id)
+        .in("bookings.status", ["confirmed", "picked_up", "returned"])
+    ).data ??
+    [];
+  const rows = items.map((i) => ({ ...i, b: one(i.bookings as unknown as { code: string; status: string; pickup_at: string; return_at: string; customers: unknown }) }));
   const out = rows.find((r) => r.b?.status === "picked_up" && r.item_status === "active");
-  if (out?.b) return { kind: "return", code: out.b.code, customer: one(out.b.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.b.return_at)), overdue: statusKind({ status: "picked_up", pickupAt: out.b.pickup_at, returnAt: out.b.return_at }, (await getBookingSettings()).graceHours, now) === "overdue" };
+  if (out?.b) return { kind: "return", code: out.b.code, customer: one(out.b.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.b.return_at)), overdue: statusKind({ status: "picked_up", pickupAt: out.b.pickup_at, returnAt: out.b.return_at }, (await (settings ?? getBookingSettings())).graceHours, now) === "overdue" };
   const back = rows.find((r) => r.b && ["picked_up", "returned"].includes(r.b.status) && r.item_status === "returned" && !r.inspected_at);
   if (back?.b) return { kind: "inspect", code: back.b.code };
   const endOfToday = colomboDateTime(colomboDateKey(new Date(now.getTime() + 86_400_000)), 0);
@@ -203,13 +216,19 @@ async function lostAlert(db: Db, u: Unit, me: StaffSession) {
   });
 }
 
+/** Everything a look-up scan has to read, in one go. Reads only: started while the role is checked. */
+export async function readLookup(input: ScanInput) {
+  const [found, settings] = await Promise.all([find(createAdminClient(), input.raw, true), getBookingSettings()]);
+  return { found, settings };
+}
+
 /** The Scan screen: what is this, and what can I do with it? */
-export async function lookupScan(me: StaffSession, input: ScanInput): Promise<ScanReply> {
+export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awaited<ReturnType<typeof readLookup>>): Promise<ScanReply> {
   const db = createAdminClient();
   const m = t();
   // Booking pages are for the owner and staff only.
   const canOpen = me.role !== "partner";
-  const found = await find(db, input.raw);
+  const { found, settings } = read ?? (await readLookup(input));
   const stop = common(found, me);
   if (stop) {
     await save(db, { input, me, purpose: "lookup", found, result: stop.result });
@@ -223,7 +242,7 @@ export async function lookupScan(me: StaffSession, input: ScanInput): Promise<Sc
   }
   if (found.kind !== "unit") return { tone: "bad", result: "unknown", title: m.unknown };
   const u = found.unit;
-  const next = await unitNow(db, u);
+  const next = await unitNow(db, u, new Date(), Promise.resolve(settings));
   const saved = await save(db, { input, me, purpose: "lookup", found, result: next.kind === "lost" ? "lost" : "ok", detail: { state: next.kind } });
   if (next.kind === "lost") {
     if (!saved.duplicate) await lostAlert(db, u, me);
@@ -239,11 +258,11 @@ export async function lookupScan(me: StaffSession, input: ScanInput): Promise<Sc
 }
 
 /** Which pickup scans are already saved for this booking (to restore ticks and to check Finish). */
-export async function confirmedScans(bookingId: string, purpose: "pickup" | "return" | "prepare") {
+export async function confirmedScans(booking: { id: string } | { code: string }, purpose: "pickup" | "return" | "prepare") {
   const { data } = await createAdminClient()
     .from("scan_events")
-    .select("booking_item_id, unit_id, scanned_at")
-    .eq("booking_id", bookingId)
+    .select("booking_item_id, unit_id, scanned_at, bookings!inner (code)")
+    .eq("id" in booking ? "booking_id" : "bookings.code", "id" in booking ? booking.id : booking.code)
     .eq("purpose", purpose)
     .eq("result", "ok")
     .not("booking_item_id", "is", null)
@@ -299,11 +318,17 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
   return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
 }
 
+/** The unit scanned and what is already ticked, read together (while the booking loads). Reads only. */
+export async function readBookingScan(code: string, purpose: "pickup" | "return", input: ScanInput) {
+  const [found, done] = await Promise.all([find(createAdminClient(), input.raw), confirmedScans({ code }, purpose)]);
+  return { found, done };
+}
+
 /** A scan during pickup or return of one booking. */
-export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pickup" | "return", input: ScanInput): Promise<ScanReply> {
+export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pickup" | "return", input: ScanInput, read?: Awaited<ReturnType<typeof readBookingScan>>): Promise<ScanReply> {
   const db = createAdminClient();
   const m = t();
-  const found = await find(db, input.raw);
+  const { found, done } = read ?? (await readBookingScan(b.code, purpose, input));
   const stop = common(found, me);
   if (stop || found.kind !== "unit") {
     const reply = stop ?? { tone: "bad" as const, result: "booking_qr", title: m.bookingQrHere };
@@ -321,7 +346,6 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
 
   if (u.lost_at) return reply({ tone: "bad", result: "lost", title: fill(m.lostTitle, { unit: u.short_code }), detail: m.lostDetail, lost: { since: formatDayTime(new Date(u.lost_at)), reason: u.lost_reason } });
 
-  const done = await confirmedScans(b.id, purpose);
   const item = b.items.find((i) => i.unitId === u.id);
 
   if (purpose === "pickup") {

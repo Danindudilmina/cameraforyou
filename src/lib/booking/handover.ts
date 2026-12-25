@@ -85,7 +85,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     b.items.map((i) => [i.id, [...new Set((v.notGiven[i.id] ?? []).filter((x) => i.inBox.includes(x)))]]).filter(([, l]) => l.length),
   ) as Record<string, string[]>;
   // Every unit must have been scanned for this booking (or skipped by the owner with a reason).
-  const scans = await confirmedScans(b.id, "pickup");
+  const scans = await confirmedScans({ id: b.id }, "pickup");
   const skips = me.role === "owner" ? v.skips : {};
   // Items added at pickup were added by scanning them (scan/service addByScan).
   const unscanned = b.items.filter((i) => (i.unitId ? !i.addedAtPickup && !scans.some((x) => x.booking_item_id === i.id && x.unit_id === i.unitId) && !skips[i.id] : !v.ticks[i.id]));
@@ -246,7 +246,7 @@ export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unk
   if (!p.success) return { ok: false, error: getMessages().admin.counter.reasonNeeded };
   const v = p.data;
   const out = b.items.filter((i) => i.itemStatus === "active");
-  const scans = await confirmedScans(b.id, "return");
+  const scans = await confirmedScans({ id: b.id }, "return");
   const scanOf = (i: (typeof out)[number]) => scans.filter((x) => x.booking_item_id === i.id && x.unit_id === i.unitId);
   const back = out.filter((i) => (i.unitId ? scanOf(i).length > 0 : v.ticks[i.id]));
   const lostIds = Object.keys(v.lost).filter((id) => out.some((i) => i.id === id) && !back.some((i) => i.id === id));

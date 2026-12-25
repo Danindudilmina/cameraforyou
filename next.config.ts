@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/checkout/verify", destination: "/checkout/review", permanent: false }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The QR reader (1 MB): its address carries its version, so phones keep it and scanning starts at once.
+      { source: "/vendor/zxing_reader.wasm", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,

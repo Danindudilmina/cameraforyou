@@ -299,7 +299,7 @@ export function PickupWizard(p: PickupProps) {
           <p className="text-xl font-bold tabular max-md:sr-only" aria-live="polite">
             {fill(sc.scannedOf, { n: scannedCount, total: p.items.length })}
           </p>
-          <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} goodKey={shown?.tone === "good" ? shown.key : null} />
+          <Scanner onCode={onCode} paused={Boolean(shown) && shown?.tone !== "good"} goodKey={shown?.tone === "good" ? shown.key : null} />
           <WaitingNote n={queue.pending} />
           <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose>
             {swap && (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
+import { requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
@@ -18,9 +18,9 @@ export const metadata: Metadata = { title: "Return" };
 const THIRTY_MIN = 1800;
 
 export default async function ReturnPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/return">) {
-  const me = await requireStaff(["owner", "staff"]);
-  const { code } = await params;
-  const b = await loadBooking(code.toUpperCase());
+  const code = (await params).code.toUpperCase();
+  // Everything that needs only the booking number is read at the same time, so the page opens fast.
+  const [me, [b, scans]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "return")]));
   if (!b) notFound();
   const t = getMessages();
   // Accessories the customer didn't take at pickup aren't asked for back.
@@ -35,7 +35,6 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   };
   if (b.status === "picked_up") {
     // Step 1: items back by scanning.
-    const scans = await confirmedScans(b.id, "return");
     const scan = (await searchParams).scan;
     return (
       <CheckInWizard

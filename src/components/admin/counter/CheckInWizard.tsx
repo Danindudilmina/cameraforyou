@@ -161,7 +161,7 @@ export function CheckInWizard(p: CheckInProps) {
         <p className="text-xl font-bold tabular max-md:sr-only" aria-live="polite">
           {fill(sc.backOf, { n: backCount, total: p.items.length })}
         </p>
-        <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(shown)} goodKey={shown?.tone === "good" ? shown.key : null} />
+        <Scanner onCode={onCode} paused={Boolean(shown) && shown?.tone !== "good"} goodKey={shown?.tone === "good" ? shown.key : null} />
         <WaitingNote n={queue.pending} />
         <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose />
         {missing.length > 0 && (

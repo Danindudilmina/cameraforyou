@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
+import { requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
@@ -17,9 +17,9 @@ export const metadata: Metadata = { title: "Pickup" };
 const FIVE_MIN = 300;
 
 export default async function PickupPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/pickup">) {
-  const me = await requireStaff(["owner", "staff"]);
-  const { code } = await params;
-  const b = await loadBooking(code.toUpperCase());
+  const code = (await params).code.toUpperCase();
+  // Everything that needs only the booking number is read at the same time, so the page opens fast.
+  const [me, [b, scans]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "pickup")]));
   if (!b) notFound();
   const t = getMessages();
   if (b.status !== "confirmed") {
@@ -34,14 +34,17 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
     );
   }
   const db = createAdminClient();
-  const { data: doc } = await db
-    .from("identity_documents")
-    .select("id, doc_type, front_path, back_path, selfie_path")
-    .eq("customer_id", b.customer.id)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [{ data: doc }, { data: terms }] = await Promise.all([
+    db
+      .from("identity_documents")
+      .select("id, doc_type, front_path, back_path, selfie_path")
+      .eq("customer_id", b.customer.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single(),
+  ]);
 
   // ID images: owner only (staff check the original ID without downloads), short links, logged.
   let photos: { label: string; url: string }[] = [];
@@ -60,10 +63,8 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
     await db.from("audit_log").insert({ actor_id: me.userId, action: "id.view", entity: "identity_documents", entity_id: doc.id, details: { booking: b.code, at: "pickup" } });
   }
 
-  const { data: terms } = await db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single();
   const tv = Array.isArray(terms?.policy_versions) ? terms.policy_versions[0] : terms?.policy_versions;
   const due = pickupDue(b);
-  const scans = await confirmedScans(b.id, "pickup");
   const scan = (await searchParams).scan;
 
   return (

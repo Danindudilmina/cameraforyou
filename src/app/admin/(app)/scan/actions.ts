@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff, requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { loadBooking } from "@/lib/booking/service";
-import { addByScan, bookingScan, lookupScan, moveScan, prepareScan, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
+import { addByScan, bookingScan, lookupScan, moveScan, prepareScan, readBookingScan, readLookup, scanInput, stockResult, stockScan, swapToScanned, type ScanReply } from "@/lib/scan/service";
 
 /*
  * Scanning actions. Each one checks who is signed in, then the scan is checked and saved on the
@@ -18,10 +18,10 @@ const bad = (title: string): ScanReply => ({ tone: "bad", result: "invalid", tit
 const codeOk = (c: string) => /^CFY-[A-Z2-9]{4,6}$/.test(c);
 
 export async function scanLookup(input: unknown): Promise<ScanReply> {
-  const me = await requireStaff();
   const p = scanInput.safeParse(input);
-  if (!p.success) return bad(getMessages().admin.scan.unknown);
-  return lookupScan(me, p.data);
+  const [me, read] = await requireStaffAnd(["owner", "staff", "partner"], async () => (p.success ? readLookup(p.data) : null));
+  if (!p.success || !read) return bad(getMessages().admin.scan.unknown);
+  return lookupScan(me, p.data, read);
 }
 
 export async function scanPrepare(input: unknown): Promise<ScanReply> {
@@ -57,11 +57,11 @@ export async function stockSummary(session: string) {
 
 /** A scan during a pickup or return: ticks the item, never changes the booking. */
 export async function scanForBooking(code: string, purpose: "pickup" | "return", input: unknown): Promise<ScanReply> {
-  const me = await requireStaff(["owner", "staff"]);
   const p = scanInput.safeParse(input);
-  const b = codeOk(code) ? await loadBooking(code) : null;
-  if (!p.success || !b || !["pickup", "return"].includes(purpose)) return bad(getMessages().admin.scan.unknown);
-  return bookingScan(me, b, purpose, p.data);
+  const ok = p.success && codeOk(code) && ["pickup", "return"].includes(purpose);
+  const [me, read] = await requireStaffAnd(["owner", "staff"], async () => (ok ? Promise.all([loadBooking(code), readBookingScan(code, purpose, p.data)]) : null));
+  if (!ok || !read?.[0]) return bad(getMessages().admin.scan.unknown);
+  return bookingScan(me, read[0], purpose, p.data, read[1]);
 }
 
 export async function swapScannedUnit(code: string, itemId: string, unitId: string): Promise<ScanReply> {

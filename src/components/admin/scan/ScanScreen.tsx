@@ -11,6 +11,7 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { markReady, scanLookup, scanMove, scanPrepare, scanStock, sendToMaintenance, stockSummary } from "@/app/admin/(app)/scan/actions";
+import { parseScan } from "@/lib/labels/codes";
 import type { ScanReply, StockRow } from "@/lib/scan/service";
 import { Scanner } from "./Scanner";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Pending, type Shown } from "./feedback";
@@ -76,6 +77,12 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
 
   const onCode = async (raw: string, method: "camera" | "typed", fromAddress = false) => {
     const key = newId();
+    // A customer's booking QR says which booking it is: open it now, and let the scan be saved meanwhile.
+    const target = method === "camera" && !fromAddress && mode === "lookup" && canPrepare && navigator.onLine ? parseScan(raw) : null;
+    if (target?.kind === "booking") {
+      void queue.submit(raw, method);
+      return go({ tone: "good", result: "booking", title: fill(m.bookingFound, { code: target.code }), open: `/admin/bookings/${target.code}` }, key);
+    }
     const r = await queue.submit(raw, method);
     if (!r) {
       signal("waiting", soundRef.current);
@@ -148,7 +155,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
         </label>
       )}
 
-      <Scanner onCode={(raw, method) => void onCode(raw, method)} paused={Boolean(lost) || Boolean(shown)} />
+      <Scanner onCode={onCode} paused={Boolean(lost) || (Boolean(shown) && (mode === "lookup" || shown?.tone !== "good"))} />
       <WaitingNote n={queue.pending} />
       <Checkbox label={m.sound} checked={sound} onChange={(e) => setSound(e.currentTarget.checked)} />
 

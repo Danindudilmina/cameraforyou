@@ -187,6 +187,15 @@ describe("return by scanning", () => {
     expect((await fresh()).status).toBe("picked_up");
   });
 
+  it("a scan read ahead, while the role is checked, gives the same answer", async () => {
+    const i = input(url(A2));
+    const ahead = await scan.bookingScan(me as never, await fresh(), "return", i, await scan.readBookingScan(code, "return", i));
+    expect(ahead.result).toBe("not_on_booking");
+    const j = input(A.short_code, "typed");
+    const look = await scan.lookupScan(me as never, j, await scan.readLookup(j));
+    expect(look.next).toMatchObject({ kind: "return", code });
+  });
+
   it("refuses a unit from outside the booking", async () => {
     const r = await scan.bookingScan(me as never, await fresh(), "return", input(url(A2)));
     expect(r.result).toBe("not_on_booking");

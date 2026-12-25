@@ -4,7 +4,7 @@ import { Banknote, ChevronDown, CircleCheck, FileText, Phone } from "lucide-reac
 import { cn, one } from "@/lib/cn";
 import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
-import { requireStaff } from "@/lib/auth";
+import { requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { colomboLocalInput, formatDay, formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
@@ -43,24 +43,64 @@ const FIVE_MIN = 300;
 const BEFORE_PICKUP = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"];
 
 export default async function AdminBookingPage({ params, searchParams }: PageProps<"/admin/bookings/[code]">) {
-  const me = await requireStaff(["owner", "staff"]);
-  const { code } = await params;
+  const code = (await params).code.toUpperCase();
   const sp = await searchParams;
-  const b = await loadBooking(code.toUpperCase());
+  const now = new Date();
+  // Read together, not one after another: a scan opens this page and staff are waiting for it.
+  const [me, [b, settings, guard]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), getBookingSettings(), waGuard(now)]));
   if (!b) notFound();
   const t = getMessages();
   const a = t.admin.bookings;
   const x = t.admin.extra;
   const db = createAdminClient();
-  const settings = await getBookingSettings();
   const isOwner = me.role === "owner";
-  const now = new Date();
 
-  const [{ data: extra }, { data: ext }, { data: msgs }, { data: pickupHandover }] = await Promise.all([
+  const refundWaiting = b.payments.some((p) => p.kind === "refund" && p.status === "pending");
+  const slip = pendingSlip(b) ?? (["confirmed", "picked_up"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? paidSlip(b) : null);
+  // Short-lived link to the slip; every view is logged.
+  const openSlip = async () => {
+    if (!slip?.slipPath) return null;
+    const [{ data }] = await Promise.all([
+      db.storage.from("slips").createSignedUrl(slip.slipPath, FIVE_MIN),
+      db.from("audit_log").insert({ actor_id: me.userId, action: "slip.view", entity: "payments", entity_id: slip.id, details: { booking: b.code } }),
+    ]);
+    return data?.signedUrl ?? null;
+  };
+  const openAgreement = async () => {
+    const { data: h } = await db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle();
+    if (!h?.agreement_pdf_path) return null;
+    const { data } = await db.storage.from("agreements").createSignedUrl(h.agreement_pdf_path, FIVE_MIN);
+    return data?.signedUrl ?? null;
+  };
+  // Other free units of the same gear at the same branch, for a swap before pickup.
+  const findSwaps = async () => {
+    const swaps = new Map<string, { id: string; label: string }[]>();
+    if (!BEFORE_PICKUP.includes(b.status)) return swaps;
+    const productIds = [...new Set(b.items.map((i) => i.productId))];
+    const end = new Date(new Date(b.returnAt).getTime() + settings.prepGapHours * 3_600_000);
+    const [{ data: units }, { data: busy }] = await Promise.all([
+      db.from("units").select("id, product_id, serial_number, label, condition, locations!units_location_id_fkey (slug)").in("product_id", productIds).eq("active", true).is("archived_at", null),
+      db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${b.pickupAt},${end.toISOString()})`),
+    ]);
+    const taken = new Set((busy ?? []).map((r) => r.unit_id));
+    for (const i of b.items) {
+      swaps.set(
+        i.id,
+        (units ?? [])
+          .filter((u) => u.product_id === i.productId && one(u.locations)?.slug === b.location.slug && u.id !== i.unitId && !taken.has(u.id) && !["retired", "needs_repair"].includes(u.condition))
+          .map((u) => ({ id: u.id, label: u.label ? `${u.label} · ${u.serial_number}` : u.serial_number })),
+      );
+    }
+    return swaps;
+  };
+
+  const [{ data: extra }, { data: ext }, { data: msgs }, slipUrl, agreementUrl, swaps] = await Promise.all([
     db.from("bookings").select("purpose, customer_note").eq("id", b.id).single(),
     db.from("extension_requests").select("id, new_return_at, extra_days, extra_fee, customer_note").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
     db.from("message_log").select("id, channel, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
-    db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle(),
+    openSlip(),
+    openAgreement(),
+    findSwaps(),
   ]);
 
   // ID photos: owner only, short-lived links, every view logged.
@@ -86,44 +126,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     }
   }
 
-  const refundWaiting = b.payments.some((p) => p.kind === "refund" && p.status === "pending");
-  const slip = pendingSlip(b) ?? (["confirmed", "picked_up"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? paidSlip(b) : null);
-  let slipUrl: string | null = null;
-  if (slip?.slipPath) {
-    const { data } = await db.storage.from("slips").createSignedUrl(slip.slipPath, FIVE_MIN);
-    slipUrl = data?.signedUrl ?? null;
-    await db.from("audit_log").insert({ actor_id: me.userId, action: "slip.view", entity: "payments", entity_id: slip.id, details: { booking: b.code } });
-  }
-  let agreementUrl: string | null = null;
-  if (pickupHandover?.agreement_pdf_path) {
-    const { data } = await db.storage.from("agreements").createSignedUrl(pickupHandover.agreement_pdf_path, FIVE_MIN);
-    agreementUrl = data?.signedUrl ?? null;
-  }
-
-  // Other free units of the same gear at the same branch, for a swap before pickup.
-  const swaps = new Map<string, { id: string; label: string }[]>();
-  if (BEFORE_PICKUP.includes(b.status)) {
-    const productIds = [...new Set(b.items.map((i) => i.productId))];
-    const end = new Date(new Date(b.returnAt).getTime() + settings.prepGapHours * 3_600_000);
-    const [{ data: units }, { data: busy }] = await Promise.all([
-      db.from("units").select("id, product_id, serial_number, label, condition, locations!units_location_id_fkey (slug)").in("product_id", productIds).eq("active", true).is("archived_at", null),
-      db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${b.pickupAt},${end.toISOString()})`),
-    ]);
-    const taken = new Set((busy ?? []).map((r) => r.unit_id));
-    for (const i of b.items) {
-      swaps.set(
-        i.id,
-        (units ?? [])
-          .filter((u) => u.product_id === i.productId && one(u.locations)?.slug === b.location.slug && u.id !== i.unitId && !taken.has(u.id) && !["retired", "needs_repair"].includes(u.condition))
-          .map((u) => ({ id: u.id, label: u.label ? `${u.label} · ${u.serial_number}` : u.serial_number })),
-      );
-    }
-  }
-
   const over = ["expired", "rejected", "cancelled", "no_show"].includes(b.status);
   const money = moneyState(b.rentalFee, b.payments);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
-  const guard = await waGuard(now);
   // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or someone who hasn't written to us.
   const quickBlock = guard.block(b.customer.phone, { demo: b.customer.isDemo });
   const wa = b.customer.whatsappOptIn && !quickBlock ? waChoices(b, now, money.owedBack) : [];

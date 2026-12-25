@@ -111,7 +111,7 @@ export type Shown = {
  * The result of a scan appears at once in a panel fixed to the bottom of the screen, over the
  * bottom bar, so nobody has to scroll to find it. It is a plain panel, not a <dialog>: the page
  * is not dimmed and the camera keeps showing (iPhone Safari hid a modal over a live camera).
- * The camera waits while it is open. A good scan closes by itself after 2.5 seconds when
+ * The camera waits while a problem is open, not after a good scan: the next item can be scanned at once. A good scan closes by itself after 1.5 seconds when
  * `autoClose` (counting items at pickup, return, prepare and stock check); problems stay until
  * "Scan next" or the X is tapped. Escape closes it on a keyboard.
  */
@@ -126,7 +126,7 @@ export function ScanSheet({ shown, onClose, autoClose = false, children }: { sho
   const good = shown?.tone === "good";
   useEffect(() => {
     if (!key || !good || !autoClose) return;
-    const id = window.setTimeout(() => closeRef.current(), 2500);
+    const id = window.setTimeout(() => closeRef.current(), 1500);
     return () => window.clearTimeout(id);
   }, [key, good, autoClose]);
   useEffect(() => {
