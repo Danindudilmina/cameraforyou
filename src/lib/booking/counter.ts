@@ -58,6 +58,12 @@ export function moneyState(rentalFee: number, lines: LedgerLine[]): MoneyState {
   };
 }
 
+/** Rental still to pay, for the customer's list: 0 = paid. Null while a slip is being checked, when neither is true yet. */
+export function leftToPay(rentalFee: number, lines: LedgerLine[]): number | null {
+  const owed = moneyState(rentalFee, lines).rentalOwed;
+  return owed > 0 && lines.some((l) => l.status === "pending" && (l.kind === "advance" || l.kind === "balance")) ? null : owed;
+}
+
 /**
  * Late fee: one extra day at the normal daily rate for each started 24 hours late, counted after
  * the grace period (Settings: late grace hours, late return). Returned within the grace: no fee.

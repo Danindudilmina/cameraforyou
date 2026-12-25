@@ -3,6 +3,7 @@ import { getMessages } from "@/i18n";
 import { one } from "@/lib/cn";
 import { lateBy } from "@/lib/late";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { leftToPay, type LedgerLine } from "./counter";
 import { readMine, readNumber } from "./mine";
 import { getBookingSettings } from "./quote";
 import type { BookingStatus } from "./service";
@@ -10,12 +11,12 @@ import { statusKind, type StatusKind } from "./status-look";
 import { tokenMatches } from "./token";
 
 /** `k` null: this device has no key for it; the number entered here opens it. */
-export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind; /** "3 hours late", only when overdue. */ late?: string };
+export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind; /** "3 hours late", only when overdue. */ late?: string; /** Rental still to pay (0 = paid). Null: a slip is being checked, or the booking ended without going ahead. */ toPay: number | null };
 
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
 
-const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash, locations (name), booking_items (products (name)), booking_events (to_status)";
+const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash, locations (name), booking_items (products (name)), booking_events (to_status), payments (kind, method, amount, status)";
 
 /**
  * The bookings placed on this phone, each checked against its private key, and those of the number
@@ -60,6 +61,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         returnAt: b.return_at as string,
         place: one(b.locations)?.name ?? "",
         rentalFee: b.rental_fee as number,
+        toPay: PAST.includes(b.status as BookingStatus) && b.status !== "closed" ? null : leftToPay(b.rental_fee as number, (b.payments ?? []) as LedgerLine[]),
         items: [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)),
       };
     });
