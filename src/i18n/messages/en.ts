@@ -399,7 +399,6 @@ export const en = {
       idPhotoBack: "Back of NIC",
       idPhotoPassport: "Passport photo page",
       idPhotoTake: "Take photo",
-      idPhotoRetake: "Take again",
       photoRemove: "Remove photo",
       idPhotoSave: "Save ID photos",
       idPhotoSaved: "ID photos saved privately.",
