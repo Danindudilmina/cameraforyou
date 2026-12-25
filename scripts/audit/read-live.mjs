@@ -22,7 +22,7 @@ const TABLES = {
 const out = {};
 await Promise.all(
   Object.entries(TABLES).map(async ([t, cols]) => {
-    const r = await fetch(`${base}/rest/v1/${t}?select=${cols}&limit=1000${t === "settings" ? "&key=neq.bank_account" : ""}`, { method: "GET", headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    const r = await fetch(`${base}/rest/v1/${t}?select=${cols}&limit=1000${t === "settings" ? "&key=neq.bank_details" : ""}`, { method: "GET", headers: { apikey: key, Authorization: `Bearer ${key}` } });
     if (!r.ok) throw new Error(`${t}: ${r.status} ${(await r.text()).slice(0, 200)}`);
     out[t] = await r.json();
   }),

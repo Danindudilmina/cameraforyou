@@ -88,7 +88,7 @@ for (const t of ["locations", "categories", "brands", "products", "product_image
 await load("units", data.units.map((u, i) => ({ ...u, serial_number: `TEST-${String(i + 1).padStart(4, "0")}` })));
 await sql("insert into public.settings (key, value, confirmed) select key, value, confirmed from jsonb_to_recordset($1::jsonb) as x(key text, value jsonb, confirmed boolean) on conflict (key) do update set value = excluded.value, confirmed = excluded.confirmed", [JSON.stringify(data.settings)]);
 const bank = JSON.stringify({ bank: "Test Bank", branch: "Test", account_name: "TEST ONLY", account_number: "0000000000" });
-await sql("insert into public.settings (key, value, confirmed) values ('bank_account', $1::jsonb, true) on conflict (key) do update set value = excluded.value", [bank]);
+await sql("insert into public.settings (key, value, confirmed) values ('bank_details', $1::jsonb, true) on conflict (key) do update set value = excluded.value", [bank]);
 
 // ---------------------------------------------------------------- tokens
 const b64 = (x) => Buffer.from(x).toString("base64url");

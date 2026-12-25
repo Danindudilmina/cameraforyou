@@ -29,6 +29,6 @@ for (const t of ["kits", "units", "product_images", "products", "brands", "categ
 for (const t of ["locations", "categories", "brands", "products", "product_images", "kits", "kit_items"]) if (data[t].length) await must(t, db.from(t).insert(data[t]));
 await must("units", db.from("units").insert(data.units.map((u, i) => ({ ...u, serial_number: `TEST-${String(i + 1).padStart(4, "0")}` }))));
 await must("settings", db.from("settings").upsert(data.settings));
-await must("bank_account", db.from("settings").upsert({ key: "bank_account", value: { bank: "Test Bank", branch: "Test", account_name: "TEST ONLY", account_number: "0000000000" }, confirmed: true }));
+await must("bank_details", db.from("settings").upsert({ key: "bank_details", value: { bank: "Test Bank", branch: "Test", account_name: "TEST ONLY", account_number: "0000000000" }, confirmed: true }));
 await must("policy_versions", db.from("policy_versions").upsert(data.policy_versions, { onConflict: "kind,version" }));
 console.log("Test database ready.");
