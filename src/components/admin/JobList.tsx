@@ -32,8 +32,8 @@ export type Job = {
 };
 
 /**
- * Rows on admin Today. Always in the same order: what and when, then who and which gear, then the button.
- * Wider screens line these up in columns, so the list can be read straight down; on phones the first has its own line.
+ * Rows on admin Today. One stack from the left edge (owner, 25 Dec): what is needed and when, then who, then the gear.
+ * Only the buttons are on the right.
  */
 export function JobList({ jobs }: { jobs: Job[] }) {
   const a = getMessages().admin.today;
@@ -41,8 +41,8 @@ export function JobList({ jobs }: { jobs: Job[] }) {
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {jobs.map((j) => (
         // The name's link covers the whole row; the buttons sit above it.
-        <li key={j.key} className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-3 hover:bg-hover sm:flex-nowrap sm:gap-x-4 sm:px-4">
-          <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 sm:shrink-0 sm:basis-48 sm:flex-col sm:items-start">
+        <li key={j.key} className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-3 hover:bg-hover sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 sm:px-4">
+          <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
             {j.tag && (
               <StatusLabel tone={j.tag.tone} Icon={j.tag.Icon} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
                 {j.tag.text}
@@ -80,13 +80,13 @@ export function JobList({ jobs }: { jobs: Job[] }) {
             ))}
             {j.warn && <span className="text-sm font-medium text-danger">{j.warn}</span>}
           </div>
-          <div className="flex items-center gap-2 max-[767px]:flex-col max-[767px]:items-stretch">
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:col-start-2 sm:row-span-2 sm:row-start-1">
             <ButtonLink href={j.href} variant="secondary" className="relative z-1 whitespace-nowrap sm:min-w-32">
               {j.whatsapp && <WhatsAppIcon className="size-5" />}
               {j.button}
             </ButtonLink>
             {j.phone && (
-              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className="relative z-1 flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover min-[768px]:order-first">
+              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className="relative z-1 flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover sm:order-first">
                 <Phone aria-hidden className="size-5" />
                 {a.call}
               </a>
