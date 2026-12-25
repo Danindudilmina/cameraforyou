@@ -222,8 +222,11 @@ export async function readLookup(input: ScanInput) {
   return { found, settings };
 }
 
-/** The Scan screen: what is this, and what can I do with it? */
-export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awaited<ReturnType<typeof readLookup>>): Promise<ScanReply> {
+/**
+ * The Scan screen: what is this, and what can I do with it? `later` (Next's `after`) lets a scan that
+ * only opens a booking answer at once and be saved right after; every other scan is saved first.
+ */
+export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awaited<ReturnType<typeof readLookup>>, later?: (work: () => Promise<void>) => void): Promise<ScanReply> {
   const db = createAdminClient();
   const m = t();
   // Booking pages are for the owner and staff only.
@@ -243,6 +246,13 @@ export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awai
   if (found.kind !== "unit") return { tone: "bad", result: "unknown", title: m.unknown };
   const u = found.unit;
   const next = await unitNow(db, u, new Date(), Promise.resolve(settings));
+  const open = canOpen ? openForUnit(next, u.short_code) : undefined;
+  if (open && later) {
+    const s: Save = { input, me, purpose: "lookup", found, result: "ok", detail: { state: next.kind } };
+    // Saved under the scan's own id, so trying a second time can never save it twice.
+    later(async () => void (await save(db, s).catch(() => save(db, s))));
+    return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next, open };
+  }
   const saved = await save(db, { input, me, purpose: "lookup", found, result: next.kind === "lost" ? "lost" : "ok", detail: { state: next.kind } });
   if (next.kind === "lost") {
     if (!saved.duplicate) await lostAlert(db, u, me);
@@ -254,7 +264,7 @@ export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awai
     const cat = one(p?.categories as { slug: string } | { slug: string }[] | null);
     if (p?.published && !p.archived_at && cat) bookHref = `/gear/${cat.slug}/${p.slug}`;
   }
-  return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next, bookHref, open: canOpen ? openForUnit(next, u.short_code) : undefined };
+  return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next, bookHref, open };
 }
 
 /**

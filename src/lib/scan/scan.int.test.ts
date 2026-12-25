@@ -215,6 +215,14 @@ describe("return by scanning", () => {
   it("an item or booking QR opens the booking while the gear is out", async () => {
     expect((await scan.lookupScan(me as never, input(url(A)))).open).toBe(`/admin/bookings/${code}?scan=${A.short_code}`);
     expect((await scan.lookupScan(me as never, input(code, "typed"))).open).toBe(`/admin/bookings/${code}`);
+    // Answered first, saved right after: the scan is still saved, once, even if sent twice.
+    const j = input(url(A));
+    const work: (() => Promise<void>)[] = [];
+    for (let n = 0; n < 2; n++) expect((await scan.lookupScan(me as never, j, undefined, (w) => work.push(w))).open).toBe(`/admin/bookings/${code}?scan=${A.short_code}`);
+    expect(work).toHaveLength(2);
+    for (const w of work) await w();
+    const kept = await db.from("scan_events").select("result, purpose").eq("client_id", (j as { clientId: string }).clientId);
+    expect(kept.data).toEqual([{ result: "ok", purpose: "lookup" }]);
     expect((await fresh()).status).toBe("picked_up");
   });
 

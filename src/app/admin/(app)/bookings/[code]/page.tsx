@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Banknote, ChevronDown, CircleAlert, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn, one } from "@/lib/cn";
@@ -45,12 +46,28 @@ export const metadata: Metadata = { title: "Booking" };
 const FIVE_MIN = 300;
 const BEFORE_PICKUP = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"];
 
+/** The parts of the page that need only the booking number, in one question. */
+async function readExtras(code: string) {
+  const { data } = await createAdminClient()
+    .from("bookings")
+    .select(
+      "purpose, customer_note, extension_requests (id, new_return_at, extra_days, extra_fee, customer_note), message_log (id, channel, template, recipient, subject, status, error, created_at, body), handovers (agreement_pdf_path)",
+    )
+    .eq("code", code)
+    .eq("extension_requests.status", "pending")
+    .eq("handovers.kind", "pickup")
+    .order("created_at", { referencedTable: "message_log", ascending: false })
+    .limit(30, { referencedTable: "message_log" })
+    .maybeSingle();
+  return data;
+}
+
 export default async function AdminBookingPage({ params, searchParams }: PageProps<"/admin/bookings/[code]">) {
   const code = (await params).code.toUpperCase();
   const sp = await searchParams;
   const now = new Date();
   // Read together, not one after another: a scan opens this page and staff are waiting for it.
-  const [me, [b, settings, guard]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), getBookingSettings(), waGuard(now)]));
+  const [me, [b, settings, guard, extra]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), getBookingSettings(), waGuard(now), readExtras(code)]));
   if (!b) notFound();
   const t = getMessages();
   const a = t.admin.bookings;
@@ -70,10 +87,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     ]);
     return data?.signedUrl ?? null;
   };
+  const agreementPath = one(extra?.handovers)?.agreement_pdf_path;
   const openAgreement = async () => {
-    const { data: h } = await db.from("handovers").select("agreement_pdf_path").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle();
-    if (!h?.agreement_pdf_path) return null;
-    const { data } = await db.storage.from("agreements").createSignedUrl(h.agreement_pdf_path, FIVE_MIN);
+    if (!agreementPath) return null;
+    const { data } = await db.storage.from("agreements").createSignedUrl(agreementPath, FIVE_MIN);
     return data?.signedUrl ?? null;
   };
   // Other free units of the same gear at the same branch, for a swap before pickup.
@@ -98,14 +115,13 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     return swaps;
   };
 
-  const [{ data: extra }, { data: ext }, { data: msgs }, slipUrls, agreementUrl, swaps] = await Promise.all([
-    db.from("bookings").select("purpose, customer_note").eq("id", b.id).single(),
-    db.from("extension_requests").select("id, new_return_at, extra_days, extra_fee, customer_note").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
-    db.from("message_log").select("id, channel, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
-    Promise.all(slips.map(openSlip)),
-    openAgreement(),
-    findSwaps(),
-  ]);
+  const ext = one(extra?.extension_requests);
+  const msgs = extra?.message_log;
+  // The page doesn't wait for these two: they fill in their own small place a moment later.
+  const swaps = findSwaps();
+  const agreement = openAgreement();
+  for (const later of [swaps, agreement]) later.catch(() => undefined);
+  const slipUrls = await Promise.all(slips.map(openSlip));
 
   // ID photos: owner only, short-lived links, every view logged.
   let id: { type: "nic" | "passport"; photos: { label: string; url: string }[] } | null = null;
@@ -294,7 +310,11 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                       {i.serial ?? t.admin.today.unitNotSet}
                       {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
                     </span>
-                    {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                    {BEFORE_PICKUP.includes(b.status) && (
+                      <Suspense fallback={<span aria-hidden className="block h-11" />}>
+                        <Swaps code={b.code} itemId={i.id} swaps={swaps} />
+                      </Suspense>
+                    )}
                     {b.status === "confirmed" && i.addedAtPickup && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
                   </div>
                 ))}
@@ -407,11 +427,10 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 </ul>
               )}
               </div>
-              {agreementUrl && (
-                <a href={agreementUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
-                  <FileText aria-hidden className="size-5" />
-                  {t.admin.counter.agreement}
-                </a>
+              {agreementPath && (
+                <Suspense fallback={<span aria-hidden className="block h-11" />}>
+                  <AgreementLink url={agreement} label={t.admin.counter.agreement} />
+                </Suspense>
               )}
             </section>
             <section className="rounded-card border border-line bg-surface p-4">
@@ -447,6 +466,22 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       </a>
       {isOwner && BEFORE_PICKUP.includes(b.status) && <CancelByUs code={b.code} paid={money.rentalPaid > 0} />}
     </div>
+  );
+}
+
+async function Swaps({ code, itemId, swaps }: { code: string; itemId: string; swaps: Promise<Map<string, { id: string; label: string }[]>> }) {
+  const options = (await swaps).get(itemId);
+  return options ? <SwapUnit code={code} itemId={itemId} options={options} /> : null;
+}
+
+async function AgreementLink({ url, label }: { url: Promise<string | null>; label: string }) {
+  const href = await url;
+  if (!href) return null;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 self-start font-medium underline underline-offset-4">
+      <FileText aria-hidden className="size-5" />
+      {label}
+    </a>
   );
 }
 

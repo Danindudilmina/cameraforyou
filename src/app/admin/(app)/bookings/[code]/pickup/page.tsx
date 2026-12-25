@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaffAnd } from "@/lib/auth";
+import { one } from "@/lib/cn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
@@ -17,10 +18,23 @@ export const metadata: Metadata = { title: "Pickup" };
 
 const FIVE_MIN = 300;
 
+/** The customer's newest ID on file and the terms of this booking, in one question. */
+async function readIdAndTerms(code: string) {
+  const { data } = await createAdminClient()
+    .from("bookings")
+    .select("policy_versions (version, body_md, is_draft), customers (identity_documents (id, doc_type, front_path, back_path, selfie_path))")
+    .eq("code", code)
+    .is("customers.identity_documents.deleted_at", null)
+    .order("created_at", { referencedTable: "customers.identity_documents", ascending: false })
+    .limit(1, { referencedTable: "customers.identity_documents" })
+    .maybeSingle();
+  return { doc: one(one(data?.customers)?.identity_documents), terms: one(data?.policy_versions) };
+}
+
 export default async function PickupPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/pickup">) {
   const code = (await params).code.toUpperCase();
   // Everything that needs only the booking number is read at the same time, so the page opens fast.
-  const [me, [b, scans]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "pickup")]));
+  const [me, [b, scans, { doc, terms }, { bank }]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "pickup"), readIdAndTerms(code), getBookingSettings()]));
   if (!b) notFound();
   const t = getMessages();
   if (b.status !== "confirmed") {
@@ -35,18 +49,6 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
     );
   }
   const db = createAdminClient();
-  const [{ data: doc }, { data: terms }, { bank }] = await Promise.all([
-    db
-      .from("identity_documents")
-      .select("id, doc_type, front_path, back_path, selfie_path")
-      .eq("customer_id", b.customer.id)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single(),
-    getBookingSettings(),
-  ]);
 
   // ID images: owner only (staff check the original ID without downloads), short links, logged.
   let photos: { label: string; url: string }[] = [];
@@ -57,15 +59,16 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       { label: a.back_, path: doc.back_path },
       { label: a.selfie, path: doc.selfie_path },
     ].filter((x): x is { label: string; path: string } => Boolean(x.path));
-    const { data: signed } = await db.storage.from("identity").createSignedUrls(
-      parts.map((x) => x.path),
-      FIVE_MIN,
-    );
+    const [{ data: signed }] = await Promise.all([
+      db.storage.from("identity").createSignedUrls(
+        parts.map((x) => x.path),
+        FIVE_MIN,
+      ),
+      db.from("audit_log").insert({ actor_id: me.userId, action: "id.view", entity: "identity_documents", entity_id: doc.id, details: { booking: b.code, at: "pickup" } }),
+    ]);
     photos = parts.map((x, i) => ({ label: x.label, url: signed?.[i]?.signedUrl ?? "" })).filter((x) => x.url);
-    await db.from("audit_log").insert({ actor_id: me.userId, action: "id.view", entity: "identity_documents", entity_id: doc.id, details: { booking: b.code, at: "pickup" } });
   }
 
-  const tv = Array.isArray(terms?.policy_versions) ? terms.policy_versions[0] : terms?.policy_versions;
   const due = pickupDue(b);
   const scan = (await searchParams).scan;
 
@@ -88,7 +91,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
         items: b.items.map((i) => (i.shortCode ? `${i.name} · ${i.shortCode}` : i.name)),
         money: handoverMoney(b),
       }}
-      terms={{ version: tv?.version ?? 1, body: tv?.body_md ?? "", draft: tv?.is_draft ?? true }}
+      terms={{ version: terms?.version ?? 1, body: terms?.body_md ?? "", draft: terms?.is_draft ?? true }}
     />
   );
 }

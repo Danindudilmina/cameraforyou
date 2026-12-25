@@ -5,7 +5,7 @@ import { requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
-import { givenInBox, returnQuote } from "@/lib/booking/handover";
+import { givenInBox, notGivenAtPickup, returnQuote } from "@/lib/booking/handover";
 import { handoverMoney } from "@/lib/booking/handover-money";
 import { formatDayTime } from "@/lib/format";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
@@ -21,11 +21,11 @@ const THIRTY_MIN = 1800;
 export default async function ReturnPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/return">) {
   const code = (await params).code.toUpperCase();
   // Everything that needs only the booking number is read at the same time, so the page opens fast.
-  const [me, [b, scans]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "return")]));
+  const [me, [b, scans, notGiven, { graceHours }]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "return"), notGivenAtPickup(code), getBookingSettings()]));
   if (!b) notFound();
   const t = getMessages();
   // Accessories the customer didn't take at pickup aren't asked for back.
-  const given = await givenInBox(b);
+  const given = givenInBox(b, notGiven);
   const summary = {
     customer: b.customer.fullName,
     place: b.location.name,
@@ -37,7 +37,6 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   if (b.status === "picked_up") {
     // Step 1: items back by scanning.
     const scan = (await searchParams).scan;
-    const { graceHours } = await getBookingSettings();
     return (
       <CheckInWizard
         code={b.code}
@@ -69,10 +68,9 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   }
   const db = createAdminClient();
   // Pickup photos for the side-by-side check (short-lived links).
-  const { data: h } = await db.from("handovers").select("handover_photos (unit_id, storage_path)").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle();
+  const [{ data: h }, q] = await Promise.all([db.from("handovers").select("handover_photos (unit_id, storage_path)").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle(), returnQuote(b)]);
   const shots = h?.handover_photos ?? [];
   const { data: signed } = shots.length ? await db.storage.from("handover-photos").createSignedUrls(shots.map((x) => x.storage_path), THIRTY_MIN) : { data: [] };
-  const q = await returnQuote(b);
 
   return (
     <ReturnWizard

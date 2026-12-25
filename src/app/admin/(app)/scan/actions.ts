@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireStaff, requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,7 +22,7 @@ export async function scanLookup(input: unknown): Promise<ScanReply> {
   const p = scanInput.safeParse(input);
   const [me, read] = await requireStaffAnd(["owner", "staff", "partner"], async () => (p.success ? readLookup(p.data) : null));
   if (!p.success || !read) return bad(getMessages().admin.scan.unknown);
-  return lookupScan(me, p.data, read);
+  return lookupScan(me, p.data, read, after);
 }
 
 export async function scanPrepare(input: unknown): Promise<ScanReply> {

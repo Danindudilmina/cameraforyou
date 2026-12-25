@@ -65,10 +65,14 @@ export const pickupInput = z.object({
 });
 
 /** What went out in each box at pickup: the "in the box" list minus what the customer didn't take. */
-export async function givenInBox(b: BookingView): Promise<Record<string, string[]>> {
-  const { data } = await createAdminClient().from("handovers").select("checklist").eq("booking_id", b.id).eq("kind", "pickup").maybeSingle();
-  const notGiven = ((data?.checklist as { notGiven?: Record<string, string[]> } | null)?.notGiven ?? {}) as Record<string, string[]>;
+export function givenInBox(b: BookingView, notGiven: Record<string, string[]>): Record<string, string[]> {
   return Object.fromEntries(b.items.map((i) => [i.id, i.inBox.filter((x) => !(notGiven[i.id] ?? []).includes(x))]));
+}
+
+/** Accessories the customer left at pickup, by booking item. Needs only the booking number. */
+export async function notGivenAtPickup(code: string): Promise<Record<string, string[]>> {
+  const { data } = await createAdminClient().from("handovers").select("checklist, bookings!inner (code)").eq("bookings.code", code).eq("kind", "pickup").maybeSingle();
+  return (data?.checklist as { notGiven?: Record<string, string[]> } | null)?.notGiven ?? {};
 }
 
 async function audit(actor: string, action: string, code: string, details: Record<string, unknown>) {
