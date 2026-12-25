@@ -409,7 +409,7 @@ All of these are stored in **Settings** and editable by admin without code. The 
 | Request hold while ID is checked | 24 hours, or until 3 hours before pickup if sooner. If it would end while the branch is closed, it ends 2 hours after the branch next opens (still never later than 3 hours before pickup). The customer is shown this reply-by time. Confirmed 17 Dec 2026. |
 | Payment window after approval | 12 hours, or until 2 hours before pickup if sooner |
 | Cancellation by customer | Over 48 hours before pickup: full advance back. 24 to 48 hours: half. Under 24 hours: none. |
-| Cancellation by us | Full refund |
+| Cancellation by us | Full refund (share set in Settings; the Cancellation fee switch, 26 Dec 2026, turns both cancellation rules on or off) |
 | Late return | A price list set in Settings, by hours late: a fixed amount or a number of days' price (owner, 26 Dec 2026: 4 hours Rs 500, 8 hours half a day, 24 hours 2 days, 36 hours 3 days) |
 | ID image deletion | 90 days after the last booking closes, unless there is an open damage or payment dispute |
 

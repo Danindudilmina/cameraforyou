@@ -36,8 +36,8 @@ describe("settings", () => {
   });
 
   it("every setting has an editor and a label", () => {
-    // "opening_hours" is hidden: it only gives a new branch its starting hours.
-    expect(settingLayout.map((s) => s.key).sort()).toEqual(settingKeys.filter((k) => k !== "opening_hours").sort());
+    // Hidden: "opening_hours" only gives a new branch its starting hours; a rental day is always 24 hours.
+    expect(settingLayout.map((s) => s.key).sort()).toEqual(settingKeys.filter((k) => k !== "opening_hours" && k !== "rental_day_hours").sort());
     for (const key of settingKeys) expect(en.admin.settings.items[key].label.length).toBeGreaterThan(0);
   });
 

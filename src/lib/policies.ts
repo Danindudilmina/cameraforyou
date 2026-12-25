@@ -24,7 +24,7 @@ export async function getPolicy(kind: PolicyKind): Promise<Policy | null> {
   if (!data) return null;
   const v = Object.fromEntries((settings ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
   const w = getMessages().policies.rules;
-  const rules = cancellationLines(featuresFrom(v.features).cancellation_fee ? ((v.cancellation_by_customer as CancellationTier[]) ?? []) : null, (v.cancellation_by_us as { refund_percent: number } | undefined)?.refund_percent ?? 100, w).join("\n");
+  const rules = cancellationLines(featuresFrom(v.features).cancellation_fee ? ((v.cancellation_by_customer as CancellationTier[]) ?? []) : null, featuresFrom(v.features).cancellation_fee ? ((v.cancellation_by_us as { refund_percent: number } | undefined)?.refund_percent ?? 100) : 100, w).join("\n");
   return {
     kind,
     version: data.version,

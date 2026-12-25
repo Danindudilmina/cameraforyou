@@ -260,7 +260,8 @@ export const en = {
       cancelUsOther: "Other",
       cancelUsWrite: "Write the reason",
       cancelUsChoose: "Choose a reason first.",
-      cancelUsConfirm: "Cancel and refund in full",
+      cancelUsConfirm: "Cancel and refund {amount}",
+      cancelUsNoRefund: "Cancel, no refund",
       cancelUsPlain: "Cancel booking",
       keepBooking: "Keep booking",
       enlarge: "Open the slip full size",
@@ -1533,7 +1534,7 @@ export const en = {
           deposits: { label: "Refundable deposits", help: "Taken at pickup and given back after return. Set the amount on each gear page." },
           advance: { label: "Advance payment", help: "Customers pay a share by bank transfer to confirm. Set the share under Prices and payments. Off: they choose to pay everything now or at pickup." },
           late_fee: { label: "Late return fee", help: "Set the prices under Cancellations and late returns. Off: no late fee on any booking." },
-          cancellation_fee: { label: "Cancellation fee", help: "What you keep when a customer cancels late. Off: they always get back everything they paid." },
+          cancellation_fee: { label: "Cancellation fee", help: "Uses your refund rules under Cancellations and late returns, for cancelling by the customer or by us. Off: customers always get back everything they paid." },
           reports: { label: "Reports", help: "Income, bookings, busy gear and deposits held, with CSV download. Owner only." },
           kits: { label: "Kits", help: "Ready-made sets of gear, bookable only when every item inside is free." },
           coupons: { label: "Coupon codes", help: "One code per booking. Never takes anything off the deposit." },
@@ -2106,7 +2107,7 @@ export const en = {
     missedText: "Your pickup was {when} at {place}. Call us to arrange a new time.",
     overdueText: "It was due back {when}. Bring it back to {place} now, or call us.",
     lateSoFar: "Late fee so far: {fee}. You pay it when you return the gear.",
-    refund: { due: "{amount} will be sent back to you.", sent: "We sent {amount} back to you.", none: "What you paid is not refunded, because it was cancelled close to pickup." },
+    refund: { due: "{amount} will be sent back to you.", sent: "We sent {amount} back to you.", none: "What you paid is not refunded." },
     /** Short words for the small tag in "Your bookings". */
     statusTag: {
       held: "Not finished",

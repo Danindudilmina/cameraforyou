@@ -16,7 +16,7 @@ import { agreedLateRule, bankPayments, lateFee, moneyState, shownPayments } from
 import { lateBy } from "@/lib/late";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
 import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
-import { loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
+import { refundIfWeCancel, loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingBreakdown, staffDiscount } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
@@ -152,6 +152,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const over = ["expired", "rejected", "cancelled", "no_show"].includes(b.status);
   const money = moneyState(b.rentalFee, b.payments);
   const staffOff = staffDiscount(b);
+  const ours = refundIfWeCancel(b, settings);
+  const cancelRefund = { paid: ours.paid > 0, refund: ours.amount > 0 ? formatRs(ours.amount) : null };
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or someone who hasn't written to us.
   const quickBlock = guard.block(b.customer.phone, { demo: b.customer.isDemo });
@@ -477,7 +479,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       <a href={bookingUrl(b.code, b.id)} className="flex min-h-11 items-center self-start font-medium underline underline-offset-4">
         {a.openCustomerView}
       </a>
-      {isOwner && BEFORE_PICKUP.includes(b.status) && <CancelByUs code={b.code} paid={money.rentalPaid > 0} />}
+      {isOwner && BEFORE_PICKUP.includes(b.status) && <CancelByUs code={b.code} {...cancelRefund} />}
     </div>
   );
 }

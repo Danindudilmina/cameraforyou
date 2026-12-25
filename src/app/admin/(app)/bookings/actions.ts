@@ -8,7 +8,7 @@ import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
 import { bankPayments, moneyState } from "@/lib/booking/counter";
-import { facts, loadBooking, paidAdvance, partText, pendingSlip } from "@/lib/booking/service";
+import { facts, loadBooking, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -178,33 +178,33 @@ export async function rejectSlip(code: string, paymentId: string, why: string): 
   return done(code);
 }
 
-/** Cancelled by us: everything paid is owed back (Settings: cancellation by us). */
+/** Cancelled by us: the share set in Settings (cancellation by us) is owed back. */
 export async function cancelByUs(code: string, why: string): Promise<Result> {
   const me = await requireStaff(["owner"]);
   const r = reason.safeParse(why);
   if (!r.success) return { ok: false, error: "Write a short reason for the customer." };
   const b = await loadBooking(code);
   if (!b || !["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(b.status)) return { ok: false, error: "This booking can't be cancelled now." };
+  const { paid, percent, amount } = refundIfWeCancel(b, await getBookingSettings());
   const { error } = await move(b.id, "cancelled", me.userId, r.data);
   if (error) return { ok: false, error: error.message };
   freeAlertsSoon(b.items.map((i) => i.productId));
-  const paid = paidAdvance(b);
-  if (paid > 0) {
+  if (amount > 0) {
     await createAdminClient().from("payments").insert({
       booking_id: b.id,
       customer_id: b.customer.id,
       kind: "refund",
       method: "bank_transfer",
-      amount: paid,
+      amount,
       status: "pending",
       reference: b.code,
-      note: "Cancelled by us: full refund",
+      note: percent === 100 ? "Cancelled by us: full refund" : `Cancelled by us: ${percent}% of ${formatRs(paid)}`,
       recorded_by: me.userId,
     });
   }
-  await audit(me.userId, "booking.cancel_by_us", code, { reason: r.data, refund: paid });
+  await audit(me.userId, "booking.cancel_by_us", code, { reason: r.data, refund: amount });
   await sendEmail({
-    ...customerEmails.cancelled(facts(b), { refund: paid, refundText: `${/[.!?]$/.test(r.data) ? r.data : `${r.data}.`} ${refundText(paid ? formatRs(paid) : null)}` }),
+    ...customerEmails.cancelled(facts(b), { refund: amount, refundText: `${/[.!?]$/.test(r.data) ? r.data : `${r.data}.`} ${refundText(amount ? formatRs(amount) : null)}` }),
     template: "cancelled",
     to: b.customer.email,
     bookingId: b.id,

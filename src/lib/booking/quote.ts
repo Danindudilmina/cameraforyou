@@ -30,6 +30,8 @@ export type BookingSettings = {
   advanceOn: boolean;
   /** Off: a customer who cancels gets back everything they paid. */
   cancellationFeeOn: boolean;
+  /** Share of what was paid that goes back when the shop cancels. 100 while the cancellation fee is off. */
+  refundByUs: number;
   discounts: DiscountTier[];
   checkoutHoldMinutes: number;
   reviewHold: WindowRule;
@@ -62,6 +64,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
     minNoticeVerified: (v.min_notice_hours_verified as number) ?? 3,
     minNoticeNew: (v.min_notice_hours_new as number) ?? 24,
     cancellationFeeOn: on.cancellation_fee,
+    refundByUs: on.cancellation_fee ? ((v.cancellation_by_us as { refund_percent?: number } | undefined)?.refund_percent ?? 100) : 100,
     cancellation: on.cancellation_fee ? ((v.cancellation_by_customer as CancellationTier[]) ?? []) : NO_CANCELLATION_FEE,
     bank: (v.bank_details as BookingSettings["bank"]) ?? { bank: "", branch: "", account_name: "", account_number: "" },
     payhereEnabled: v.payhere_enabled === true,

@@ -27,7 +27,7 @@ export function SettingsEditor({ rows, places = [], canEdit, on, features, launc
   const t = useMessages().admin.settings;
   const byKey = new Map(rows.map((r) => [r.key, r]));
   // Rules of something switched off are not asked (unless they still have to be confirmed before launch).
-  const off: Partial<Record<SettingKey, boolean>> = { deposit_methods: !on.deposits, advance: !on.advance, late_return: !on.late_fee, cancellation_by_customer: !on.cancellation_fee };
+  const off: Partial<Record<SettingKey, boolean>> = { deposit_methods: !on.deposits, advance: !on.advance, late_return: !on.late_fee, cancellation_by_customer: !on.cancellation_fee, cancellation_by_us: !on.cancellation_fee };
   // A rule with nothing to change is only shown until it is confirmed.
   const shown = settingLayout.filter((s) => (s.editor.kind !== "fixed" || !byKey.get(s.key)?.confirmed) && byKey.has(s.key) && (!off[s.key] || !byKey.get(s.key)!.confirmed));
   const groups = groupOrder.map((g) => ({ g, items: shown.filter((s) => s.group === g) })).filter((x) => x.items.length);

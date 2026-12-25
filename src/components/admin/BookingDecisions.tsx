@@ -153,7 +153,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slips 
 }
 
 /** Cancel by the shop: last on the page, away from the everyday buttons. */
-export function CancelByUs({ code, paid }: { code: string; paid: boolean }) {
+export function CancelByUs({ code, paid, refund }: { code: string; paid: boolean; /** What goes back, or null for nothing. */ refund: string | null }) {
   const a = useMessages().admin.bookings;
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -219,7 +219,7 @@ export function CancelByUs({ code, paid }: { code: string; paid: boolean }) {
       )}
       <div className="flex flex-wrap gap-2">
         <Button variant="danger" loading={pending} onClick={confirm}>
-          {paid ? a.cancelUsConfirm : a.cancelUsPlain}
+          {refund ? fill(a.cancelUsConfirm, { amount: refund }) : paid ? a.cancelUsNoRefund : a.cancelUsPlain}
         </Button>
         <Button variant="secondary" onClick={() => setOpen(false)}>
           {a.keepBooking}

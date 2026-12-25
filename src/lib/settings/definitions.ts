@@ -88,7 +88,7 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
   { key: "branch_hours", group: "hours", editor: { kind: "branchHours" } },
   // "opening_hours" is no longer shown: it is only the starting hours for a new branch.
   { key: "closed_dates", group: "hours", editor: { kind: "dates" } },
-  { key: "rental_day_hours", group: "timing", editor: { kind: "number", unit: "hours" } },
+  // "rental_day_hours" is not shown: a rental day is always 24 hours (`chargedDays`).
   { key: "min_notice_hours_verified", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "min_notice_hours_new", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "max_days_ahead", group: "timing", editor: { kind: "number", unit: "days" } },

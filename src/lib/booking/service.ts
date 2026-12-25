@@ -539,6 +539,12 @@ export function refundIfCancelled(b: BookingView, settings: BookingSettings, now
   return { paid, percent, amount: refundAmount(paid, percent), slip: Boolean(pendingSlip(b) ?? paidSlip(b)) };
 }
 
+/** What goes back when the shop cancels: the share in Settings, or everything while the cancellation fee is off. */
+export function refundIfWeCancel(b: BookingView, settings: Pick<BookingSettings, "refundByUs">) {
+  const paid = paidAdvance(b);
+  return { paid, percent: settings.refundByUs, amount: refundAmount(paid, settings.refundByUs) };
+}
+
 export async function cancelByCustomer(b: BookingView, settings: BookingSettings): Promise<{ ok: boolean; refund: number }> {
   if (!CUSTOMER_CANCELLABLE.includes(b.status)) return { ok: false, refund: 0 };
   const r = refundIfCancelled(b, settings);
