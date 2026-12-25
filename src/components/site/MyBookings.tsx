@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, CircleCheck, RotateCcw } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { getMessages } from "@/i18n";
@@ -37,8 +37,32 @@ export function MyBookings({ current, past, byNumber, wide = false }: { current:
 }
 
 /**
+ * One amount only, the one that matters: what is left to pay, or the price once paid (or when neither is known).
+ * With `wide` its lines stand level with the left side: payment status beside the booking status, the amount beside the gear.
+ */
+function Payment({ b, wide }: { b: MyBooking; wide: boolean }) {
+  const p = getMessages().cart.placed;
+  const owed = b.toPay ?? 0;
+  const part = owed > 0 && owed < b.rentalFee;
+  return (
+    <span className={cn("flex items-center gap-x-2 justify-self-end whitespace-nowrap tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1 min-[768px]:flex-col min-[768px]:items-end min-[768px]:gap-y-1 min-[768px]:self-start")}>
+      <span className={cn("flex items-center gap-1 text-sm font-semibold", owed > 0 ? "text-warning" : "text-success", wide && "min-[768px]:h-[30px]")}>
+        {b.toPay !== null && (
+          <>
+            {owed > 0 ? <Clock aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0" />}
+            {part ? p.leftToPay : owed > 0 ? p.toPay : p.paid}
+          </>
+        )}
+      </span>
+      <span className={cn("font-semibold", wide && "min-[768px]:text-xl min-[768px]:leading-6 min-[768px]:font-bold")}>{formatRs(owed || b.rentalFee)}</span>
+      {part && wide && <span className="hidden text-sm text-muted min-[768px]:block">{fill(p.ofTotal, { amount: formatRs(b.rentalFee) })}</span>}
+    </span>
+  );
+}
+
+/**
  * One order on every width (owner, 25 Dec): status, gear (the largest words), dates, place. The payment is on the right:
- * beside the place on phones, in the middle of the right side with `wide` from 768px.
+ * beside the place on phones, level with the status and the gear with `wide` from 768px.
  * The status is the same tag the shop sees (status-look). The full gear list and booking number are on the booking's own page.
  */
 function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean; wide?: boolean }) {
@@ -75,16 +99,7 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
           {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
         </span>
         <span className={cn("text-sm text-muted", wide && "min-[768px]:col-start-1")}>{b.place}</span>
-        <span className={cn("flex items-center gap-x-2 justify-self-end whitespace-nowrap tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1 min-[768px]:flex-col-reverse min-[768px]:items-end")}>
-          {b.toPay === 0 && (
-            <span className="flex items-center gap-1 text-sm font-medium text-success">
-              <CircleCheck aria-hidden className="size-4 shrink-0" />
-              {p.paid}
-            </span>
-          )}
-          {b.toPay !== null && b.toPay > 0 && <span className="text-sm font-medium text-warning">{b.toPay < b.rentalFee ? fill(p.partToPay, { amount: formatRs(b.toPay) }) : p.toPay}</span>}
-          <span className={cn("font-semibold", wide && "min-[768px]:text-lg")}>{formatRs(b.rentalFee)}</span>
-        </span>
+        <Payment b={b} wide={wide} />
       </Link>
       {(again || b.status === "returned") && (
         <form action={bookAgain.bind(null, b.code)} className={cn("px-3 pb-1", wide && "min-[768px]:px-4")}>
