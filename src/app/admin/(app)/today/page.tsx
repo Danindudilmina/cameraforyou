@@ -13,7 +13,7 @@ import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { JobList, type Job } from "@/components/admin/JobList";
-import { STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
+import { pickupMissed, STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -112,7 +112,7 @@ export default async function TodayPage() {
         button: a.startReturn,
       });
     }
-    if (r.status === "confirmed" && new Date(r.pickup_at) < startToday) need(URGENT.missed, { ...common(r), tag: todo(a.notCollected), late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
+    if (pickupMissed(r.status as BookingStatus, r.pickup_at, now)) need(URGENT.missed, { ...common(r), tag: todo(a.notCollected), late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
   }
   for (const p of owed ?? []) {
     const b = one(p.bookings);

@@ -1,4 +1,5 @@
 import { Ban, Camera, CircleAlert, CircleCheck, ClipboardCheck, Clock, Wrench, type LucideIcon } from "lucide-react";
+import { colomboDateKey, colomboDateTime } from "@/lib/format";
 import type { BookingStatus } from "./service";
 
 /*
@@ -38,6 +39,11 @@ const KIND: Record<BookingStatus, StatusKind> = {
   cancelled: "ended",
   no_show: "ended",
 };
+
+/** Booked but never collected: from the day after pickup, as on admin Today ("Not collected"). Staff decide what happens to it. */
+export function pickupMissed(status: BookingStatus, pickupAt: string, now: Date): boolean {
+  return status === "confirmed" && new Date(pickupAt) < colomboDateTime(colomboDateKey(now), 0);
+}
 
 /** Gear still out after its return time plus the grace hours (Settings) is overdue, everywhere. */
 export function statusKind(status: BookingStatus, returnAt: string, graceHours: number, now: Date): StatusKind {

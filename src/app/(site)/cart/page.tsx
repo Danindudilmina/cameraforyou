@@ -46,13 +46,26 @@ async function Cart() {
   if (!known.length) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
-        <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
+          {/* Tablets and computers: beside the heading, so a long list never pushes it down. */}
+          {placedCount > 0 && (
+            <div className="hidden shrink-0 min-[768px]:block">
+              <ButtonLink href="/gear">
+                <Plus aria-hidden className="size-5" />
+                {t.cart.newBooking}
+              </ButtonLink>
+            </div>
+          )}
+        </div>
         {placedCount ? (
           <>
             <MyBookings {...placed} wide />
-            <ButtonLink href="/gear" size="lg" className="min-[768px]:max-w-80">
-              {t.cart.newBooking}
-            </ButtonLink>
+            <div className="flex flex-col min-[768px]:hidden">
+              <ButtonLink href="/gear" size="lg">
+                {t.cart.newBooking}
+              </ButtonLink>
+            </div>
           </>
         ) : (
           <>

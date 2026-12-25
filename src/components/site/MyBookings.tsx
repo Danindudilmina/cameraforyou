@@ -46,13 +46,24 @@ const PAY_WHEN: Partial<Record<MyBooking["status"], "pickup" | "transfer" | "now
 };
 
 /**
- * The payment as one plain instruction (owner's choice of three, 25 Dec): "Pay Rs 6,500 at pickup" stands out;
- * once paid it is a quiet "Paid Rs 9,500". Never a second coloured status: the row has one, the booking's.
+ * What the customer should do, as one plain instruction (owner's choice, 25 Dec): "Pay Rs 6,500 at pickup" stands out;
+ * once paid it is a quiet "Paid Rs 9,500". Late gear and a missed pickup come before any payment.
+ * Never a second coloured status: the row has one, the booking's.
  */
-function Payment({ b, wide }: { b: MyBooking; wide: boolean }) {
+function Action({ b, wide }: { b: MyBooking; wide: boolean }) {
   const p = getMessages().cart.placed;
   const when = PAY_WHEN[b.status];
   const place = cn("justify-self-end text-right tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1");
+  const say = (big: string, small: (string | false)[]) => (
+    <span className={cn(place, "flex flex-col items-end self-baseline", wide && "min-[768px]:self-center")}>
+      <span className={cn("font-semibold whitespace-nowrap", wide && "min-[768px]:text-xl min-[768px]:leading-7 min-[768px]:font-bold")}>{big}</span>
+      {small.filter(Boolean).map((line) => (
+        <span key={line as string} className="text-sm whitespace-nowrap text-muted">{line}</span>
+      ))}
+    </span>
+  );
+  if (b.kind === "overdue") return say(p.returnNow, [!!b.lateFee && fill(p.lateFee, { amount: formatRs(b.lateFee) }), !!b.toPay && fill(p.rentalToPay, { amount: formatRs(b.toPay) })]);
+  if (b.missed) return say(p.callUs, [p.newTime]);
   if (!b.toPay || !when) {
     const paid = b.toPay === 0;
     return (
@@ -73,8 +84,26 @@ function Payment({ b, wide }: { b: MyBooking; wide: boolean }) {
   );
 }
 
+/** The date that matters next, in words: collect, then return. Ended bookings keep the plain range. */
+function Dates({ b }: { b: MyBooking }) {
+  const p = getMessages().cart.placed;
+  const from = formatDayTime(new Date(b.pickupAt));
+  const to = formatDayTime(new Date(b.returnAt));
+  if (b.kind === "overdue") return fill(p.wasDue, { when: to });
+  if (b.missed) return fill(p.pickupWas, { when: from });
+  if (b.kind === "out") return <span className="font-medium text-ink">{fill(p.returnBy, { when: to })}</span>;
+  if (b.kind === "waiting" || b.kind === "booked")
+    return (
+      <span className="flex flex-wrap gap-x-4">
+        <span className="font-medium whitespace-nowrap text-ink">{fill(p.collect, { when: from })}</span>
+        <span className="whitespace-nowrap">{fill(p.return, { when: to })}</span>
+      </span>
+    );
+  return `${from} – ${to}`;
+}
+
 /**
- * One order on every width (owner, 25 Dec): status, gear (the largest words), dates, place. The payment is on the right:
+ * One order on every width (owner, 25 Dec): status, gear (the largest words), dates, place. What to do is on the right:
  * beside the place on phones, in the middle of the right side with `wide` from 768px.
  * The status is the same tag the shop sees (status-look). The full gear list and booking number are on the booking's own page.
  */
@@ -92,8 +121,8 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
         )}
       >
         <span className={cn("col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1", wide && "min-[768px]:col-span-1")}>
-          <StatusLabel {...STATUS_LOOK[b.kind]} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
-            {t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
+          <StatusLabel {...(b.missed ? STATUS_LOOK.waiting : STATUS_LOOK[b.kind])} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
+            {b.missed ? t.booking.missed : t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
           </StatusLabel>
           {b.late && <span className={cn("text-sm font-semibold whitespace-nowrap tabular", TONE_TEXT[STATUS_LOOK[b.kind].tone])}>{b.late}</span>}
           <ChevronRight aria-hidden className={cn("ml-auto size-4 shrink-0 text-muted", wide && "min-[768px]:hidden")} />
@@ -109,10 +138,10 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
           )}
         </span>
         <span className={cn("col-span-2 text-sm text-muted tabular", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1")}>
-          {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
+          <Dates b={b} />
         </span>
         <span className={cn("self-baseline text-sm text-muted", wide && "min-[768px]:col-start-1")}>{b.place}</span>
-        <Payment b={b} wide={wide} />
+        <Action b={b} wide={wide} />
       </Link>
       {(again || b.status === "returned") && (
         <form action={bookAgain.bind(null, b.code)} className={cn("px-3 pb-1", wide && "min-[768px]:px-4")}>

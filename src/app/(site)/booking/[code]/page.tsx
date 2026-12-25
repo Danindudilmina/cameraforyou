@@ -19,7 +19,7 @@ import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
-import { STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
+import { pickupMissed, STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { PaymentList } from "@/components/booking/PaymentList";
@@ -77,7 +77,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const settings = await getBookingSettings();
   const s = b.status;
   const kind = statusKind(s, b.returnAt, settings.graceHours, new Date());
-  const look = STATUS_LOOK[kind];
+  const missed = pickupMissed(s, b.pickupAt, new Date());
+  const look = missed ? STATUS_LOOK.waiting : STATUS_LOOK[kind];
   const cardReady = settings.payhereEnabled && payhereConfig() !== null;
   const paid = paidAdvance(b);
   // Paid, being checked and still to pay, from the payments themselves (also right after pickup).
@@ -94,6 +95,8 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
       ? fill(bt.next.awaiting_review, { time: deadline ? formatDayTime(new Date(deadline)) : "" })
       : s === "awaiting_payment"
         ? fill(bt.next.awaiting_payment, { amount: formatRs(b.advance - paid), time: deadline ? formatDayTime(new Date(deadline)) : "" })
+        : missed
+          ? fill(bt.missedText, { when: formatDayTime(new Date(b.pickupAt)), place: b.location.name })
         : s === "confirmed"
           ? fill(bt.next.confirmed, { date: formatDayTime(new Date(b.pickupAt)), place: b.location.name, deposit: depositText(b.depositTotal) })
           : ((bt.next as Record<string, string>)[s] ?? null);
@@ -137,7 +140,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
     b.customer.whatsappOptIn &&
     !["cancelled", "rejected", "closed", "expired", "no_show"].includes(s) &&
     !(await waReady(b.customer.phone));
-  const waMain = s === "confirmed";
+  const waMain = s === "confirmed" && !missed;
   const extendForm = canExtend ? <ExtendRequest code={b.code} k={k} current={colomboLocalInput(new Date(b.returnAt))} currentLabel={formatDayTime(new Date(b.returnAt))} /> : null;
   // Also after the first visit (owner, 24 Dec 2026): the link opens the booking on another device.
   const keepLink = who !== "staff" && !ENDED.includes(s) ? <KeepLink url={(who === "number" ? shareUrl : bookingUrl)(b.code, b.id)} phoneDigits={b.customer.phone.replace(/\D/g, "")} /> : null;
@@ -160,7 +163,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
         <h1 className="flex items-center gap-2 text-3xl font-bold">
           {/* The status icon in the same colour as the list and the shop's screens. */}
           {!done && <look.Icon aria-hidden className={cn("size-7 shrink-0", TONE_TEXT[look.tone])} />}
-          {done && s === "awaiting_review" ? bt.thanksRequest : kind === "overdue" ? bt.overdue : bt.statusHeading[s]}
+          {done && s === "awaiting_review" ? bt.thanksRequest : kind === "overdue" ? bt.overdue : missed ? bt.missed : bt.statusHeading[s]}
         </h1>
         {done && s === "awaiting_review" && (
           <StatusLabel {...look} className="self-start">
@@ -178,6 +181,12 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
               {fill(t.nav.call, { phone: business.phoneDisplay })}
             </ButtonLink>
           </>
+        )}
+        {missed && (
+          <ButtonLink href={`tel:${business.phoneE164}`} size="lg">
+            <Phone aria-hidden className="size-5" />
+            {fill(t.nav.call, { phone: business.phoneDisplay })}
+          </ButtonLink>
         )}
         {(s === "rejected" || s === "cancelled") && b.statusReason && <p className="text-muted">{fill(bt.reason, { reason: b.statusReason })}</p>}
         {b.isDemo && <p className="text-sm text-muted">{t.site.demoNotice}</p>}

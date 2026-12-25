@@ -3,20 +3,26 @@ import { getMessages } from "@/i18n";
 import { one } from "@/lib/cn";
 import { lateBy } from "@/lib/late";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { leftToPay, type LedgerLine } from "./counter";
+import { lateFee, leftToPay, type LedgerLine } from "./counter";
 import { readMine, readNumber } from "./mine";
 import { getBookingSettings } from "./quote";
 import type { BookingStatus } from "./service";
-import { statusKind, type StatusKind } from "./status-look";
+import { pickupMissed, statusKind, type StatusKind } from "./status-look";
 import { tokenMatches } from "./token";
 
 /** `k` null: this device has no key for it; the number entered here opens it. */
-export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind; /** "3 hours late", only when overdue. */ late?: string; /** Rental still to pay (0 = paid). Null: a slip is being checked, or the booking ended without going ahead. */ toPay: number | null };
+export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind; /** "3 hours late", only when overdue. */ late?: string; /** Late fee so far, only when overdue (0 = none yet). */ lateFee?: number; /** The pickup day passed and the gear was never collected. */ missed: boolean; /** Rental still to pay (0 = paid). Null: a slip is being checked, or the booking ended without going ahead. */ toPay: number | null };
+
+/** The grace hours saved on the booking when it was made. */
+function agreedGrace(snapshot: unknown): number | null {
+  const hours = (snapshot as { grace_hours?: unknown } | null)?.grace_hours;
+  return typeof hours === "number" ? hours : null;
+}
 
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
 
-const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash, locations (name), booking_items (products (name)), booking_events (to_status), payments (kind, method, amount, status)";
+const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash, locations (name), price_snapshot, booking_items (daily_price, products (name)), booking_events (to_status), payments (kind, method, amount, status)";
 
 /**
  * The bookings placed on this phone, each checked against its private key, and those of the number
@@ -56,6 +62,9 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         k: b.k,
         status: b.status as BookingStatus,
         kind,
+        // The same sum as on the booking's own page and at the return (returnQuote).
+        lateFee: kind === "overdue" ? lateFee(new Date(b.return_at as string), now, agreedGrace(b.price_snapshot) ?? graceHours, (b.booking_items ?? []).reduce((n, i) => n + (i.daily_price as number), 0)).fee : undefined,
+        missed: pickupMissed(b.status as BookingStatus, b.pickup_at as string, now),
         late: kind === "overdue" ? lateBy(new Date(b.return_at as string), now, getMessages().admin.today.late) : undefined,
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,
@@ -65,5 +74,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         items: [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)),
       };
     });
-  return { current: all.filter((b) => !PAST.includes(b.status)).reverse(), past: all.filter((b) => PAST.includes(b.status)), byNumber: number !== null };
+  // Late gear first, then missed pickups, then by pickup time.
+  const urgency = (b: MyBooking) => (b.kind === "overdue" ? 0 : b.missed ? 1 : 2);
+  return { current: all.filter((b) => !PAST.includes(b.status)).reverse().sort((a, b) => urgency(a) - urgency(b)), past: all.filter((b) => PAST.includes(b.status)), byNumber: number !== null };
 }
