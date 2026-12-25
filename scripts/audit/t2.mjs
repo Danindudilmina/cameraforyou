@@ -20,7 +20,7 @@ await group("Double tap: slip", async () => {
   const r = await make("now"); const s = await S.slip(r.v, r.code, r.k, { confirm: false });
   await both(() => r.v.act("confirmSlip", [r.code, r.k, s.l.path], `/booking/${r.code}`), () => r.v.act("confirmSlip", [r.code, r.k, s.l.path], `/booking/${r.code}`));
   const b = await bk(r.code); check("Payments", "Same slip sent twice at the same moment: counted once", "advance 4000 confirmed", sums(b));
-  const x = await r.v.act("confirmSlip", [r.code, r.k, s.l.path], `/booking/${r.code}`); check("Payments", "Slip sent again later: refused", false, x.value?.ok);
+  const x = await r.v.act("confirmSlip", [r.code, r.k, s.l.path], `/booking/${r.code}`); check("Payments", "Slip sent again later: fine, still one payment", "true 1", `${x.value?.ok} ${(await bk(r.code)).pays.length}`);
 });
 await group("Two tabs: slip", async () => {
   const r = await make("now"); const s1 = await S.slip(r.v, r.code, r.k, { confirm: false }), s2 = await S.slip(r.v, r.code, r.k, { confirm: false });

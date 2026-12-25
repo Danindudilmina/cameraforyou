@@ -66,8 +66,9 @@ await problem(6, async () => {
   await move(r, 1); ok(6, "…and back to 1 day: the first price again", kit.daily_price, (await bk(r.code)).rental_fee);
   const nik = (await sql("select id, daily_price, discount_tiers from products where archived_at is null and published and daily_price=8500 limit 1"))[0]; await sql(`update products set discount_tiers='[{"min_days":2,"percent":20}]' where id=$1`, [nik.id]);
   r = await make({}, "pickup", [[nik.id, 1]], 2); await sql("update products set discount_tiers=null where id=$1", [nik.id]); await move(r, 3); b = await bk(r.code);
-  ok(6, "Item booked with its own 20% discount, moved to 3 days after that discount was removed: keeps it", 20400, b.rental_fee); await sql("update products set discount_tiers=$2::jsonb where id=$1", [nik.id, JSON.stringify(nik.discount_tiers)]);
-  const x = await make({}, "now", [[nik.id, 1]], 1); await move(x, 2); b = await bk(x.code); ok(6, "Not paid yet: the amount to pay now follows the new price", "17000 17000", `${b.rental_fee} ${b.advance_amount}`);
+  ok(6, "Item booked with its own 20% discount, moved to 3 days after that discount was removed: keeps it", 20400, b.rental_fee); await sql("update products set discount_tiers=nullif($2::jsonb,'null'::jsonb) where id=$1", [nik.id, JSON.stringify(nik.discount_tiers)]);
+  slot(5); // clear of the longer booking above and its prep time
+  const x = await make({}, "now", [[nik.id, 1]], 1); if (!x.code) throw new Error(`booking: ${JSON.stringify(x).slice(0, 600)}`); await move(x, 2); b = await bk(x.code); ok(6, "Not paid yet: the amount to pay now follows the new price", "17000 17000", `${b.rental_fee} ${b.advance_amount}`);
   await own.act("addDiscount", [x.code, 500, "Regular customer"], `/admin/bookings/${x.code}`); await move(x, 3); b = await bk(x.code); ok(6, "Staff discount stays: 8,500 x 3 less 10% less 500", "22450 3050", `${b.rental_fee} ${b.discount_amount}`); ok(6, "…and the booking page shows both discounts", true, await addsUp(x, ["22,450", "2,550", "500"]));
 });
 await problem(7, async () => {
@@ -81,8 +82,8 @@ await problem(7, async () => {
 });
 await problem(8, async () => {
   const [was] = await sql("select value from settings where key='cancellation_by_customer'"); const r = await make({}, "now"); await S.slip(r.v, r.code, r.k); await S.setting("cancellation_by_customer", [{ min_hours_before: 0, refund_percent: 0 }]);
-  const pg = (await r.v.get(`/booking/${r.code}?k=${r.k}`)).text; await r.v.act("cancelBooking", [r.code, r.k], `/booking/${r.code}`); await S.setting("cancellation_by_customer", was.value); const b = await bk(r.code);
-  ok(8, "Rule changed to 'nothing back' after booking: this booking still gets everything back", `refund ${b.rental_fee} pending`, pays(b).split(", ")[1]); ok(8, "…and the page said so before cancelling", true, pg.includes(`Rs ${b.rental_fee.toLocaleString("en-US")}`) && !/will not be refunded/.test(pg));
+  const pg = (await r.v.get(`/booking/${r.code}?k=${r.k}`)).text.replace(/[\u00a0\u202f]|&nbsp;/g, " "); await r.v.act("cancelBooking", [r.code, r.k], `/booking/${r.code}`); await S.setting("cancellation_by_customer", was.value); const b = await bk(r.code);
+  ok(8, "Rule changed to 'nothing back' after booking: this booking still gets everything back", `refund ${b.rental_fee} pending`, pays(b).split(", ")[1]); ok(8, "…and the page said so before cancelling", true, pg.includes(`get Rs ${b.rental_fee.toLocaleString("en-US")} back`));
 });
 await problem(9, async () => {
   const runOut = async (code) => { await sql("update bookings set hold_expires_at=now()-interval '1 minute' where code=$1", [code]); await sql("update unit_reservations set expires_at=now()-interval '1 minute' where booking_id=(select id from bookings where code=$1)", [code]); };
