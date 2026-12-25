@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
+import { lateBy } from "@/lib/late";
 import { getMessages } from "@/i18n";
 import { stillNeeded, waCleanBody, waGuard, waLink, WA_FREE_AGAIN_HOURS } from "@/lib/messages/whatsapp";
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
@@ -41,6 +42,9 @@ function gear(r: Pick<Row, "booking_items">, withSerial = false): string[] {
   });
 }
 
+/** The row already says DEMO once, so the gear names leave it out. */
+const plain = (names: string[], demo: boolean) => (demo ? names.map((n) => n.replace(" (DEMO)", "")) : names);
+
 export default async function TodayPage() {
   const me = await requireStaff(["owner", "staff"]);
   const t = getMessages().admin;
@@ -75,7 +79,7 @@ export default async function TodayPage() {
     name: one(r.customers)?.full_name ?? "",
     demo: r.is_demo,
     place: one(r.locations)?.name,
-    about: gear(r).join(", "),
+    about: plain(gear(r), r.is_demo).join(", "),
     href: `/admin/bookings/${r.code}`,
   });
 
@@ -102,6 +106,7 @@ export default async function TodayPage() {
       need(URGENT.overdue, {
         ...common(r),
         tag: { ...STATUS_LOOK.overdue, text: t.bookings.overdue },
+        late: lateBy(new Date(r.return_at), now, a.late),
         when: fill(a.wasDue, { when: returnAt }),
         phone,
         warn: clash ? fill(a.nextAffected, { code: clash }) : undefined,
@@ -109,7 +114,7 @@ export default async function TodayPage() {
         button: a.startReturn,
       });
     }
-    if (r.status === "confirmed" && new Date(r.pickup_at) < startToday) need(URGENT.missed, { ...common(r), tag: todo(a.notCollected), when: fill(a.wasDue, { when: pickupAt }), phone, button: a.open });
+    if (r.status === "confirmed" && new Date(r.pickup_at) < startToday) need(URGENT.missed, { ...common(r), tag: todo(a.notCollected), late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
   }
   for (const p of owed ?? []) {
     const b = one(p.bookings);
@@ -124,7 +129,7 @@ export default async function TodayPage() {
   // One-tap WhatsApp messages waiting to be sent, in their own list so they never bury the gear jobs (still needed for the booking's current step).
   const { data: waTodo } = await db
     .from("message_log")
-    .select("id, template, bookings (code, status, return_at, is_demo, customers (full_name))")
+    .select("id, template, bookings (code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name))")
     .eq("channel", "whatsapp")
     .in("status", ["queued", "opened"])
     .order("created_at")
@@ -141,6 +146,8 @@ export default async function TodayPage() {
       code: b.code,
       name: one(b.customers)?.full_name ?? "",
       demo: Boolean(b.is_demo),
+      place: one(b.locations)?.name,
+      when: fill(a.forPickup, { when: formatDayTime(new Date(b.pickup_at)) }),
       tag: { ...STATUS_LOOK[kind], text: kind === "overdue" ? t.bookings.overdue : t.bookings.status[b.status as BookingStatus] },
       labels: [],
       href: `/admin/bookings/${b.code}#whatsapp`,
@@ -148,7 +155,7 @@ export default async function TodayPage() {
       whatsapp: true,
     };
     g.labels.push(labels[m.template] ?? m.template);
-    messages.set(b.code, { ...g, about: g.labels.join(" · ") });
+    messages.set(b.code, { ...g, about: fill(a.toSend, { messages: g.labels.join(" · ") }) });
   }
 
   // Packed: items scanned in Prepare (the unit still on the booking).
@@ -171,7 +178,7 @@ export default async function TodayPage() {
     .map((r) => ({ ...common(r), when: formatTime(new Date(r.return_at)), href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
   const prepare: Job[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startTomorrow, startDayAfter))
-    .map((r) => ({ ...common(r), about: undefined, when: formatTime(new Date(r.pickup_at)), items: gear(r, true), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
+    .map((r) => ({ ...common(r), about: undefined, when: formatTime(new Date(r.pickup_at)), items: plain(gear(r, true), r.is_demo), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
 
   const sections: { title: string; jobs: Job[]; empty: string }[] = [
     { title: a.needsYou, jobs: needs, empty: a.nothing },

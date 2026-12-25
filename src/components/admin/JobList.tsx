@@ -5,7 +5,8 @@ import { fill } from "@/i18n/fill";
 import { ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
-import type { STATUS_LOOK } from "@/lib/booking/status-look";
+import { cn } from "@/lib/cn";
+import { TONE_TEXT, type STATUS_LOOK } from "@/lib/booking/status-look";
 
 export type Job = {
   key: string;
@@ -15,7 +16,9 @@ export type Job = {
   place?: string;
   /** What is needed (or the booking's status), in the shared status colours. */
   tag?: (typeof STATUS_LOOK)[keyof typeof STATUS_LOOK] & { text: string };
-  /** When, or how much: sits with the tag. Without a tag it is the row's first word (a time today). */
+  /** "3 hours late": in the tag's colour, before the date. */
+  late?: string;
+  /** When, or how much. Without a tag it is the row's first word (a time today). */
   when?: string;
   /** Under the name: the gear, or the messages to send. */
   about?: string;
@@ -32,7 +35,8 @@ export type Job = {
 };
 
 /**
- * Rows on admin Today. One stack from the left edge (owner, 25 Dec): what is needed and when, then who, then the gear.
+ * Rows on admin Today. One stack from the left edge (owner, 25 Dec), in the order staff ask: what is needed, how late,
+ * when and where; then who (the largest words); then which gear.
  * The buttons are on the right; on phones they are one row at the bottom of the card.
  */
 export function JobList({ jobs }: { jobs: Job[] }) {
@@ -48,7 +52,11 @@ export function JobList({ jobs }: { jobs: Job[] }) {
                 {j.tag.text}
               </StatusLabel>
             )}
-            {j.when && <span className={j.tag ? "text-sm tabular" : "font-semibold tabular"}>{j.when}</span>}
+            {j.late && j.tag && <span className={cn("text-sm font-semibold whitespace-nowrap tabular", TONE_TEXT[j.tag.tone])}>{j.late}</span>}
+            <span className="text-sm text-muted">
+              {j.when && <span className={j.tag ? "tabular" : "text-lg leading-6 font-semibold text-ink tabular"}>{j.when}</span>}
+              {j.place && ` · ${j.place}`}
+            </span>
             {j.packed && (
               <StatusLabel tone={j.packed.n === j.packed.total ? "success" : "neutral"} Icon={j.packed.n === j.packed.total ? undefined : Clock}>
                 {j.packed.n === j.packed.total ? a.packed : fill(a.packedSome, j.packed)}
@@ -57,16 +65,15 @@ export function JobList({ jobs }: { jobs: Job[] }) {
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
             <Link href={`/admin/bookings/${j.code}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 outline-offset-[-2px] after:absolute after:inset-0">
-              <span className="min-w-0 font-semibold break-words">{j.name}</span>
+              <span className="min-w-0 text-lg leading-6 font-semibold break-words">{j.name}</span>
               <span className="text-sm text-muted">
                 <span className="tracking-wide whitespace-nowrap">{j.code}</span>
-                {j.place && ` · ${j.place}`}
                 {j.demo && " · DEMO"}
               </span>
             </Link>
-            {j.about && <span className="line-clamp-2 text-sm">{j.about}</span>}
+            {j.about && <span className="line-clamp-2">{j.about}</span>}
             {j.items && (
-              <ul className="text-sm tabular">
+              <ul className="tabular">
                 {j.items.map((i, n) => (
                   <li key={n}>{i}</li>
                 ))}

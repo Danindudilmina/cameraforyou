@@ -285,6 +285,8 @@ export const en = {
       prepare: "Get ready for tomorrow",
       none: "None.",
       messages: "WhatsApp messages to send",
+      late: { hours: { one: "{n} hour late", other: "{n} hours late" }, days: { one: "{n} day late", other: "{n} days late" } },
+      toSend: "To send: {messages}",
       wasDue: "Due {when}",
       forPickup: "Pickup {when}",
       until: "Until {when}",
