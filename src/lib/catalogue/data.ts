@@ -236,13 +236,13 @@ export async function forChosenPlace<T extends { id: string }>(products: T[]): P
   return products.filter((p) => here.has(p.id));
 }
 
-/** Live availability for the chosen dates at the chosen place (never cached: old availability must not look current). */
-export const getAvailability = cache(async (dates: ChosenDates): Promise<Map<string, Availability>> => {
-  const place = await getChosenPlace();
+/** Live availability for the chosen dates at the chosen place, or at `placeSlug` (staff). Never cached: old availability must not look current. */
+export const getAvailability = cache(async (dates: ChosenDates, placeSlug?: string): Promise<Map<string, Availability>> => {
+  const slug = placeSlug ?? (await getChosenPlace()).slug;
   const { data, error } = await createPublicClient().rpc("catalogue_availability", {
     p_start: pickupAt(dates).toISOString(),
     p_end: returnAt(dates).toISOString(),
-    p_location: place.slug,
+    p_location: slug,
   });
   if (error) throw new Error(`Could not check availability: ${error.message}`);
   return new Map(

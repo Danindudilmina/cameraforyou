@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffSession } from "@/lib/auth";
 import { getChosenDates, getChosenPlace, getPublicSettings, rulesFor } from "@/lib/catalogue/data";
-import { isOpenAt, nextOpenAt, pickupAt, returnAt } from "@/lib/catalogue/dates";
+import { isOpenAt, nextOpenAt, pickupAt, returnAt, type ChosenDates } from "@/lib/catalogue/dates";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey, readNumber } from "./mine";
@@ -12,7 +12,7 @@ import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
 import { ownHeldIds } from "./own-hold";
-import { getBookingSettings, getCartLines, quoteCart, type BookingSettings } from "./quote";
+import { getBookingSettings, getCartLines, quoteCart, type BookingSettings, type Quote } from "./quote";
 import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, shareToken, siteUrl, tokenMatches } from "./token";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -238,17 +238,13 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   if (!cart.length) return { ok: false, reason: "empty" };
 
   const pickup = pickupAt(dates);
-  const ret = returnAt(dates);
   const now = new Date();
   const notice = isNewCustomer(customer) || needsReview(customer) ? settings.minNoticeNew : settings.minNoticeVerified;
   if (hoursBefore(now, pickup) < notice) return { ok: false, reason: "tooSoon" };
 
   const quote = await quoteCart(cart, dates, settings);
-  if (!quote.lines.length && !quote.kits.length) return { ok: false, reason: "empty" };
-  const notFree = quote.lines.find((l) => !l.ok);
-  if (notFree) return { ok: false, reason: "unavailable", name: notFree.product.name };
-  const kitShort = quote.kits.find((l) => !l.ok);
-  if (kitShort) return { ok: false, reason: "unavailable", name: kitShort.kit.name };
+  const problem = quoteProblem(quote);
+  if (problem) return problem;
 
   const db = createAdminClient();
   // One unfinished checkout per customer: release any older one first.
@@ -256,9 +252,31 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
   // Also one started on this phone with another number.
   for (const id of new Set([...(oldHeld ?? []).map((o) => o.id as string), ...(await ownHeldIds())])) await db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Started a new booking" });
 
-  // Booked at the place the customer chose; the units are reserved only from that place's stock.
-  const place = await getChosenPlace();
-  const { data: loc } = await db.from("locations").select("id").eq("slug", place.slug).eq("active", true).single();
+  // Booked at the place the customer chose.
+  return holdGear(customer, { dates, placeSlug: (await getChosenPlace()).slug, quote, settings, ...extra });
+}
+
+/** Why this gear can't be booked, or null when all of it is free. */
+export function quoteProblem(quote: Quote): Extract<StartResult, { ok: false }> | null {
+  if (!quote.lines.length && !quote.kits.length) return { ok: false, reason: "empty" };
+  const notFree = quote.lines.find((l) => !l.ok);
+  if (notFree) return { ok: false, reason: "unavailable", name: notFree.product.name };
+  const kitShort = quote.kits.find((l) => !l.ok);
+  if (kitShort) return { ok: false, reason: "unavailable", name: kitShort.kit.name };
+  return null;
+}
+
+/**
+ * Saves the booking as "held" and reserves the units, only from that place's stock. The database refuses
+ * a unit that is already taken. Used by the customer site and by staff booking for someone (staff-booking.ts).
+ */
+export async function holdGear(
+  customer: Pick<Customer, "id">,
+  { dates, placeSlug, quote, settings, purpose, note }: { dates: ChosenDates; placeSlug: string; quote: Quote; settings: BookingSettings; purpose: string | null; note: string | null },
+): Promise<StartResult> {
+  const db = createAdminClient();
+  const now = new Date();
+  const { data: loc } = await db.from("locations").select("id").eq("slug", placeSlug).eq("active", true).single();
   const { data: terms } = await db
     .from("policy_versions")
     .select("id")
@@ -321,8 +339,8 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
     p_token_hash: hashToken(bookingToken(id)),
     p_customer: customer.id,
     p_location: loc!.id,
-    p_pickup: pickup.toISOString(),
-    p_return: ret.toISOString(),
+    p_pickup: pickupAt(dates).toISOString(),
+    p_return: returnAt(dates).toISOString(),
     p_items: items,
     p_money: {
       charged_days: quote.days,
@@ -335,8 +353,8 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
       snapshot,
     },
     p_hold_until: holdUntil.toISOString(),
-    p_purpose: extra.purpose,
-    p_note: extra.note,
+    p_purpose: purpose,
+    p_note: note,
     p_is_demo: isDemo,
   });
   if (!error && quote.coupon) {
@@ -378,13 +396,15 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
 // ---------------------------------------------------------------------------
 
 export type PayChoice = "now" | "pickup";
+/** Staff member booking for a customer. The owner's own booking needs no further yes from the owner. */
+export type BookedBy = { userId: string; name: string; isOwner: boolean };
 
-export async function submitBooking(b: BookingView, settings: BookingSettings, pay: PayChoice = "now"): Promise<{ ok: true } | { ok: false; reason: "expired" | "unavailable" | "generic" }> {
+export async function submitBooking(b: BookingView, settings: BookingSettings, pay: PayChoice = "now", by?: BookedBy): Promise<{ ok: true } | { ok: false; reason: "expired" | "unavailable" | "generic" }> {
   const now = new Date();
   if (b.status !== "held") return { ok: false, reason: "expired" };
   if (b.holdExpiresAt && new Date(b.holdExpiresAt) <= now) return { ok: false, reason: "expired" };
-  const review = needsReview(b.customer);
-  if (!review && pay === "pickup") return reserveForPickup(b);
+  const review = needsReview(b.customer) && !by?.isOwner;
+  if (!review && pay === "pickup") return reserveForPickup(b, by);
   const pickup = new Date(b.pickupAt);
   // A reply is never promised while the branch is closed (see replyDeadline).
   const branch = rulesFor(await getPublicSettings(), b.location.slug);
@@ -395,8 +415,8 @@ export async function submitBooking(b: BookingView, settings: BookingSettings, p
   const { error } = await createAdminClient().rpc("move_booking", {
     p_booking: b.id,
     p_to: to,
-    p_by: b.customer.authUserId,
-    p_reason: null,
+    p_by: by?.userId ?? b.customer.authUserId,
+    p_reason: by ? `Booked by ${by.name}` : null,
     p_deadline: deadline.toISOString(),
   });
   if (error) return { ok: false, reason: error.message === "unavailable" ? "unavailable" : "generic" };
@@ -419,12 +439,12 @@ export async function submitBooking(b: BookingView, settings: BookingSettings, p
 }
 
 /** Pay at pickup: confirmed at once with nothing paid; the whole rental is due at the counter. */
-async function reserveForPickup(b: BookingView): Promise<{ ok: true } | { ok: false; reason: "unavailable" | "generic" }> {
+async function reserveForPickup(b: BookingView, by?: BookedBy): Promise<{ ok: true } | { ok: false; reason: "unavailable" | "generic" }> {
   const db = createAdminClient();
   // Nothing is paid before pickup, so no amount is due now (the counter collects the rental).
   const { error: e1 } = await db.from("bookings").update({ advance_amount: 0 }).eq("id", b.id).eq("status", "held");
   if (e1) return { ok: false, reason: "generic" };
-  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: b.customer.authUserId, p_reason: "Pays at pickup" });
+  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "confirmed", p_by: by?.userId ?? b.customer.authUserId, p_reason: by ? `Booked by ${by.name}, pays at pickup` : "Pays at pickup" });
   if (error) return { ok: false, reason: error.message === "unavailable" ? "unavailable" : "generic" };
 
   const f = facts(b);

@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 
 type Item = { href: string; label: string; Icon: typeof Sun; centre?: boolean };
 
-const OWN_BAR = [/^\/admin\/bookings\/[^/]+\/(pickup|return)$/, /^\/admin\/gear\/(new|[0-9a-f-]{36})$/, /^\/admin\/kits\/(new|[0-9a-f-]{36})$/, /^\/admin\/coupons\/(new|[0-9a-f-]{36})$/, /^\/admin\/finder$/, /^\/admin\/labels$/];
+const OWN_BAR = [/^\/admin\/bookings\/new$/, /^\/admin\/bookings\/[^/]+\/(pickup|return)$/, /^\/admin\/gear\/(new|[0-9a-f-]{36})$/, /^\/admin\/kits\/(new|[0-9a-f-]{36})$/, /^\/admin\/coupons\/(new|[0-9a-f-]{36})$/, /^\/admin\/finder$/, /^\/admin\/labels$/];
 
 export function hidesAdminNav(path: string) {
   return OWN_BAR.some((r) => r.test(path));

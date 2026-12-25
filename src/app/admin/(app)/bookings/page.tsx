@@ -8,6 +8,7 @@ import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
+import { TitleRow } from "@/components/admin/TitleRow";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { inputClass } from "@/components/ui/styles";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
@@ -106,7 +107,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
     const found = await search(q, status);
     return (
       <div className="flex flex-col gap-4 md:gap-6">
-        <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
+        <TitleRow title={a.title} />
         {searchForm}
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-bold">
@@ -146,7 +147,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
+      <TitleRow title={a.title} />
       {searchForm}
       {groups.map((g) =>
         g.rows.length || g.empty ? (

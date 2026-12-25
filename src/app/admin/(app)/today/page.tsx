@@ -8,6 +8,7 @@ import { gearNames } from "@/lib/gear-names";
 import { lateBy } from "@/lib/late";
 import { getMessages } from "@/i18n";
 import { stillNeeded, waCleanBody, waGuard, waLink, WA_FREE_AGAIN_HOURS } from "@/lib/messages/whatsapp";
+import { TitleRow } from "@/components/admin/TitleRow";
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
@@ -199,7 +200,7 @@ export default async function TodayPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
+      <TitleRow title={a.title} />
       {sections.map((s) => (
         // An empty section is one short line, so the ones with work in them stay high on the screen.
         <section key={s.title} className={s.jobs.length ? "flex flex-col gap-2" : "flex flex-wrap items-baseline gap-x-3"}>

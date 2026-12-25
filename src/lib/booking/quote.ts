@@ -129,8 +129,10 @@ export const getCartLines = cache(async (): Promise<CartLine[]> => {
 /**
  * Prices a cart for the chosen dates. Prices and deposits come straight from the database (not the
  * cache), so a price changed a moment ago is used. Unknown, hidden or archived products drop out.
+ * `staffPlace`: staff book for someone at this branch, so nothing is read from the browser's own
+ * cookies (chosen place, coupon, unfinished booking).
  */
-export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?: BookingSettings): Promise<Quote> {
+export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?: BookingSettings, staffPlace?: string): Promise<Quote> {
   const s = settings ?? (await getBookingSettings());
   const gear = cart.filter((l) => !isKitLine(l));
   const features = await getFeatures();
@@ -140,12 +142,12 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   const db = createAdminClient();
   const [catalogue, seen, fresh, kits, freshKits, held, place] = await Promise.all([
     getCatalogue(),
-    getAvailability(dates),
+    staffPlace ? getAvailability(dates, staffPlace) : getAvailability(dates),
     ids.length ? db.from("products").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
     kitIds.length ? getKits() : Promise.resolve([] as Kit[]),
     kitIds.length ? db.from("kits").select("id, daily_price, deposit, discount_tiers, published, archived_at").in("id", kitIds) : Promise.resolve({ data: [], error: null }),
-    ownHeldIds(),
-    getChosenPlace(),
+    staffPlace ? [] : ownHeldIds(),
+    staffPlace ? { slug: staffPlace } : getChosenPlace(),
   ]);
   // The customer's own unfinished booking must not make their gear look taken.
   const mine = await unitsHeldOnlyBy(held, dates, place.slug, s.prepGapHours);
@@ -203,7 +205,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   let coupon: QuoteCoupon | null = null;
   let couponProblem: Quote["couponProblem"] = null;
   let couponNote: Quote["couponNote"] = null;
-  const code = features.coupons ? await getCouponCode() : null;
+  const code = features.coupons && !staffPlace ? await getCouponCode() : null;
   if (code && beforeCoupon > 0) {
     const found = await findCoupon(code);
     const choice = found ? chooseDiscount(found.coupon, fullPrice, beforeCoupon, found.usedBy, new Date()) : null;

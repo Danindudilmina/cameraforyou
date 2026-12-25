@@ -145,6 +145,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     pickup: t.admin.counter.pickupDone,
     return: b.depositTotal > 0 ? t.admin.counter.returnDone : t.admin.counter.returnDonePlain,
     part: t.admin.counter.partDone,
+    booked: fill(a.doneBooked, { code: b.code }),
+    asked: fill(a.doneAskOwner, { code: b.code }),
     approved: a.doneApproved,
     rejected: a.doneRejected,
     slip: a.doneSlip,
