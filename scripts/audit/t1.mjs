@@ -1,0 +1,21 @@
+import * as S from "./site.mjs"; const { check, bk, sql } = S;
+const own = await S.staff("owner"), st = await S.staff("staff");
+await S.group("J1", async () => {
+  const p = await S.product("test camera"), v = new S.Visitor("new");
+  S.choose(v, S.at(3), S.at(6), [[p.id, 1]]);
+  const cart = await v.get("/cart"); check("J1", "Cart shows Rs 5,400 (2,000 x 3 days, less 10%)", true, cart.plain.includes("5,400"));
+  const r = await S.book(v, S.person({ whatsapp: true }), "now"); check("J1", "Booking sent, waiting for bank transfer", "ok", r.error ?? "ok");
+  let b = await bk(r.code); check("J1", "Status, fee, held units", "awaiting_payment 5400 1", `${b.status} ${b.rental_fee} ${b.held}`);
+  const pg = await v.get(`/booking/${r.code}?k=${r.k}`); check("J1", "Customer page shows the amount to pay", true, pg.plain.includes("5,400")); 
+  const s = await S.slip(v, r.code, r.k); check("J1", "Slip upload confirms", true, s.c?.ok);
+  b = await bk(r.code); check("J1", "Confirmed and paid", "confirmed advance 5400 confirmed", `${b.status} ${b.pays.map((x) => `${x.kind} ${x.amount} ${x.status}`)}`);
+  check("J1", "Admin shows paid", true, /5,400/.test((await st.get(`/admin/bookings/${r.code}`)).plain));
+  await S.started(r.code);
+  const pk = await S.pickup(st, r.code); check("J1", "Pickup finished by staff", true, pk?.ok === true); if (!pk?.ok) console.log(JSON.stringify(pk));
+  b = await bk(r.code); check("J1", "With the customer; nothing charged twice", "picked_up 1", `${b.status} ${b.pays.length}`);
+  const ci = await S.checkIn(st, r.code); check("J1", "Items checked in", true, ci?.ok);
+  const cl = await S.close(st, r.code); check("J1", "Return finished", true, cl?.ok);
+  b = await bk(r.code); check("J1", "Closed, no late fee", "closed 1", `${b.status} ${b.pays.length}`); check("J1", "The unit is free again straight away", true, (await sql("select upper(period)<=now() ok from unit_reservations where booking_id=$1", [b.id]))[0].ok);
+  console.log(b.msgs.map((m) => `${m.c}:${m.t}:${m.s}`).join("  "));
+});
+console.log(S.tally);

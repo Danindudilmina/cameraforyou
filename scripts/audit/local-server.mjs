@@ -21,7 +21,10 @@ if (original.split(RULE).length !== 2) throw new Error("@supabase/lite changed: 
 // It also reads +94700000001 as a plain number and loses the +. Supabase keeps it as text.
 const PLUS = String.raw`if(/^-?0\d+$/.test(r)||`;
 if (original.split(PLUS).length !== 2) throw new Error("@supabase/lite changed: check the + rule.");
-writeFileSync(`${lite}index.audit.js`, original.replace(RULE, "let h=f.filter(x=>globalThis.auditJunctions.has(x.junctionTable));").replace(PLUS, () => String.raw`if(/^\+\d/.test(r)||/^-?0\d+$/.test(r)||`));
+// Sign-in is this program's own stand-in: the signature is still checked here, only its lookup in the package's user list is skipped.
+const LOOKUP = "await t.var.authService.repo.find";
+if (original.split(LOOKUP).length !== 3) throw new Error("@supabase/lite changed: check the sign-in lookup.");
+writeFileSync(`${lite}index.audit.js`, original.replaceAll(LOOKUP, "(!t.var.authService)&&!await t.var.authService?.repo.find").replace(RULE, "let h=f.filter(x=>globalThis.auditJunctions.has(x.junctionTable));").replace(PLUS, () => String.raw`if(/^\+\d/.test(r)||/^-?0\d+$/.test(r)||`));
 // A rule such as "one active label per item" does not make a link one-to-one.
 const pgFile = `${lite}db/postgres/pglite/PgliteConnection`;
 const pgText = readFileSync(`${pgFile}.js`, "utf8");
@@ -121,6 +124,9 @@ async function session(u, aal) {
   return { access_token: makeToken({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, aal, amr: [{ method: "password", timestamp: now }], session_id: randomUUID(), iat: now, exp: now + 3600 }), token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: refresh, user: await userJson(u) };
 }
 
+const dbErrors = [];
+const keep = (e) => { dbErrors.push({ message: e.message, detail: e.detail, hint: e.hint, code: e.code }); if (dbErrors.length > 200) dbErrors.shift(); throw e; };
+for (const o of [pg]) for (const k of ["query", "exec", "transaction"]) { const f = o[k].bind(o); o[k] = (...a) => k === "transaction" ? f(async (tx) => { const q = tx.query.bind(tx); tx.query = (...b) => q(...b).catch(keep); return a[0](tx); }) : f(...a).catch(keep); }
 // ---------------------------------------------------------------- the data address
 const app = new App({
   connection,
@@ -258,7 +264,10 @@ createServer(async (req, res) => {
     // As on Supabase: a key in Authorization is the same as no person signed in.
     if (/^Bearer sb_/.test(headers.get("authorization") ?? "")) headers.delete("authorization");
     const r = await app.fetch(new Request(url, { method: req.method, headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : raw }), { peerAddress: null });
-    res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...cors }); res.end(Buffer.from(await r.arrayBuffer()));
+    let out = Buffer.from(await r.arrayBuffer()), status = r.status;
+    // Supabase passes a database error on with its own words, details and code.
+    if (status >= 400) { const m = /"message":"(?:error: )?((?:[^"\\]|\\.)*)"/i.exec(out.toString()); const e = m && dbErrors.findLast((x) => JSON.stringify(x.message).slice(1, -1) === m[1]); if (e) { status = e.code === "23505" ? 409 : e.code === "42501" ? 403 : 400; out = Buffer.from(JSON.stringify({ code: e.code, details: e.detail ?? null, hint: e.hint ?? null, message: e.message })); } }
+    const h = Object.fromEntries(r.headers); delete h["content-length"]; res.writeHead(status, { ...h, ...cors }); res.end(out);
   } catch (e) { console.error(req.method, url.pathname, e.message); reply({ status: 500, body: { message: e.message } }); }
 }).listen(PORT, "127.0.0.1", () => console.log(`Test database ready on http://127.0.0.1:${PORT} (${files.length} database files)`));
 
