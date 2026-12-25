@@ -1,9 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCatalogue } from "@/lib/catalogue/data";
-import { rentalPrice } from "@/lib/pricing";
+import { rentalPrice, type DiscountTier } from "@/lib/pricing";
 import { getBookingSettings } from "./quote";
-import { priceForDates } from "./changes";
 import type { BookingView } from "./service";
 import { getFeatures } from "@/lib/features";
 import type { StaffSession } from "@/lib/auth";
@@ -14,18 +13,11 @@ import type { StaffSession } from "@/lib/auth";
  * the booking; the database reserves the unit and stops double booking (public.add_pickup_unit).
  */
 
-/** Rental for one more item over this booking's days, with the booking's own discounts. */
-export async function extraPrice(b: BookingView, daily: number) {
-  const { days, line } = await extraPrices(b);
-  return { days, line: line(daily) };
-}
-
-/** The same for many items, reading the settings once. */
+/** Rental for more items over this booking's days: the item's own discounts, or the shop's saved on the booking. */
 async function extraPrices(b: BookingView) {
   const s = await getBookingSettings();
-  const tiers = Array.isArray(b.priceSnapshot.discounts) ? b.priceSnapshot.discounts : s.discounts;
-  const { days } = await priceForDates(b, new Date(b.pickupAt), new Date(b.returnAt));
-  return { days, line: (daily: number) => rentalPrice(daily, days, tiers).total };
+  const shop = Array.isArray(b.priceSnapshot.discounts) ? b.priceSnapshot.discounts : s.discounts;
+  return { days: b.chargedDays, line: (daily: number, own: DiscountTier[] | null) => rentalPrice(daily, b.chargedDays, own ?? shop).total };
 }
 
 export type ChangeResult = { ok: true; itemId: string; name: string; line: number; deposit: number } | { ok: false; error: "not_ready" | "unavailable" | "not_rentable" | "scanned" | "not_found" | "failed" };
@@ -33,10 +25,11 @@ export type ChangeResult = { ok: true; itemId: string; name: string; line: numbe
 export async function addScannedUnit(b: BookingView, me: StaffSession, unitId: string): Promise<ChangeResult> {
   if (b.status !== "confirmed") return { ok: false, error: "not_ready" };
   const db = createAdminClient();
-  const { data: u } = await db.from("units").select("id, products (id, name, daily_price, deposit, archived_at)").eq("id", unitId).maybeSingle();
+  const { data: u } = await db.from("units").select("id, products (id, name, daily_price, deposit, discount_tiers, archived_at)").eq("id", unitId).maybeSingle();
   const p = Array.isArray(u?.products) ? u.products[0] : u?.products;
   if (!u || !p || p.archived_at) return { ok: false, error: "not_rentable" };
-  const { line, days } = await extraPrice(b, p.daily_price);
+  const { line: price, days } = await extraPrices(b);
+  const line = price(p.daily_price, (p.discount_tiers as DiscountTier[] | null) ?? null);
   // Deposits switched off: gear added at the counter carries no deposit either.
   const deposit = (await getFeatures()).deposits ? p.deposit : 0;
   const { data: itemId, error } = await db.rpc("add_pickup_unit", { p_booking: b.id, p_unit: u.id, p_daily: p.daily_price, p_deposit: deposit, p_line: line, p_by: me.userId });
@@ -101,7 +94,7 @@ export async function addableGear(b: BookingView): Promise<AddableResult> {
   for (const u of free) count.set(u.product_id, (count.get(u.product_id) ?? 0) + 1);
   const gear = products
     .filter((p) => count.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, words: [p.brandName, ...p.searchTerms].filter(Boolean).join(" "), line: line(p.dailyPrice), free: count.get(p.id)! }));
+    .map((p) => ({ id: p.id, name: p.name, words: [p.brandName, ...p.searchTerms].filter(Boolean).join(" "), line: line(p.dailyPrice, p.discountTiers), free: count.get(p.id)! }));
   return { ok: true, days, gear: gear.sort((x, y) => x.name.localeCompare(y.name)) };
 }
 

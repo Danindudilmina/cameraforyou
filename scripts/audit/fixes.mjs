@@ -57,3 +57,16 @@ await problem(5, async () => {
   ok(5, "Two staff finish the same late return with damage at once: charged once", `closed balance ${fee} confirmed, damage_charge 1500 confirmed, late_fee ${2 * day} confirmed`, `${b.status} ${pays(b)}`); ok(5, "Both are told it worked", "true,true,true", said);
   ok(5, "One damage report", 1, (await sql("select count(*)::int n from damage_reports where booking_id=$1", [b.id]))[0].n); ok(5, "One receipt email", 1, mails(b, "returned"));
 });
+const oneKit = async () => (await sql("select k.id, k.daily_price, (select sum(p.daily_price*i.quantity)::int from kit_items i join products p on p.id=i.product_id where i.kit_id=k.id) parts, (select array_agg(i.product_id) from kit_items i where i.kit_id=k.id) ids from kits k where k.archived_at is null and k.published limit 1"))[0];
+const move = async (r, days) => { const end = new Date(S.iso(r.a).getTime() + days * 864e5 + 5.5 * 36e5).toISOString().slice(0, 16); return (await own.act("changeDates", [r.code, r.a, end, "Customer asked"], `/admin/bookings/${r.code}`)).value; };
+const addsUp = async (r, words) => { const pg = (await own.get(`/admin/bookings/${r.code}`)).plain; return words.every((w) => pg.includes(w)); };
+await problem(6, async () => {
+  const kit = await oneKit(); let r = await make({}, "pickup", [["k" + kit.id, 1]], 1); await move(r, 2); let b = await bk(r.code);
+  ok(6, `Kit at ${kit.daily_price} a day (its parts cost ${kit.parts}) moved from 1 to 2 days`, `${2 * kit.daily_price} ${2 * kit.daily_price}`, `${b.rental_fee} ${b.items.reduce((n, i) => n + i.line, 0)}`);
+  await move(r, 1); ok(6, "…and back to 1 day: the first price again", kit.daily_price, (await bk(r.code)).rental_fee);
+  const nik = (await sql("select id, daily_price, discount_tiers from products where archived_at is null and published and daily_price=8500 limit 1"))[0]; await sql(`update products set discount_tiers='[{"min_days":2,"percent":20}]' where id=$1`, [nik.id]);
+  r = await make({}, "pickup", [[nik.id, 1]], 2); await sql("update products set discount_tiers=null where id=$1", [nik.id]); await move(r, 3); b = await bk(r.code);
+  ok(6, "Item booked with its own 20% discount, moved to 3 days after that discount was removed: keeps it", 20400, b.rental_fee); await sql("update products set discount_tiers=$2::jsonb where id=$1", [nik.id, JSON.stringify(nik.discount_tiers)]);
+  const x = await make({}, "now", [[nik.id, 1]], 1); await move(x, 2); b = await bk(x.code); ok(6, "Not paid yet: the amount to pay now follows the new price", "17000 17000", `${b.rental_fee} ${b.advance_amount}`);
+  await own.act("addDiscount", [x.code, 500, "Regular customer"], `/admin/bookings/${x.code}`); await move(x, 3); b = await bk(x.code); ok(6, "Staff discount stays: 8,500 x 3 less 10% less 500", "22450 3050", `${b.rental_fee} ${b.discount_amount}`); ok(6, "…and the booking page shows both discounts", true, await addsUp(x, ["22,450", "2,550", "500"]));
+});

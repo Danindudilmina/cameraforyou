@@ -96,7 +96,7 @@ export type KitQuoteLine = {
   ok: boolean;
 };
 
-export type QuoteCoupon = { id: string; code: string; amount: number };
+export type QuoteCoupon = { id: string; code: string; amount: number } & Pick<Coupon, "kind" | "value" | "minSpend" | "canCombine">;
 
 export type Quote = {
   lines: QuoteLine[];
@@ -197,7 +197,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const a = availability.get(l.id);
     lines.push({
-      product: { ...shown, dailyPrice: row.daily_price, deposit: dep(row.deposit) },
+      product: { ...shown, dailyPrice: row.daily_price, deposit: dep(row.deposit), discountTiers: (row.discount_tiers as DiscountTier[] | null) ?? null },
       qty: l.qty,
       price,
       lineTotal: price.total * l.qty,
@@ -209,7 +209,7 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
   }
   const kitLines: KitQuoteLine[] = keptKits.map((l) => {
     const row = liveKits.get(l.id)!;
-    const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: dep(row.deposit) };
+    const kit = { ...kitById.get(l.id)!, dailyPrice: row.daily_price, deposit: dep(row.deposit), discountTiers: (row.discount_tiers as DiscountTier[] | null) ?? null };
     const price = rentalPrice(row.daily_price, days, (row.discount_tiers as DiscountTier[] | null) ?? s.discounts);
     const short = kit.items.find((i) => !enough(i.product.id));
     return { kit, qty: l.qty, price, lineTotal: price.total * l.qty, deposit: dep(row.deposit) * l.qty, shortOf: short?.product.name ?? null, ok: !short };
@@ -230,7 +230,8 @@ export async function quoteCart(cart: CartLine[], dates: ChosenDates, settings?:
     else if (choice.use === "none") couponProblem = { code, reason: choice.reason };
     else if (choice.use === "longRental") couponNote = { code: found.coupon.code, kept: "longRental" };
     else {
-      coupon = { id: found.coupon.id, code: found.coupon.code, amount: choice.amount };
+      const { id, code: used, kind, value, minSpend, canCombine } = found.coupon;
+      coupon = { id, code: used, amount: choice.amount, kind, value, minSpend, canCombine };
       if (choice.dropLongRental) {
         // The coupon saves more: every line goes back to its full price, then the coupon comes off.
         couponNote = { code: found.coupon.code, kept: "coupon" };

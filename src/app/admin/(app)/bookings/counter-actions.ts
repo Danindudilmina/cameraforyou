@@ -9,7 +9,7 @@ import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { facts, loadBooking } from "@/lib/booking/service";
 import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent, type UploadTarget } from "@/lib/booking/handover";
-import { clashFor, priceForDates } from "@/lib/booking/changes";
+import { applyDates, clashFor, priceForDates } from "@/lib/booking/changes";
 import { moneyState } from "@/lib/booking/counter";
 import { staffDiscount } from "@/lib/booking/breakdown";
 import { sendEmail } from "@/lib/messages/send";
@@ -141,17 +141,8 @@ export async function changeDates(code: string, pickup: string, ret: string, why
   const p = b.status === "picked_up" ? new Date(b.pickupAt) : colombo(pickup);
   const r = colombo(ret);
   if (r <= p) return { ok: false, error: getMessages().admin.calendar.badDates };
-  const price = await priceForDates(b, p, r);
-  const { error } = await createAdminClient().rpc("change_booking_dates", {
-    p_booking: b.id,
-    p_pickup: p.toISOString(),
-    p_return: r.toISOString(),
-    p_days: price.days,
-    p_rental_fee: price.fee,
-    p_by: me.userId,
-    p_reason: why.trim().slice(0, 300),
-  });
-  if (error) return { ok: false, error: error.message === "unavailable" ? fill(getMessages().admin.calendar.clash, { what: error.details ?? "" }) : error.message };
+  const price = await applyDates(b, p, r, { userId: me.userId, reason: why.trim().slice(0, 300) });
+  if (!price.ok) return { ok: false, error: price.clash !== undefined ? fill(getMessages().admin.calendar.clash, { what: price.clash }) : price.error };
   await audit(me.userId, "booking.change_dates", code, { from: { pickup: b.pickupAt, return: b.returnAt, fee: b.rentalFee }, to: { pickup: p, return: r, fee: price.fee }, reason: why.trim() });
   refresh(code);
   return { ok: true };
@@ -214,17 +205,8 @@ export async function decideExtension(code: string, requestId: string, approve: 
     return { ok: true };
   }
   const newReturn = new Date(x.new_return_at);
-  const price = await priceForDates(b, new Date(b.pickupAt), newReturn);
-  const { error } = await db.rpc("change_booking_dates", {
-    p_booking: b.id,
-    p_pickup: b.pickupAt,
-    p_return: newReturn.toISOString(),
-    p_days: price.days,
-    p_rental_fee: price.fee,
-    p_by: me.userId,
-    p_reason: "Extension approved",
-  });
-  if (error) return { ok: false, error: error.message === "unavailable" ? fill(getMessages().admin.calendar.clash, { what: error.details ?? "" }) : error.message };
+  const price = await applyDates(b, new Date(b.pickupAt), newReturn, { userId: me.userId, reason: "Extension approved" });
+  if (!price.ok) return { ok: false, error: price.clash !== undefined ? fill(getMessages().admin.calendar.clash, { what: price.clash }) : price.error };
   await db.from("extension_requests").update({ status: "approved", decided_by: me.userId, decided_at: now }).eq("id", x.id);
   await audit(me.userId, "extension.approve", code, { request: x.id, newReturn, feeBefore: b.rentalFee, feeAfter: price.fee });
   const updated = (await loadBooking(code)) ?? b;

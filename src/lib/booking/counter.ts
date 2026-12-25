@@ -10,7 +10,6 @@
  * A charge or balance with method "adjustment" was taken out of the deposit, so it lowers the
  * deposit still held instead of being new money from the customer.
  */
-import { rentalPrice, type DiscountTier } from "@/lib/pricing";
 
 export type LedgerLine = { kind: string; method: string; amount: number; status: string };
 
@@ -149,10 +148,3 @@ export function settleDeposit(held: number, charges: Charge[], backMethod: "cash
   return { entries, depositBack: left, customerPays, charged: charges.reduce((n, c) => n + Math.max(0, c.amount), 0) };
 }
 
-/**
- * New rental fee for new dates, with the prices and discounts frozen on the booking. Each item is
- * priced on its own (as at checkout) and added up.
- */
-export function feeForDays(dailyPrices: number[], days: number, tiers: readonly DiscountTier[]): number {
-  return dailyPrices.reduce((n, p) => n + rentalPrice(p, days, tiers).total, 0);
-}

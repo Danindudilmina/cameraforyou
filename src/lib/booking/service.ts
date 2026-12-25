@@ -320,6 +320,8 @@ export async function holdGear(
       total: l.price.total,
       discount_percent: l.price.discountPercent,
       capped_at_days: l.price.cappedAtDays ?? null,
+      // Its own long-rental discounts; null = the shop's. Used when the dates change.
+      tiers: l.product.discountTiers,
     })),
     kits: quote.kits.map((l) => ({
       kit_id: l.kit.id,
@@ -330,9 +332,10 @@ export async function holdGear(
       full_price: l.price.fullPrice,
       total: l.price.total,
       discount_percent: l.price.discountPercent,
+      tiers: l.kit.discountTiers,
       items: l.kit.items.map((i) => ({ product_id: i.product.id, name: i.product.name, qty: i.qty })),
     })),
-    coupon: quote.coupon ? { code: quote.coupon.code, amount: quote.coupon.amount } : null,
+    coupon: quote.coupon ? { code: quote.coupon.code, amount: quote.coupon.amount, kind: quote.coupon.kind, value: quote.coupon.value, min_spend: quote.coupon.minSpend, can_combine: quote.coupon.canCombine } : null,
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,

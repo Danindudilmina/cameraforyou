@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LATE_STEPS as LIST, agreedLateRule, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
+import { DEFAULT_LATE_STEPS as LIST, agreedLateRule, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
@@ -111,13 +111,5 @@ describe("settleDeposit", () => {
       const r = settleDeposit(held, [{ kind: "balance", amount: 4000, note: "x" }, { kind: "late_fee", amount: 8000, note: "y" }], "cash");
       expect(r.charged + r.depositBack).toBe(held + r.customerPays);
     }
-  });
-});
-
-describe("feeForDays", () => {
-  const tiers = [{ min_days: 3, percent: 10 }, { min_days: 7, percent: 25 }];
-  it("prices each item with the booking's discounts", () => {
-    expect(feeForDays([8000], 2, tiers)).toBe(16000);
-    expect(feeForDays([8000, 400], 3, tiers)).toBe(21600 + 1080);
   });
 });
