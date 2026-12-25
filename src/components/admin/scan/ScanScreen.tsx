@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
@@ -52,9 +52,28 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
     if (mode !== "lookup") setList((l) => [{ key, tone: r.tone, title: r.title }, ...l].slice(0, 100));
   };
 
+  // A pickup, return or booking opens by itself. Not for scans sent late, after a lost connection:
+  // by then staff may be in the middle of something else.
+  const go = (r: ScanReply, key: string, replace = false) => {
+    if (mode !== "lookup" || !r.open) return show(r, key);
+    signal(r.tone, soundRef.current);
+    setReply(null);
+    setShown({ tone: r.tone, title: r.title, detail: m.opening, key });
+    if (replace) router.replace(r.open);
+    else router.push(r.open);
+  };
+  // This screen is kept in memory: coming back to it must find the camera ready, not the last result.
+  useLayoutEffect(
+    () => () => {
+      setShown(null);
+      setReply(null);
+    },
+    [],
+  );
+
   const queue = useScanQueue(`cfy_scan_${mode}`, send, (r, p) => show(r, p.clientId));
 
-  const onCode = async (raw: string, method: "camera" | "typed") => {
+  const onCode = async (raw: string, method: "camera" | "typed", fromAddress = false) => {
     const key = newId();
     const r = await queue.submit(raw, method);
     if (!r) {
@@ -62,7 +81,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
       setShown({ tone: "waiting", title: m.waiting, detail: raw, key });
       return;
     }
-    show(r, key);
+    go(r, key, fromAddress);
   };
 
   // Opened from a label (/q/<code>) by a signed-in staff member: check that code at once.
@@ -70,7 +89,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
   useEffect(() => {
     if (initialCode && !started.current) {
       started.current = true;
-      void onCode(initialCode, "camera");
+      void onCode(initialCode, "camera", true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the code in the address
   }, [initialCode]);

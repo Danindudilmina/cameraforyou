@@ -2,7 +2,8 @@
  * What a scanned or typed code means (docs/addon-qr-whatsapp.md, Part A).
  * - A unit's QR label:   https://<site>/q/<10 random letters and digits>
  * - The short code printed beside it, for scratched labels: U-0042
- * - The QR on a customer's booking page: https://<site>/admin/bookings/CFY-7K4M
+ * - The QR on a customer's booking page: https://<site>/admin/scan?code=CFY-7K4M
+ *   (before 25 Dec 2026: https://<site>/admin/bookings/CFY-7K4M, still read)
  * Used on the phone (to ignore junk at once) and on the server (which decides everything).
  */
 
@@ -21,14 +22,18 @@ export function parseScan(raw: string): ScanTarget | null {
   // Links: only the path matters (TEST labels carry the test address, final ones cameraforyou.lk).
   if (/^https?:\/\//i.test(text)) {
     let path: string;
+    let code: string;
     try {
-      path = new URL(text).pathname;
+      const u = new URL(text);
+      path = u.pathname;
+      code = (u.searchParams.get("code") ?? "").toUpperCase();
     } catch {
       return null;
     }
     const q = path.match(/^\/q\/([A-Za-z0-9]{10})\/?$/i);
     if (q && LABEL.test(q[1].toUpperCase())) return { kind: "label", code: q[1].toUpperCase() };
     const b = path.match(/^\/admin\/bookings\/(CFY-[A-Za-z0-9]{4,6})(?:\/.*)?$/i);
+    if (/^\/admin\/scan\/?$/i.test(path) && BOOKING.test(code)) return { kind: "booking", code };
     if (b && BOOKING.test(b[1].toUpperCase())) return { kind: "booking", code: b[1].toUpperCase() };
     return null;
   }

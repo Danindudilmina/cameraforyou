@@ -718,7 +718,7 @@ export const en = {
       modes: { lookup: "Look up", prepare: "Prepare", stock: "Stock check", move: "Move" },
       modeHelp: {
         move: "Sending gear to another place? Choose where it is going, then scan each item. Scan it again when it arrives.",
-        lookup: "Scan any item to see where it is and what to do next.",
+        lookup: "Scan an item or a customer's booking QR. Its pickup or return opens by itself.",
         prepare: "Packing for a pickup? Scan each item. Today shows the booking as Packed.",
         stock: "Scan everything on the shelf, then press Show result.",
       },
@@ -747,6 +747,7 @@ export const en = {
       otherLocation: "This item belongs to another location.",
       bookingFound: "Booking {code}",
       openBooking: "Open booking",
+      opening: "Opening…",
       lostTitle: "{unit} is reported LOST OR STOLEN",
       lostDetail: "Keep the item and do not rent it out. The owner has been told.",
       lostSince: "Reported {since}",

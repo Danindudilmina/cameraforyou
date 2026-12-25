@@ -165,6 +165,14 @@ describe("pickup by scanning", () => {
     expect(junk.result).toBe("unknown");
   });
 
+  it("a booking QR opens its pickup, and nothing changes yet", async () => {
+    const r = await scan.lookupScan(me as never, input(`https://cameraforyou.lk/admin/scan?code=${code}`));
+    expect(r.open).toBe(`/admin/bookings/${code}/pickup`);
+    expect((await fresh()).status).toBe("confirmed");
+    const partner = await scan.lookupScan({ ...me, role: "partner" } as never, input(code, "typed"));
+    expect(partner.open).toBeUndefined();
+  });
+
   it("finishes the pickup once all are scanned", async () => {
     const r = await handover.completePickup(await fresh(), me as never, { idChecked: true, ticks: {}, photos: [], balanceMethod: "cash", depositMethod: "cash", lowerDeposit: null, signaturePath: `${bookingId}/pickup/x.png` });
     expect(r).toEqual({ ok: true });
@@ -173,6 +181,12 @@ describe("pickup by scanning", () => {
 });
 
 describe("return by scanning", () => {
+  it("an item or booking QR opens the return while the gear is out", async () => {
+    expect((await scan.lookupScan(me as never, input(url(A)))).open).toBe(`/admin/bookings/${code}/return?scan=${A.short_code}`);
+    expect((await scan.lookupScan(me as never, input(code, "typed"))).open).toBe(`/admin/bookings/${code}/return`);
+    expect((await fresh()).status).toBe("picked_up");
+  });
+
   it("refuses a unit from outside the booking", async () => {
     const r = await scan.bookingScan(me as never, await fresh(), "return", input(url(A2)));
     expect(r.result).toBe("not_on_booking");
@@ -199,6 +213,10 @@ describe("return by scanning", () => {
     expect(sent.some((m) => m.template === "items_back")).toBe(true);
     const { data: res } = await db.from("unit_reservations").select("active").eq("booking_id", bookingId).eq("active", true);
     expect(res?.length).toBe(2);
+  });
+
+  it("scans of gear that is back open the check", async () => {
+    for (const raw of [url(A), code]) expect((await scan.lookupScan(me as never, input(raw))).open).toBe(`/admin/bookings/${code}/return`);
   });
 
   it("checking the gear settles the deposit and frees the units", async () => {
