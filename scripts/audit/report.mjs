@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from "node:fs"; const J=(f)=>JSON.parse(readFileSync(f,"utf8"));
+const checklist = readFileSync("audit-data/checklist.txt","utf8").trim().split("\n"); const count={Pass:0,Fail:0,"Partly works":0,"Not tested":0,"Not built":0}; let sec="", out="";
+for(const l of checklist){ if(l.startsWith("#")){ out+=`\n### ${l.slice(1).trim()}\n\n| Test | Result | What happened |\n|---|---|---|\n`; continue;} const [r,t,p]=l.split("|").map(x=>x.trim()); if(!(r in count)) throw new Error("bad result: "+l); count[r]++; out+=`| ${t} | **${r}** | ${p??""} |\n`; }
+const btn=Object.fromEntries(J("audit-data/buttons.json").map(([p,,b])=>[p,b.split("; ").filter(x=>!["Close","Call 076 700 3456","WhatsApp us","Search","Done"].includes(x)&&!/^Test |^Caller /.test(x)).join(", ")]));
+const acc=J("audit-data/access.json").map(r=>[r[0].replace(/CFY-\w+/,"[code]").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/,"[id]"),...r.slice(1).map(x=>x===200?"yes":"no")]);
+let t2="**Customer pages** (anyone can open them)\n\n| Address | Main buttons |\n|---|---|\n"; for(const [p,b] of Object.entries(btn)) if(!/^(\/admin|…)/.test(p)) t2+=`| \`${p}\` | ${b||"(only the header and footer)"} |\n`;
+t2+="\n**Admin buttons**\n\n| Address | Main buttons |\n|---|---|\n"; for(const [p,b] of Object.entries(btn)) if(/^(\/admin|…)/.test(p)) t2+=`| \`${p}\` | ${b||"(none)"} |\n`;
+t2+="\n**Who can open each admin page** (each one was requested as every kind of person)\n\n| Address | Signed out | Owner without the 6-digit code | Signed in, not staff | Galle partner | Staff | Owner |\n|---|---|---|---|---|---|---|\n"; for(const r of acc){ if(r[0]==="/admin"||/\/label$/.test(r[0])) continue; t2+=`| \`${r[0]}\` | ${r.slice(1).join(" | ")} |\n`; }
+let md=readFileSync("audit-data/report-src.md","utf8").replace("{{COUNT}}",`| Pass | Fail | Partly works | Not tested | Not built |\n|---|---|---|---|---|\n| ${Object.values(count).join(" | ")} |`).replace("{{TABLE2}}",t2).replace("{{CHECKLIST}}",out);
+writeFileSync("docs/audit-report.md",md); console.log(JSON.stringify(count), md.split("\n").length,"lines", md.match(/\{\{.*?\}\}/g));
