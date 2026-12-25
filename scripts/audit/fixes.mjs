@@ -106,3 +106,12 @@ await problem(12, async () => {
   ok(12, "An alert goes out and shows in the bell list", "1 true", `${mails(b, "owner_lost_booked")} ${(await st.get("/admin/notifications")).plain.includes("Lost item is on this booking")}`);
   await own.act("markFound", [u.id], `/admin/units/${u.id}`); ok(12, "Found again: gone from Today", false, (await own.get("/admin/today")).plain.includes(r.code));
 });
+await problem(11, async () => {
+  const caller = (o) => st.act("bookForCaller", [{ place: "moratuwa", items: [{ id: cam.id, qty: 1 }], name: "Caller Test", ...o }], "/admin/bookings/new").then((x) => x.value), count = async (p) => (await sql("select count(*)::int n from bookings b join customers c on c.id=b.customer_id where c.phone=$1 and b.status not in ('expired','cancelled')", [`+94${p.slice(1)}`]))[0].n;
+  let [a, b] = slot(1), o = { dates: `${a}~${b}`, phone: S.phone(), expected: 2000 }; const t = await Promise.all([caller(o), caller(o), caller(o)]);
+  ok(11, "Book tapped three times at once for a new caller: one booking, the same number each time", "1 1 true", `${await count(o.phone)} ${new Set(t.map((x) => x?.code)).size} ${t.every((x) => x?.ok)}`);
+  ok(11, "…and one customer", 1, (await sql("select count(*)::int n from customers where phone=$1", [`+94${o.phone.slice(1)}`]))[0].n);
+  const again = await caller(o); ok(11, "Sent again a few seconds later: the same booking", `true ${t[0]?.code} 1`, `${again?.ok} ${again?.code} ${await count(o.phone)}`);
+  await sql("update bookings set created_at=now()-interval '5 minutes' where code=$1", [t[0].code]); const more = await caller(o); ok(11, "The same gear again 5 minutes later is a new booking", "true 2", `${more?.ok} ${await count(o.phone)}`);
+  [a, b] = slot(1); o = { ...o, dates: `${a}~${b}` }; ok(11, "Other dates for the same caller: a new booking", "true 3", `${(await caller(o))?.ok} ${await count(o.phone)}`);
+});

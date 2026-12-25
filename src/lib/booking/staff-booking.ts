@@ -7,6 +7,7 @@ import { chargedDays } from "@/lib/rental-days";
 import { rentalPrice } from "@/lib/pricing";
 import { getFeatures } from "@/lib/features";
 import { formatDayTime } from "@/lib/format";
+import { stableId } from "@/lib/stable-id";
 import { findCustomerByPhone, findOrCreateCustomer } from "@/lib/customer";
 import { kitLineId, parseCart, serializeCart, type CartLine } from "./cart";
 import { getBookingSettings, quoteCart } from "./quote";
@@ -104,6 +105,33 @@ export type StaffBookingResult =
   | { ok: false; reason: DateProblem | "phone" | "name" | "blocked" | "empty" | "unavailable" | "generic"; item?: string }
   | { ok: false; reason: "price"; total: number };
 
+const JUST_NOW = 2 * 60_000;
+
+/**
+ * The same number, place, dates and gear booked by staff in the last two minutes. `id` is the id for
+ * a new one: two taps at the same moment work out the same id, and the database keeps the first.
+ */
+async function justBooked(phone: string, place: string, dates: ChosenDates, cart: CartLine[]): Promise<{ found: Extract<StaffBookingResult, { ok: true }> | null; id: string }> {
+  const gear = cart.map((l) => `${l.id}:${l.qty}`).sort().join(",");
+  const from = pickupAt(dates).toISOString();
+  const to = returnAt(dates).toISOString();
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .select("id, code, status, created_at, customers!inner (phone)")
+    .eq("customers.phone", phone)
+    .eq("pickup_at", from)
+    .eq("return_at", to)
+    .order("created_at");
+  if (error) throw new Error(error.message);
+  const ids = (data ?? []).map((_, n) => stableId("staff booking", phone, place, from, to, gear, n));
+  const last = (data ?? []).findLast((b) => ids.includes(b.id) && Date.now() - new Date(b.created_at).getTime() < JUST_NOW && !["expired", "cancelled", "rejected"].includes(b.status));
+  return {
+    // "held": the other tap is still finishing it.
+    found: last ? { ok: true, code: last.code, waiting: last.status === "awaiting_review" } : null,
+    id: stableId("staff booking", phone, place, from, to, gear, (data ?? []).length),
+  };
+}
+
 export async function staffBook(input: StaffBookingInput, by: BookedBy): Promise<StaffBookingResult> {
   const r = await readDates(input.dates, input.place);
   if ("reason" in r) return { ok: false, reason: r.reason };
@@ -115,11 +143,20 @@ export async function staffBook(input: StaffBookingInput, by: BookedBy): Promise
   const cart = parseCart(serializeCart(input.items));
   if (!cart.length) return { ok: false, reason: "empty" };
 
+  // Book tapped twice (or sent again after a slow answer): the same booking, not a second one.
+  const twin = await justBooked(phone, input.place, r.dates, cart);
+  if (twin.found) return twin.found;
+
   const settings = await getBookingSettings();
   const quote = await quoteCart(cart, r.dates, settings, input.place);
   // Something was hidden or removed meanwhile: never book less than staff read out.
   if (quote.lines.length + quote.kits.length !== cart.length) return { ok: false, reason: "unavailable" };
   const problem = quoteProblem(quote);
+  // Not free because the first tap has just taken it.
+  if (problem?.reason === "unavailable") {
+    const again = await justBooked(phone, input.place, r.dates, cart);
+    if (again.found) return again.found;
+  }
   if (problem) return { ok: false, reason: problem.reason === "unavailable" ? "unavailable" : "empty", item: problem.name };
   // The caller was told another price: show the new one before booking.
   if (quote.rentalFee !== input.expected) return { ok: false, reason: "price", total: quote.rentalFee };
@@ -130,7 +167,11 @@ export async function staffBook(input: StaffBookingInput, by: BookedBy): Promise
     customer = await findOrCreateCustomer({ fullName: name, phone, email: null, whatsapp: false });
   }
 
-  const held = await holdGear(customer, { dates: r.dates, placeSlug: input.place, quote, settings, purpose: null, note: null });
+  const held = await holdGear(customer, { dates: r.dates, placeSlug: input.place, quote, settings, purpose: null, note: null, id: twin.id });
+  if (!held.ok && (held.reason === "same" || held.reason === "unavailable")) {
+    const again = await justBooked(phone, input.place, r.dates, cart);
+    if (again.found) return again.found;
+  }
   if (!held.ok) return { ok: false, reason: held.reason === "unavailable" ? "unavailable" : "generic", item: held.name };
   const db = createAdminClient();
   await db.from("bookings").update({ created_by: by.userId }).eq("id", held.id);

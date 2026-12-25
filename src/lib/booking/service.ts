@@ -224,7 +224,7 @@ const adminLink = (code: string) => `${siteUrl()}/admin/bookings/${code}`;
 
 export type StartResult =
   | { ok: true; code: string; id: string }
-  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "couponGone" | "generic"; name?: string };
+  | { ok: false; reason: "noDates" | "empty" | "unavailable" | "tooSoon" | "blocked" | "couponGone" | "generic" | /** A booking with this id is already saved. */ "same"; name?: string };
 
 /**
  * Owner decision (19 Dec 2026): customers no longer upload ID online; staff check the original NIC
@@ -256,12 +256,21 @@ export async function startBooking(customer: Customer, extra: { purpose: string 
 
   const db = createAdminClient();
   // One unfinished checkout per customer: release any older one first.
-  const { data: oldHeld } = await db.from("bookings").select("id").eq("customer_id", customer.id).eq("status", "held");
+  const { data: before, error } = await db.from("bookings").select("id, status").eq("customer_id", customer.id);
+  if (error) throw new Error(error.message);
+  const oldHeld = before.filter((o) => o.status === "held");
   // Also one started on this phone with another number.
-  for (const id of new Set([...(oldHeld ?? []).map((o) => o.id as string), ...(await ownHeldIds())])) await db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Started a new booking" });
+  for (const id of new Set([...oldHeld.map((o) => o.id as string), ...(await ownHeldIds())])) await db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Started a new booking" });
 
   // Booked at the place the customer chose.
-  return holdGear(customer, { dates, placeSlug: (await getChosenPlace()).slug, quote, settings, ...extra });
+  const placeSlug = (await getChosenPlace()).slug;
+  // Two taps at the same moment work out the same id: the database keeps the first, and both get it.
+  const gear = cart.map((l) => `${l.id}:${l.qty}`).sort().join(",");
+  const id = stableId("checkout", customer.id, placeSlug, pickup.toISOString(), returnAt(dates).toISOString(), gear, before.length);
+  const held = await holdGear(customer, { dates, placeSlug, quote, settings, ...extra, id });
+  if (held.ok || held.reason !== "same") return held;
+  const { data: first } = await db.from("bookings").select("id, code").eq("id", id).maybeSingle();
+  return first ? { ok: true, id: first.id, code: first.code } : { ok: false, reason: "generic" };
 }
 
 /** Why this gear can't be booked, or null when all of it is free. */
@@ -280,7 +289,7 @@ export function quoteProblem(quote: Quote): Extract<StartResult, { ok: false }> 
  */
 export async function holdGear(
   customer: Pick<Customer, "id">,
-  { dates, placeSlug, quote, settings, purpose, note }: { dates: ChosenDates; placeSlug: string; quote: Quote; settings: BookingSettings; purpose: string | null; note: string | null },
+  { dates, placeSlug, quote, settings, purpose, note, id = randomUUID() }: { dates: ChosenDates; placeSlug: string; quote: Quote; settings: BookingSettings; purpose: string | null; note: string | null; /** Given by the caller when the same booking may be sent twice. */ id?: string },
 ): Promise<StartResult> {
   const db = createAdminClient();
   const now = new Date();
@@ -343,7 +352,6 @@ export async function holdGear(
     cancellation: settings.cancellation,
     refund_by_us: settings.refundByUs,
   };
-  const id = randomUUID();
   const holdUntil = new Date(now.getTime() + settings.checkoutHoldMinutes * 60_000);
   const isDemo = quote.lines.some((l) => l.product.isDemo) || quote.kits.some((l) => l.kit.isDemo || l.kit.items.some((i) => i.product.isDemo));
 
@@ -370,6 +378,7 @@ export async function holdGear(
     p_note: note,
     p_is_demo: isDemo,
   });
+  if (alreadyThere(error)) return { ok: false, reason: "same" };
   if (!error && quote.coupon) {
     // One coupon per booking; the database checks the usage limit one booking at a time.
     const claim = await db.rpc("claim_coupon", { p_booking: id, p_coupon: quote.coupon.id, p_discount: quote.coupon.amount });

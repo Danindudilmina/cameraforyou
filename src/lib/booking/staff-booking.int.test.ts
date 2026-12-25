@@ -88,6 +88,8 @@ describe("staff booking for a caller", () => {
   it("cannot book more than is free", async () => {
     const before = (await db.from("bookings").select("id", { count: "exact", head: true })).count;
     const qty = gear.free; // one is now taken
+    // Not the same tap again (that gives back the first booking), but a new order some minutes later.
+    await db.from("bookings").update({ created_at: new Date(Date.now() - 5 * 60_000).toISOString() }).eq("customer_id", (await db.from("customers").select("id").eq("phone", PHONE).single()).data!.id);
     expect(await staffBook(input({ items: [{ id: gear.id, qty }], expected: gear.total * qty }), by)).toMatchObject({ reason: "unavailable", item: gear.name });
     expect((await db.from("bookings").select("id", { count: "exact", head: true })).count).toBe(before);
   });
