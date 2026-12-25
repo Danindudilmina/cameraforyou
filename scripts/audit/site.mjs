@@ -23,8 +23,8 @@ export class Visitor {
     const id = actions[name]; if (!id) throw new Error(`no action ${name}`);
     const r = await fetch(SITE + path, { method: "POST", redirect: "manual", headers: { cookie: this.cookies(), "next-action": id, "content-type": "text/plain;charset=UTF-8", accept: "text/x-component", origin: SITE, "x-nf-client-connection-ip": this.ip, "x-forwarded-for": this.ip }, body: JSON.stringify(esc(args)) });
     this.take(r); const text = await r.text(); const to = r.headers.get("x-action-redirect")?.split(";")[0] ?? r.headers.get("location");
-    let value; const rows = new Map([...text.matchAll(/^([0-9a-f]+):([[{"\dtfn].*)$/gm)].map((m) => [m[1], m[2]]));
-    try { const a = JSON.parse(rows.get("0") ?? "null")?.a; const ref = /^\$@([0-9a-f]+)$/.exec(a ?? "")?.[1]; if (ref && rows.has(ref)) value = JSON.parse(rows.get(ref)); } catch { /* not plain data */ }
+    let value; if (to) return { status: r.status, to, value, text }; const rows = new Map([...text.matchAll(/^([0-9a-f]+):([[{"\dtfn].*)$/gm)].map((m) => [m[1], m[2]]));
+    try { const a = JSON.parse(rows.get("0") ?? "null")?.a; const ref = /^\$@([0-9a-f]+)$/.exec(a ?? "")?.[1]; if (ref && rows.has(ref)) value = JSON.parse(rows.get(ref), (k, x) => x === "$undefined" ? undefined : x); } catch { /* not plain data */ }
     return { status: r.status, to, value, text };
   }
 }
