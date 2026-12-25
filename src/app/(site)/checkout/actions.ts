@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
+import { emailTaken, findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
 import { ownBooking } from "@/lib/booking/checkout";
 import { bringMineBack, keepNumber, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
@@ -102,6 +102,8 @@ export async function startCheckout(input: DetailsInput): Promise<Result> {
     if (v.fullName.length < 3) return { ok: false, error: t.name, field: "fullName" };
     if (email && !isEmail(email)) return { ok: false, error: t.email, field: "email" };
     if (!email && !v.whatsapp) return { ok: false, error: t.reach, field: "whatsapp" };
+    // The email would be left off (it is on another record), so WhatsApp must be the way to reach them.
+    if (email && !v.whatsapp && (await emailTaken(email))) return { ok: false, error: t.emailUsed, field: "email" };
     customer = await findOrCreateCustomer({ fullName: v.fullName, phone, email: email || null, whatsapp: v.whatsapp });
   }
   const r = await startBooking(customer, { purpose: v.purpose || null, note: v.note || null });

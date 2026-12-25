@@ -1,0 +1,29 @@
+// The 13 critical and high problems of the audit (26 Dec 2026), each tried on the private test website the way it went wrong.
+//   node scripts/audit/run.mjs scripts/audit/fixes.mjs [problem numbers, e.g. 2 3]
+import * as S from "./site.mjs";
+const { check, bk, sql, group } = S;
+const only = process.argv.slice(2).map(Number);
+const problem = (n, fn) => (!only.length || only.includes(n) ? group(`Fix ${n}`, fn) : null);
+const st = await S.staff("staff"), own = await S.staff("owner");
+const slot = S.slots(20);
+const ok = (n, test, expected, found) => check(`Fix ${n}`, test, expected, found);
+const customerOf = async (code) => (await sql("select c.* from customers c join bookings b on b.customer_id=c.id where b.code=$1", [code]))[0];
+const cam = await S.product("test camera");
+const make = async (o = {}, pay = "pickup", items = [[cam.id, 1]], days = 1, dates) => { const v = new S.Visitor("c"), [a, b] = dates ?? slot(days), p = S.person(o); S.choose(v, a, b, items); return { v, p, a, b, ...(await S.book(v, p, pay)) }; };
+const pays = (b) => (b.pays ?? []).map((p) => `${p.kind} ${p.amount} ${p.status}`).sort().join(", ");
+const mails = (b, t) => (b.msgs ?? []).filter((m) => m.t === t && m.c === "email").length;
+
+await problem(1, async () => {
+  const email = `victim${Date.now()}@example.invalid`, a = await make({ fullName: "Real Person", email });
+  const x = await make({ fullName: "Stranger One", email });
+  ok(1, "Someone else's email, WhatsApp not ticked: asked for another way to reach them, nothing booked", "undefined true", `${x.code} ${/can.t use this email/.test(x.error ?? "")}`);
+  const b = await make({ fullName: "Stranger Two", email, whatsapp: true }), who = await customerOf(b.code);
+  ok(1, "Someone else's email, WhatsApp ticked: booked under their own name and number, without that email", `Stranger Two +94${b.p.phone.slice(1)} null`, `${who?.full_name} ${who?.phone} ${who?.email}`);
+  const page = (await b.v.get(`/booking/${b.code}?k=${b.k}`)).text + (await b.v.get("/cart")).text + (await b.v.get("/checkout")).text;
+  ok(1, "Their pages show nothing of the other person", false, page.includes(a.p.phone.slice(-7)) || page.includes("Real Person") || page.includes(a.code));
+  ok(1, "No message about it went to the other person", 0, (await bk(b.code)).msgs.filter((m) => m.to === email).length);
+  await sql("update customers set flag='do_not_rent', flag_reason='test' where email=$1", [email]);
+  const c = await make({ fullName: "Real Person", email, whatsapp: true }); ok(1, "A blocked customer with a new number is still blocked", "undefined", c.code);
+  const p = S.person({ whatsapp: true }), go = () => { const v = new S.Visitor(); const [f, t] = slot(1); S.choose(v, f, t, [[cam.id, 1]]); return S.book(v, p); };
+  await Promise.all([go(), go()]); ok(1, "Two first bookings with a new number at once: one customer", 1, (await sql("select count(*)::int n from customers where phone=$1", [`+94${p.phone.slice(1)}`]))[0].n);
+});

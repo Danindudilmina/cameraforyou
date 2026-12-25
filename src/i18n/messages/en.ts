@@ -1996,6 +1996,7 @@ export const en = {
         email: "Enter an email address like name@gmail.com.",
         blocked: "We can't take this booking online. Please message us on WhatsApp.",
         reach: "Add your email or tick WhatsApp updates, so we can reach you about your booking.",
+        emailUsed: "We can't use this email with this number. Try another email, or leave it empty and tick WhatsApp updates.",
         tooMany: "Too many numbers checked. Wait 10 minutes and try again, or message us on WhatsApp.",
       },
     },
