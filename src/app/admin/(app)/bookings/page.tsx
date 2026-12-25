@@ -7,13 +7,15 @@ import { cn, one } from "@/lib/cn";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
+import { JobText, jobRow } from "@/components/admin/JobList";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { inputClass } from "@/components/ui/styles";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmit";
 import { SearchField } from "@/components/ui/SearchField";
 import { moneyState, type LedgerLine } from "@/lib/booking/counter";
-import { statusKind } from "@/lib/booking/status-look";
+import { gearNames } from "@/lib/gear-names";
+import { lateBy } from "@/lib/late";
+import { STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
 import type { BookingStatus } from "@/lib/booking/service";
 
 export const instant = false;
@@ -163,58 +165,39 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   );
 }
 
-/** Customer, gear, date, branch, rental, status: the same columns in every group on a computer. */
-const COLUMNS = "md:grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_12.5rem_7.5rem_8rem_9.5rem_1.25rem] md:items-center md:gap-x-3";
-
 function RowList({ rows, graceHours, now }: { rows: Row[]; graceHours: number; now: Date }) {
-  const a = getMessages().admin.bookings;
+  const t = getMessages().admin;
+  const a = t.bookings;
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-surface">
-      <div aria-hidden className={cn("hidden border-b border-line bg-off-white px-3 py-1.5 text-sm font-semibold text-muted", COLUMNS)}>
-        <span>{a.columns.who}</span>
-        <span>{a.columns.gear}</span>
-        <span>{a.columns.when}</span>
-        <span>{a.columns.place}</span>
-        <span className="text-right">{a.columns.money}</span>
-        <span>{a.columns.status}</span>
-      </div>
-      <ul className="divide-y divide-line">
-        {rows.map((r) => {
-          const out = r.status === "picked_up" || r.status === "returned" || r.status === "closed";
-          const when = out ? fill(a.returnOn, { when: formatDayTime(new Date(r.return_at)) }) : fill(a.pickupOn, { when: formatDayTime(new Date(r.pickup_at)) });
-          const place = one(r.locations)?.name;
-          const gear = (r.booking_items ?? []).map((i) => one(i.products)?.name).filter(Boolean).join(", ");
-          const owed = OPEN.includes(r.status) ? moneyState(r.rental_fee, r.payments ?? []).rentalOwed : 0;
-          const money = owed > 0 ? <span className="font-semibold whitespace-nowrap text-warning">{fill(a.toPay, { amount: formatRs(owed) })}</span> : <span className="font-semibold whitespace-nowrap text-ink">{formatRs(r.rental_fee)}</span>;
-          const status = (size: "tag" | "label") => <BookingStatusLabel status={r.status} returnAt={r.return_at} graceHours={graceHours} now={now} size={size} className="whitespace-nowrap" />;
-          return (
-            <li key={r.code}>
-              {/* Phones: name, then code with the status as a small tag, then the date that matters, branch and money. Computers: columns. */}
-              <Link href={`/admin/bookings/${r.code}`} className={cn("flex min-h-14 items-center gap-3 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover md:py-2", COLUMNS)}>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-semibold break-words">{one(r.customers)?.full_name}</span>
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                    <span className="tracking-wide whitespace-nowrap">{r.code}</span>
-                    <span className="flex md:hidden">{status("tag")}</span>
-                    {r.is_demo && <span className="rounded bg-off-white px-1.5 text-xs font-semibold">DEMO</span>}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted tabular md:hidden">
-                    <span>{when}</span>
-                    <span>{place}</span>
-                    {money}
-                  </span>
-                </span>
-                <span className="hidden text-sm text-muted md:line-clamp-2">{gear}</span>
-                <span className="hidden text-sm tabular md:block">{when}</span>
-                <span className="hidden text-sm md:block">{place}</span>
-                <span className="hidden text-right text-sm tabular md:block">{money}</span>
-                <span className="hidden md:flex">{status("label")}</span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+      {rows.map((r) => {
+        const kind = statusKind(r.status, r.return_at, graceHours, now);
+        const out = r.status === "picked_up" || r.status === "returned" || r.status === "closed";
+        const owed = OPEN.includes(r.status) ? moneyState(r.rental_fee, r.payments ?? []).rentalOwed : 0;
+        const gear = (r.booking_items ?? []).flatMap((i) => one(i.products)?.name ?? []);
+        return (
+          <li key={r.code} className={jobRow}>
+            <JobText
+              j={{
+                code: r.code,
+                name: one(r.customers)?.full_name ?? "",
+                demo: r.is_demo,
+                place: one(r.locations)?.name,
+                tag: { ...STATUS_LOOK[kind], text: kind === "overdue" ? a.overdue : a.status[r.status] },
+                late: kind === "overdue" ? lateBy(new Date(r.return_at), now, t.today.late) : undefined,
+                when: out ? fill(a.returnOn, { when: formatDayTime(new Date(r.return_at)) }) : fill(a.pickupOn, { when: formatDayTime(new Date(r.pickup_at)) }),
+                about: gearNames(gear, r.is_demo).join(", "),
+                href: `/admin/bookings/${r.code}`,
+              }}
+            />
+            {/* Money on the right, where Today has its buttons; the whole row opens the booking. */}
+            <div className="flex items-center justify-between gap-3 sm:col-start-2 sm:row-span-2 sm:row-start-1">
+              <span className={cn("font-semibold whitespace-nowrap tabular", owed > 0 && "text-warning")}>{owed > 0 ? fill(a.toPay, { amount: formatRs(owed) }) : formatRs(r.rental_fee)}</span>
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

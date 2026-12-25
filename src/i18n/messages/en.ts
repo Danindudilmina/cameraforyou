@@ -192,7 +192,7 @@ export const en = {
       groupOut: "With customer",
       upcoming: "Booked",
       waitingPayment: "Waiting for the customer to pay",
-      columns: { who: "Customer", gear: "Gear", when: "Date", place: "Branch", money: "Rental", status: "Status" },
+      columns: { place: "Branch", money: "Rental" },
       pickupOn: "Pickup {when}",
       returnOn: "Return {when}",
       toPay: "{amount} to pay",

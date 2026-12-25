@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
 import { colomboDateKey, colomboDateTime, formatDayTime, formatRs, formatTime } from "@/lib/format";
 import { addDays } from "@/lib/dates";
+import { gearNames } from "@/lib/gear-names";
 import { lateBy } from "@/lib/late";
 import { getMessages } from "@/i18n";
 import { stillNeeded, waCleanBody, waGuard, waLink, WA_FREE_AGAIN_HOURS } from "@/lib/messages/whatsapp";
@@ -42,9 +43,6 @@ function gear(r: Pick<Row, "booking_items">, withSerial = false): string[] {
   });
 }
 
-/** The row already says DEMO once, so the gear names leave it out. */
-const plain = (names: string[], demo: boolean) => (demo ? names.map((n) => n.replace(" (DEMO)", "")) : names);
-
 export default async function TodayPage() {
   const me = await requireStaff(["owner", "staff"]);
   const t = getMessages().admin;
@@ -79,7 +77,7 @@ export default async function TodayPage() {
     name: one(r.customers)?.full_name ?? "",
     demo: r.is_demo,
     place: one(r.locations)?.name,
-    about: plain(gear(r), r.is_demo).join(", "),
+    about: gearNames(gear(r), r.is_demo).join(", "),
     href: `/admin/bookings/${r.code}`,
   });
 
@@ -178,7 +176,7 @@ export default async function TodayPage() {
     .map((r) => ({ ...common(r), when: formatTime(new Date(r.return_at)), href: `/admin/bookings/${r.code}/return`, button: a.startReturn }));
   const prepare: Job[] = rows
     .filter((r) => r.status === "confirmed" && inDay(r.pickup_at, startTomorrow, startDayAfter))
-    .map((r) => ({ ...common(r), about: undefined, when: formatTime(new Date(r.pickup_at)), items: plain(gear(r, true), r.is_demo), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
+    .map((r) => ({ ...common(r), about: undefined, when: formatTime(new Date(r.pickup_at)), items: gearNames(gear(r, true), r.is_demo), href: "/admin/scan?mode=prepare", button: a.scanToPack, packed: packed(r) }));
 
   const sections: { title: string; jobs: Job[]; empty: string }[] = [
     { title: a.needsYou, jobs: needs, empty: a.nothing },
