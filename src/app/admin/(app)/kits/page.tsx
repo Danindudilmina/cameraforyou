@@ -25,7 +25,7 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
   const { data, error } = await db.from("kits").select("id, name, daily_price, deposit, published, archived_at, is_demo, kit_items (quantity)").order("archived_at", { nullsFirst: true }).order("name");
   if (error) return <StatusLabel tone="danger">{error.message}</StatusLabel>;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
@@ -49,7 +49,7 @@ export default async function AdminKitsPage({ searchParams }: PageProps<"/admin/
             const tone = !k.archived_at && k.published ? "success" : "neutral";
             return (
             <li key={k.id}>
-              <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
+              <Link href={`/admin/kits/${k.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover sm:px-4">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="min-w-0 font-semibold break-words">{k.name}</span>

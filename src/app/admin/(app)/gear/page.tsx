@@ -72,7 +72,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
     );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} className="md:hidden" />
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-3">
@@ -82,7 +82,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
             {t.add}
           </ButtonLink>
         </div>
-        <p className="text-sm text-muted md:text-base">{t.intro}</p>
+        <p className="text-muted">{t.intro}</p>
       </div>
 
       <CoverChooser items={toChoose} />
@@ -139,7 +139,7 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-5">{filtering ? t.filter.none : t.empty}</p>
+        <p className="rounded-card border border-line bg-surface p-4">{filtering ? t.filter.none : t.empty}</p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {rows.map((p) => {
@@ -148,8 +148,8 @@ export default async function AdminGearPage({ searchParams }: PageProps<"/admin/
             const status = p.archived_at ? "archived" : p.published ? "published" : "hidden";
             return (
               <li key={p.id}>
-                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 p-3 outline-offset-[-2px] hover:bg-hover">
-                  <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
+                <Link href={`/admin/gear/${p.id}`} className="flex items-center gap-3 p-3 sm:px-4 outline-offset-[-2px] hover:bg-hover">
+                  <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-xs text-muted">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={productImageUrl(img.storage_path.replace(/\.webp$/, "-480.webp"))} alt="" className="h-full w-full object-contain" loading="lazy" />

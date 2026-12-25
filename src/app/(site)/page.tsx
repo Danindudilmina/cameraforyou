@@ -59,7 +59,7 @@ export default async function Home() {
       <JsonLd data={localBusiness} />
       {/* Hero: black, white text, the camera icon beside the title; the date panel never sits under the logo */}
       <section className="bg-black text-white">
-        <div className="mx-auto grid max-w-content grid-cols-1 gap-5 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-[1fr_420px] md:items-center md:gap-10 md:py-16">
+        <div className="mx-auto grid max-w-content grid-cols-1 gap-4 px-4 pt-6 pb-6 sm:px-6 md:grid-cols-[1fr_420px] md:items-center md:gap-10 md:py-16">
           <div className="flex items-start justify-between gap-4 md:items-center md:justify-start md:gap-10">
             <div className="flex flex-col gap-2 md:order-2">
               <h1 className="text-[length:min(2rem,13vw)] leading-[1.05] font-bold sm:text-5xl md:text-6xl">{t.home.heroTitle}</h1>
@@ -71,9 +71,9 @@ export default async function Home() {
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-content flex-col gap-8 px-4 py-6 sm:px-6 md:gap-14 md:py-12">
+      <div className="mx-auto flex max-w-content flex-col gap-8 px-4 py-6 sm:px-6 md:gap-12 md:py-12">
         <section aria-labelledby="h-categories" className="flex flex-col gap-3">
-          <h2 id="h-categories" className="text-2xl font-bold">
+          <h2 id="h-categories" className="text-xl font-bold">
             {t.home.categories}
           </h2>
           <ul className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-4">
@@ -86,7 +86,7 @@ export default async function Home() {
                     className="flex h-full min-h-14 items-center gap-3 rounded-card border border-line bg-surface p-3 font-semibold md:min-h-20 md:p-4 outline-2 outline-transparent hover:outline-magenta"
                   >
                     <Icon aria-hidden className="size-6 shrink-0 text-ink md:size-7" strokeWidth={1.75} />
-                    <span className="leading-snug">{c.name}</span>
+                    <span>{c.name}</span>
                   </Link>
                 </li>
               );
@@ -96,7 +96,7 @@ export default async function Home() {
 
         <section aria-labelledby="h-shooting" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h2 id="h-shooting" className="text-2xl font-bold">
+            <h2 id="h-shooting" className="text-xl font-bold">
               {t.home.shooting}
             </h2>
             {features.gear_finder && (
@@ -116,18 +116,18 @@ export default async function Home() {
 
         {features.reviews && <CustomerReviews />}
 
-        <section aria-labelledby="h-how" className="flex flex-col gap-4">
-          <h2 id="h-how" className="text-2xl font-bold">
+        <section aria-labelledby="h-how" className="flex flex-col gap-3">
+          <h2 id="h-how" className="text-xl font-bold">
             {t.home.howTitle}
           </h2>
           <ol className="divide-y divide-line rounded-card border border-line bg-surface md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
             {t.home.how.map((step, i) => (
-              <li key={step.title} className="flex gap-3 p-3 md:gap-4 md:p-4">
+              <li key={step.title} className="flex gap-3 p-3 md:p-4">
                 <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-black font-heading font-bold text-white">
                   {i + 1}
                 </span>
                 <div className="flex flex-col">
-                  <h3 className="text-base font-semibold [font-stretch:100%]">{step.title}</h3>
+                  <h3 className="font-semibold">{step.title}</h3>
                   <p className="text-muted">{fill(step.body, { deposit: features.deposits ? "yes" : "" })}</p>
                 </div>
               </li>
@@ -136,8 +136,8 @@ export default async function Home() {
         </section>
 
         {features.deposits && (
-          <section aria-labelledby="h-deposit" className="flex flex-col gap-2 rounded-card bg-magenta-tint p-5">
-            <h2 id="h-deposit" className="text-2xl font-bold">
+          <section aria-labelledby="h-deposit" className="flex flex-col gap-2 rounded-card bg-magenta-tint p-4">
+            <h2 id="h-deposit" className="text-xl font-bold">
               {t.home.depositTitle}
             </h2>
             <p className="max-w-[65ch]">{t.home.depositBody}</p>
@@ -158,7 +158,7 @@ async function Popular({ products }: { products: ProductDetail[] }) {
   return (
     <section aria-labelledby="h-popular" className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
-        <h2 id="h-popular" className="text-2xl font-bold">
+        <h2 id="h-popular" className="text-xl font-bold">
           {t.home.popular}
         </h2>
         <Link href="/gear" className="flex min-h-11 items-center font-medium underline underline-offset-4">
@@ -178,7 +178,7 @@ async function CustomerReviews() {
   return (
     <section aria-labelledby="h-reviews" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 id="h-reviews" className="text-2xl font-bold">
+        <h2 id="h-reviews" className="text-xl font-bold">
           {t.homeTitle}
         </h2>
         <p className="text-sm text-muted">{t.homeNote}</p>

@@ -203,7 +203,7 @@ export default async function TodayPage() {
       {sections.map((s) => (
         // An empty section is one short line, so the ones with work in them stay high on the screen.
         <section key={s.title} className={s.jobs.length ? "flex flex-col gap-2" : "flex flex-wrap items-baseline gap-x-3"}>
-          <h2 className={s.jobs.length ? "text-xl font-bold" : "font-bold"}>
+          <h2 className={s.jobs.length ? "text-xl font-bold" : "font-semibold"}>
             {s.title} {s.jobs.length > 0 && <span className="text-muted">({s.jobs.length})</span>}
           </h2>
           {s.jobs.length === 0 ? <p className="text-muted">{s.empty}</p> : <JobList jobs={s.jobs} />}

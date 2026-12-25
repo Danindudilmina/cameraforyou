@@ -45,7 +45,7 @@ export default async function SettingsPage() {
   const features = await getFeatures();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>

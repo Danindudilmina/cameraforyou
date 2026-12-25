@@ -56,7 +56,7 @@ export async function KitGrid({ kits }: { kits: Kit[] }) {
             >
               <KitPhotos kit={k} />
               <div className="flex flex-col gap-1">
-                <h2 className="font-sans text-lg font-semibold [font-stretch:100%]">{k.name}</h2>
+                <h2 className="font-sans text-base font-semibold [font-stretch:100%]">{k.name}</h2>
                 <p className="text-sm text-muted">{kitContents(k)}</p>
               </div>
               <div className="mt-auto flex flex-col gap-1">

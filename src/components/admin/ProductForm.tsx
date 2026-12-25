@@ -270,7 +270,7 @@ export function ProductForm({ value, categories, brands, otherProducts, location
       className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_300px] md:items-start md:gap-6"
     >
       {/* Phones: no boxes of their own, so Save stays at the bottom of the screen all the way down the form. */}
-      <div className="flex min-w-0 flex-col gap-4 max-md:contents">
+      <div className="flex min-w-0 flex-col gap-4 max-md:contents md:gap-6">
       {isDemo && <StatusLabel tone="info">{t.demoNote}</StatusLabel>}
 
       {section(

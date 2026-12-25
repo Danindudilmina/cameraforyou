@@ -85,7 +85,7 @@ export function BankPay({ code, k, rows }: { code: string; k: string | null; row
 
   return (
     <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" aria-labelledby="bank-title">
-      <h2 id="bank-title" className="text-xl font-bold">
+      <h2 id="bank-title" className="font-semibold">
         {t.bankTitle}
       </h2>
       <p className="text-sm">{t.bankIntro}</p>

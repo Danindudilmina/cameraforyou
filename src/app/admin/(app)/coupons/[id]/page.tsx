@@ -22,7 +22,7 @@ export default async function EditCouponPage({ params }: PageProps<"/admin/coupo
   if (!c) notFound();
   const { count } = await createAdminClient().from("bookings").select("id", { count: "exact", head: true }).eq("coupon_id", id).not("status", "in", "(expired,rejected,cancelled)");
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/coupons" label={getMessages().admin.more.coupons} />
       <h1 className="text-2xl font-bold md:text-3xl">{getMessages().admin.coupons.edit}</h1>
       <Halves>

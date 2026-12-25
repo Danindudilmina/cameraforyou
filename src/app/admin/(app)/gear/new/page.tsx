@@ -14,7 +14,7 @@ export default async function NewGearPage() {
   const t = getMessages().admin.gear;
   const o = await gearFormOptions();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/gear" label={t.backToList} />
       <h1 className="text-2xl font-bold md:text-3xl">{t.newTitle}</h1>
       <Halves>

@@ -58,15 +58,15 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
   const saves = kitItemsDaily(kit) - kit.dailyPrice;
   return (
     <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-2 pb-10 sm:px-6 md:pt-6">
-      <BackLink href="/kits" label={t.kits.title} className="self-start hover:bg-hover" />
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_1fr] md:gap-x-10">
+      <BackLink href="/kits" label={t.kits.title} className="-mb-4 self-start hover:bg-hover" />
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_1fr] md:gap-x-8">
         <div className="flex min-w-0 flex-col gap-6">
           <KitPhotos kit={kit} size="lg" />
         </div>
         <div className="flex min-w-0 flex-col gap-6 max-md:order-3">
           {kit.isDemo && <p className="rounded-card border border-line bg-off-white p-3 text-sm">{t.site.demoNotice}</p>}
           {kit.description && <p className="max-w-[65ch] whitespace-pre-line">{kit.description}</p>}
-          <section className="flex flex-col gap-2">
+          <section className="flex flex-col gap-3">
             <h2 className="text-xl font-bold">{t.kits.inside}</h2>
             <p className="text-sm text-muted">{t.kits.allOrNothing}</p>
             <KitContentsList kit={kit} />
@@ -75,7 +75,7 @@ async function KitContent({ params }: { params: PageProps<"/kits/[kit]">["params
         <aside className="md:col-start-2 md:row-span-2 md:row-start-1">
           <div className="flex flex-col gap-4 md:sticky md:top-20">
             <div className="flex flex-col gap-1">
-              <h1 className="text-3xl leading-tight font-bold">{kit.name}</h1>
+              <h1 className="text-3xl font-bold">{kit.name}</h1>
               <p className="mt-1 text-xl tabular">
                 <span className="font-semibold">{formatRs(kit.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
               </p>

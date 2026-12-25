@@ -107,7 +107,7 @@ export function CalendarView({ d, base = "/admin/calendar" }: { d: CalendarData;
   const barTitle = (b: CalBar) => `${c.kinds[b.kind]}: ${b.who}${b.code ? ` (${b.code})` : ""}, ${formatDayTime(b.from)} – ${formatDayTime(b.to)}`;
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold md:text-3xl">{c.title}</h1>
         <BlockForm units={d.allUnits} today={todayKey} />

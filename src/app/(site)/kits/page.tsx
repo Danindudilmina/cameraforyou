@@ -21,8 +21,8 @@ export default async function KitsPage() {
   return (
     <>
     <DateBar />
-    <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-6 pb-10 sm:px-6">
-      <div className="flex flex-col gap-2">
+    <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-4 pb-10 sm:px-6 md:pt-8">
+      <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.title}</h1>
         <p className="max-w-[60ch] text-muted">{t.intro}</p>
       </div>

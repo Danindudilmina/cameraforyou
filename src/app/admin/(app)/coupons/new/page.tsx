@@ -14,7 +14,7 @@ export default async function NewCouponPage() {
   await requireStaff(["owner"]);
   if (!(await getFeatures()).coupons) notFound();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/coupons" label={getMessages().admin.more.coupons} />
       <h1 className="text-2xl font-bold md:text-3xl">{getMessages().admin.coupons.add}</h1>
       <Halves>

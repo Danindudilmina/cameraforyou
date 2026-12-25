@@ -33,7 +33,7 @@ export function ProductTopBar({ productId, name, backHref, backLabel }: { produc
   };
 
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="-mb-4 flex items-center justify-between gap-2">
       <BackLink href={backHref} label={backLabel} className="hover:bg-hover" />
       <div className="flex items-center gap-1">
         <button

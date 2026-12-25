@@ -45,9 +45,9 @@ export default async function LabelsPage({ searchParams }: PageProps<"/admin/lab
   const recent = all.filter((u) => !isNew(u));
   const { final } = labelMode();
   return (
-    <div className="flex flex-col gap-5 max-md:pb-16">
+    <div className="flex flex-col gap-4 max-md:pb-16 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p>{t.intro}</p>
         <StatusLabel tone={final ? "success" : "info"} className="self-start">

@@ -11,7 +11,7 @@ export function PasswordForm() {
   const t = useMessages().admin.reset;
   const [state, action, pending] = useActionState<ResetState, FormData>(setNewPassword, null);
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} className="flex flex-col gap-4">
       {state?.error && (
         <p role="alert" className="flex items-start gap-2 rounded-card border border-danger/40 bg-surface p-3 font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />

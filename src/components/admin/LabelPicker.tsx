@@ -107,7 +107,7 @@ function Branches({ units, picked, toggle, addAll }: { units: Unit[]; picked: Se
         return (
           <section key={place} className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center justify-between gap-x-2">
-              <h3 className="font-semibold [font-stretch:100%]">
+              <h3 className="font-semibold">
                 {place} <span className="font-normal text-muted">({here.length})</span>
               </h3>
               <button type="button" className={smallLink} aria-label={fill(t.selectAllAt, { place })} onClick={() => addAll(here)}>

@@ -17,7 +17,7 @@ export default async function ResetPage({ searchParams }: PageProps<"/admin/rese
   if (sp.expired || !token)
     return (
       <>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p role="alert" className="flex items-start gap-2 font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
           {t.expired}
@@ -29,8 +29,8 @@ export default async function ResetPage({ searchParams }: PageProps<"/admin/rese
     );
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.continueTitle}</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold md:text-3xl">{t.continueTitle}</h1>
         <p className="text-muted">{t.continueIntro}</p>
       </div>
       <form action={openResetLink}>

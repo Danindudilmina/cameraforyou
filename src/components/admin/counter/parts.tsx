@@ -275,7 +275,7 @@ export function WizardFrame({
   const t = useMessages();
   const c = t.admin.counter;
   return (
-    <div className="flex flex-col gap-4 pb-32 md:gap-5 md:pb-0">
+    <div className="flex flex-col gap-4 pb-32 md:gap-6 md:pb-0">
       <BackBar href={`/admin/bookings/${code}`} label={code} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">

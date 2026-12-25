@@ -62,7 +62,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
 
   return (
     <form
-      className="flex flex-col gap-6 pb-24 md:pb-0"
+      className="flex flex-col gap-4 pb-24 md:gap-6 md:pb-0"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -79,7 +79,7 @@ export function KitForm({ products, value }: { products: Product[]; value: KitFo
       </section>
 
       <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" aria-labelledby="kit-items">
-        <h2 id="kit-items" className="text-lg font-bold">
+        <h2 id="kit-items" className="text-xl font-bold">
           {t.items}
         </h2>
         <p className="text-sm text-muted">{t.itemsHelp}</p>

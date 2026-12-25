@@ -25,9 +25,9 @@ export default async function AdminFinderPage() {
     db.from("products").select("id, name, shoot_types").eq("published", true).is("archived_at", null).order("name"),
   ]);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="max-w-[60ch] text-muted">{t.intro}</p>
         <Link href="/finder" target="_blank" className="inline-flex min-h-11 items-center gap-2 self-start font-semibold underline underline-offset-4">

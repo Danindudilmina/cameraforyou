@@ -25,7 +25,7 @@ export function CouponForm({ value }: { value: CouponFormValue }) {
 
   return (
     <form
-      className="flex flex-col gap-6 pb-24 md:pb-0"
+      className="flex flex-col gap-4 pb-24 md:gap-6 md:pb-0"
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);

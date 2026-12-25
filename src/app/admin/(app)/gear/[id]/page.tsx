@@ -41,9 +41,9 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
   const specs = Object.entries((p.specs ?? {}) as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join("\n");
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/gear" label={t.backToList} />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">{fill(t.editTitle, { name: p.name })}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <StatusLabel tone={status === "published" ? "success" : "neutral"}>{t.status[status]}</StatusLabel>

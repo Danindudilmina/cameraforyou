@@ -18,10 +18,12 @@ export default async function PoliciesPage() {
   const a = t.admin.policiesEditor;
   const { data } = await createAdminClient().from("policy_versions").select("kind, version, body_md, is_draft, published_at").order("version", { ascending: false });
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/settings" label={a.back} />
-      <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
-      <p className="text-muted">{a.intro}</p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold md:text-3xl">{a.title}</h1>
+        <p className="text-muted">{a.intro}</p>
+      </div>
       <Halves>
         {KINDS.map((k) => {
           const latest = (data ?? []).find((p) => p.kind === k);

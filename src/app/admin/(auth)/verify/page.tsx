@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Two-step verification" };
 export default function VerifyPage() {
   return (
     <>
-      <h1 className="text-3xl font-bold">{getMessages().admin.verify.title}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl">{getMessages().admin.verify.title}</h1>
       <VerifyForm />
     </>
   );

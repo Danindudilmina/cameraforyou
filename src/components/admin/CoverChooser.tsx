@@ -36,12 +36,12 @@ export function CoverChooser({ items }: { items: CoverChoice[] }) {
   return (
     <section aria-labelledby="covers-title" className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line px-3 py-2 sm:px-4">
-        <h2 id="covers-title" className="text-lg font-bold">
+        <h2 id="covers-title" className="text-xl font-bold">
           {t.title}
         </h2>
         <p className="text-sm text-muted tabular">{plural(t.left, items.length)}</p>
       </div>
-      <div className="grid gap-3 p-3 sm:grid-cols-2 sm:gap-5 sm:p-4">
+      <div className="grid gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img key={o.src} src={o.src} alt={fill(t.alt, { name: item.name, n: i + 1 })} width={960} height={720} className="aspect-[4/3] w-full rounded border border-line bg-white object-contain" />
         <div className="flex min-w-0 flex-col gap-3">

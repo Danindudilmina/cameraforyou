@@ -54,7 +54,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
   const cost = unit.purchase_cost;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/scan" label={t.scan.title} />
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold md:text-3xl">{one(unit.products)?.name}</h1>
@@ -68,8 +68,8 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
           </Link>
         )}
       </div>
-      <div className="grid gap-6 md:grid-cols-2 md:items-start">
-          <div className="flex min-w-0 flex-col gap-5 order-2">
+      <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-6">
+          <div className="flex min-w-0 flex-col gap-4 order-2 md:gap-6">
             <section className="flex flex-col gap-2">
               <h2 className="text-xl font-bold">{u.bookings}</h2>
               {rows.length === 0 ? (
@@ -113,7 +113,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
               )}
             </section>
           </div>
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
         <div className="flex flex-wrap gap-2">
           {current ? (
             <StatusLabel {...STATUS_LOOK[current.kind]}>

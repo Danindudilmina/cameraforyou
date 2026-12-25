@@ -30,8 +30,8 @@ export default function SetupPage() {
   const t = getMessages().admin;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.setup.title}</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold md:text-3xl">{t.setup.title}</h1>
         <p className="text-muted">{t.setup.intro}</p>
       </div>
       <Suspense fallback={<LensSpinner size={32} label="Loading" className="text-magenta" />}>

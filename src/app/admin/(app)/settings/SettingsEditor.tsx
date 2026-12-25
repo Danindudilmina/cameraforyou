@@ -62,7 +62,7 @@ export function SettingsEditor({ rows, places = [], canEdit, deposits, features,
             key={g}
             id={`g-${g}`}
             className="scroll-mt-44"
-            title={<h2 className="text-lg font-bold">{t.groups[g]}</h2>}
+            title={<h2 className="text-xl font-bold">{t.groups[g]}</h2>}
             note={`${items.map((s) => t.items[s.key].label).join(", ")} · ${ok === items.length ? t.allConfirmed : fill(t.someConfirmed, { n: ok, total: items.length })}`}
           >
             <div className="flex flex-col gap-4">
@@ -106,7 +106,7 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
     >
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 id={headingId} className="font-sans text-base font-semibold [font-stretch:100%]">
+          <h3 id={headingId} className="font-semibold">
             {item.label}
           </h3>
           <StatusLabel tone={base.confirmed ? "success" : "neutral"}>{base.confirmed ? t.confirmed : t.notConfirmed}</StatusLabel>

@@ -84,7 +84,7 @@ export function CouponBox({ applied, problem, note = null }: { applied: string |
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : undefined}
         />
-        <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.couponApply} disabled={!code.trim()} className="w-auto shrink-0 px-5">
+        <Button type="submit" variant="secondary" loading={pending} loadingLabel={t.couponApply} disabled={!code.trim()} className="w-auto shrink-0 px-4">
           {t.couponApply}
         </Button>
       </div>

@@ -12,7 +12,7 @@ export function SetupForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(createOwner, null);
   const fe = state?.fieldErrors ?? {};
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} className="flex flex-col gap-4">
       {state?.error && (
         <p role="alert" className="flex items-start gap-2 rounded-card border border-danger/40 bg-surface p-3 font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />

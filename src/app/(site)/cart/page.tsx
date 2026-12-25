@@ -45,7 +45,7 @@ async function Cart() {
 
   if (!known.length) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content md:gap-6 md:pt-8">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-3xl font-bold">{placedCount ? t.cart.placed.title : t.cart.title}</h1>
           {/* Tablets and computers: beside the heading, so a long list never pushes it down. */}
@@ -81,7 +81,7 @@ async function Cart() {
 
   if (!dates) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content md:gap-6 md:pt-8">
         <h1 className="text-3xl font-bold">{t.cart.title}</h1>
         <SeePlaced count={placedCount} />
         {placedCount > 0 && <h2 className="text-xl font-bold">{t.cart.placed.choosing}</h2>}
@@ -149,8 +149,8 @@ async function Cart() {
     <>
       <DateBar />
       {/* Phone: one column. Tablet and computer: gear on the left, the price and Continue always in view on the right. */}
-      <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-6 md:pt-10">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-6 md:pt-8">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">{t.cart.title}</h1>
             <SeePlaced count={placedCount} />
@@ -203,7 +203,7 @@ async function Cart() {
           </ul>
           <AddMore />
           {suggestions.length > 0 && (
-            <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3" aria-labelledby="cart-suggest">
+            <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4" aria-labelledby="cart-suggest">
               <h2 id="cart-suggest" className="font-semibold">
                 {t.cart.suggestTitle}
               </h2>
@@ -223,7 +223,7 @@ async function Cart() {
         </div>
 
         <aside className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 min-[768px]:sticky min-[768px]:top-20">
-          <h2 className="text-xl font-bold">{t.cart.summary}</h2>
+          <h2 className="font-semibold">{t.cart.summary}</h2>
           {(quote.allFree || quote.rentalFee > 0) && (<MoneySummary
             days={quote.days}
             rentalFee={quote.rentalFee}
@@ -319,7 +319,7 @@ function LineHead({ product: p, children }: { children?: React.ReactNode; produc
   const img = p.images[0];
   return (
     <Link href={productHref(p)} className="flex items-center gap-3">
-      <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-[10px] text-muted">
+      <span className="flex aspect-[4/3] w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-off-white text-center text-xs text-muted">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={img.src} srcSet={img.srcSet} sizes="80px" alt="" className="h-full w-full bg-white object-contain" />

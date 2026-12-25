@@ -32,7 +32,7 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
   for (const u of uses ?? []) used.set(u.coupon_id!, (used.get(u.coupon_id!) ?? 0) + 1);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/more" label={getMessages().admin.more.title} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
@@ -59,7 +59,7 @@ export default async function AdminCouponsPage({ searchParams }: PageProps<"/adm
             const tone = c.active && !expired && !usedUp ? "success" : "neutral";
             return (
               <li key={c.id}>
-                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover md:px-4">
+                <Link href={`/admin/coupons/${c.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover sm:px-4">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="min-w-0 font-semibold tracking-wide break-all">{c.code}</span>

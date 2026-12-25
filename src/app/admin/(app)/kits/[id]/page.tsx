@@ -21,7 +21,7 @@ export default async function EditKitPage({ params }: PageProps<"/admin/kits/[id
   const { data: kit } = await db.from("kits").select("id, name, description, daily_price, deposit, discount_tiers, published, archived_at, kit_items (product_id, quantity)").eq("id", id).maybeSingle();
   if (!kit) notFound();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/kits" label={getMessages().admin.more.kits} />
       <h1 className="text-2xl font-bold md:text-3xl break-words">{kit.name}</h1>
       {kit.archived_at && <p className="text-muted">{getMessages().admin.kits.archivedNote}</p>}

@@ -71,7 +71,7 @@ export function ProductCard({ href, name, summary, pricePerDay, imageUrl, image,
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="font-sans text-base leading-snug font-semibold [font-stretch:100%] line-clamp-2">{name}</h3>
+        <h3 className="font-sans text-base font-semibold [font-stretch:100%] line-clamp-2">{name}</h3>
         <p className="line-clamp-2 text-sm text-muted">{summary}</p>
         <p className="mt-1 tabular">
           <span className="font-semibold">{formatRs(pricePerDay)}</span> <span className="text-sm text-muted">{labels.perDay}</span>

@@ -34,14 +34,14 @@ async function Details() {
   if (!quote.allFree) redirect("/cart");
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-6 sm:px-6 min-[768px]:max-w-[1000px] md:pt-8">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-10 sm:px-6 min-[768px]:max-w-[1000px] md:gap-6 md:pt-6">
       <Link href="/cart" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-hover">
         <ArrowLeft aria-hidden className="size-5" />
         {t.cart.title}
       </Link>
       <CheckoutSteps current="details" />
       <div className="grid items-start gap-x-8 gap-y-4 min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.checkout.details.title}</h1>
         <p className="text-sm text-muted tabular min-[768px]:hidden">
@@ -52,7 +52,7 @@ async function Details() {
       </div>
       {/* Phones have the one-line version above. */}
       <aside className="sticky top-20 hidden flex-col gap-4 rounded-card border border-line bg-surface p-4 min-[768px]:flex">
-        <h2 className="text-xl font-bold">{t.cart.summary}</h2>
+        <h2 className="font-semibold">{t.cart.summary}</h2>
         <div>
           <p className="font-semibold tabular">
             {formatDayTime(pickupAt(dates))} – {formatDayTime(returnAt(dates))}

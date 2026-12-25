@@ -51,7 +51,7 @@ export default async function MorePage({ searchParams }: PageProps<"/admin/more"
     { title: t.more.groups.account, links: account },
   ].filter((g) => g.links.length);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <h1 className="text-2xl font-bold md:text-3xl">{t.more.title}</h1>
       {done && (
         <p role="status" className="rounded-card border border-success/30 bg-surface p-3 font-semibold text-success">

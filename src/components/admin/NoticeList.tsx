@@ -79,7 +79,7 @@ export function NoticeList({ notices, loadedAt }: { notices: Notice[]; loadedAt:
           const isNew = newSince !== null && Date.parse(n.at) > Date.parse(newSince);
           return (
             <li key={n.id}>
-              <Link href={n.href} className="flex min-h-14 items-center gap-3 px-3 py-2.5 outline-offset-[-2px] hover:bg-hover sm:py-2">
+              <Link href={n.href} className="flex min-h-14 items-center gap-3 px-3 py-2 outline-offset-[-2px] hover:bg-hover sm:px-4">
                 <Icon aria-hidden className={cn("size-5 shrink-0", urgent ? "text-danger" : "text-muted")} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2">

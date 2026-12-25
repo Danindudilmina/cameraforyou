@@ -35,7 +35,7 @@ export function ReviewForm({ code, k, firstName }: { code: string; k: string | n
         });
       }}
     >
-      <h2 className="text-xl font-bold">{t.title}</h2>
+      <h2 className="font-semibold">{t.title}</h2>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-medium">{t.stars}</legend>
         <div className="flex gap-1">

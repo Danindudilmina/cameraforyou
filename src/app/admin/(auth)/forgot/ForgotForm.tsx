@@ -13,7 +13,7 @@ export function ForgotForm() {
   const [state, action, pending] = useActionState<ResetState, FormData>(requestReset, null);
   if (state?.sent)
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         <p role="status" className="flex items-start gap-2 rounded-card border border-success/30 bg-surface p-3 font-medium text-success">
           <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
           {t.sent}
@@ -24,7 +24,7 @@ export function ForgotForm() {
       </div>
     );
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} className="flex flex-col gap-4">
       <TextField label={t.email} name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" error={state?.fieldErrors?.email} />
       <Button type="submit" size="lg" loading={pending} loadingLabel={t.send}>
         {t.send}

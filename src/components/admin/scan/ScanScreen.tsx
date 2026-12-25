@@ -95,7 +95,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
       <h1 className="text-2xl font-bold md:text-3xl">{m.title}</h1>
 
       <div role="tablist" aria-label={m.title} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-off-white p-1 sm:grid-cols-4">
@@ -158,7 +158,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
 
       {mode !== "lookup" && (
         <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">{m.scanned}</h2>
+          <h2 className="text-xl font-bold">{m.scanned}</h2>
           {list.length ? (
             <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
               {list.map((x) => (
@@ -177,7 +177,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
         // Full-screen warning: a unit reported lost or stolen.
         <div role="alertdialog" aria-modal="true" aria-labelledby="lost-title" className="fixed inset-0 z-50 flex flex-col justify-center gap-4 bg-danger p-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,var(--safe-bottom))] text-white">
           <CircleAlert aria-hidden className="size-16" />
-          <h2 id="lost-title" className="text-3xl font-bold">
+          <h2 id="lost-title" className="text-2xl font-bold md:text-3xl">
             {lost.title}
           </h2>
           {lost.unit && <p className="text-xl">{lost.unit.name}</p>}

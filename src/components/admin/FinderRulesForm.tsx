@@ -34,7 +34,7 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
 
   return (
     <form
-      className="flex flex-col gap-4 pb-24 md:pb-0"
+      className="flex flex-col gap-4 pb-24 md:gap-6 md:pb-0"
       onSubmit={(e) => {
         e.preventDefault();
         setMsg(null);
@@ -65,7 +65,7 @@ export function FinderRulesForm({ initial, gear }: { initial: FinderRules; gear:
         </div>
       </section>
 
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
+      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start md:gap-6">
       {FINDER_TYPES.map((k) => {
         const r = types[k];
         const tagged = gear.filter((g) => g.tagged.includes(k)).length;

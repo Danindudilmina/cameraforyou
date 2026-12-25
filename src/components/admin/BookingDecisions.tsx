@@ -67,10 +67,10 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
   if (!review && !slip) return null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       {review && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-          <h2 className="text-xl font-bold">
+          <h2 className="font-semibold">
             {a.idTitle}
             {id && <span className="font-normal text-muted"> · {a.idType[id.type]}</span>}
           </h2>
@@ -106,7 +106,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
       )}
 
       {slip && (
-        <section className={cn("flex flex-col gap-3 rounded-card border border-line bg-surface p-4", picture && "md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-5")}>
+        <section className={cn("flex flex-col gap-3 rounded-card border border-line bg-surface p-4", picture && "md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-6")}>
           {/* The picture sits beside the amount and the buttons; tap it to see it full size. */}
           {picture && (
             <a href={slip.url!} target="_blank" rel="noreferrer" aria-label={a.enlarge} className="max-md:order-2">
@@ -115,7 +115,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
             </a>
           )}
           <div className="flex min-w-0 flex-col gap-3 max-md:contents">
-          <h2 className="text-xl font-bold">{a.slipTitle}</h2>
+          <h2 className="font-semibold">{a.slipTitle}</h2>
           <p>{fill(a.slipFor, { amount: slip.amount })}</p>
           <p className="text-muted">{waiting ? a.slipWaiting : status === "cancelled" ? a.slipCancelled : a.slipPaid}</p>
           {slip.url && (

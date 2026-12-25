@@ -28,7 +28,7 @@ export function BackBar({ href, label, className }: { href: string; label: strin
     <div
       ref={bar}
       className={cn(
-        "sticky top-[calc(56px+env(safe-area-inset-top))] z-20 -mx-4 -mt-4 -mb-3 border-b bg-off-white px-4 py-1 sm:-mx-6 sm:px-6",
+        "sticky top-[calc(56px+env(safe-area-inset-top))] z-20 -mx-4 -mt-4 -mb-3 md:-mb-5 border-b bg-off-white px-4 py-1 sm:-mx-6 sm:px-6",
         stuck ? "border-line" : "border-transparent",
         className,
       )}

@@ -32,8 +32,8 @@ export async function CatalogueView({ category, searchParams }: { category: stri
   return (
     <>
       <DateBar />
-      <div className="mx-auto flex max-w-content flex-col gap-3 px-4 pt-4 pb-10 sm:px-6 md:gap-4 md:pt-8">
-        <h1 className="text-2xl font-bold md:text-4xl">{current?.name ?? t.catalogue.allGear}</h1>
+      <div className="mx-auto flex max-w-content flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 md:pt-8">
+        <h1 className="text-3xl font-bold">{current?.name ?? t.catalogue.allGear}</h1>
         <nav aria-label={t.catalogue.title}>
           <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             {[{ slug: null as string | null, name: t.catalogue.all }, ...catalogue.categories].map((c) => {
@@ -115,7 +115,7 @@ async function Results({ category, searchParams }: { category: string | null; se
   return (
     <div className="grid gap-6 md:grid-cols-[240px_1fr] md:gap-8">
       <CatalogueSidebar {...controls} />
-      <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {/* Search, Filters and Sort share one row, so gear starts higher on the screen. */}
         <div className="flex gap-2">
           <form role="search" action={base} className="flex min-w-0 flex-1">
@@ -156,8 +156,8 @@ async function Results({ category, searchParams }: { category: string | null; se
           </p>
         )}
         {sorted.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-5">
-            <h2 className="text-xl font-bold">{inCategory.length ? t.catalogue.emptyTitle : noneHere ? fill(t.catalogue.emptyPlace, { place: place.name }) : t.catalogue.emptyCatalogue}</h2>
+          <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-4">
+            <h2 className="font-semibold">{inCategory.length ? t.catalogue.emptyTitle : noneHere ? fill(t.catalogue.emptyPlace, { place: place.name }) : t.catalogue.emptyCatalogue}</h2>
             {inCategory.length > 0 && <p className="text-muted">{t.catalogue.emptyBody}</p>}
             <div className="flex flex-wrap gap-2">
               {noneHere && <ChangePlaceButton />}

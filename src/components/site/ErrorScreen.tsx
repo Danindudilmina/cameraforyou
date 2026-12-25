@@ -19,8 +19,8 @@ export function ErrorScreen({ error, retry, homeHref = "/" }: { error: unknown; 
   }, [error]);
   return (
     <div role="alert" className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-12">
-      <h1 className="flex items-center gap-2 text-2xl font-bold">
-        <CircleAlert aria-hidden className="size-6 shrink-0 text-danger" />
+      <h1 className="flex items-center gap-2 text-3xl font-bold">
+        <CircleAlert aria-hidden className="size-7 shrink-0 text-danger" />
         {t.title}
       </h1>
       <p>{t.text}</p>

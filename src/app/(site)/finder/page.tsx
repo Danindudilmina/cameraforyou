@@ -28,9 +28,9 @@ export default async function FinderPage({ searchParams }: PageProps<"/finder">)
   return (
     <>
       <DateBar />
-      <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-5 pb-10 sm:px-6 md:pt-8">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold md:text-4xl">{f.title}</h1>
+      <div className="mx-auto flex max-w-content flex-col gap-6 px-4 pt-4 pb-10 sm:px-6 md:pt-8">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-bold">{f.title}</h1>
           <p className="max-w-[60ch] text-muted">{f.intro}</p>
         </div>
         <Suspense fallback={<GearGridSkeleton count={3} />}>
@@ -55,8 +55,8 @@ async function FinderBody({ searchParams }: { searchParams: PageProps<"/finder">
     <>
       <FinderChoices types={types} budgets={rules.budgets} shoot={shoot} budget={budget} />
       {shoot && (
-        <section aria-labelledby="finder-results" className="flex flex-col gap-5 border-t border-line pt-6">
-          <h2 id="finder-results" className="text-2xl font-bold">
+        <section aria-labelledby="finder-results" className="flex flex-col gap-6 border-t border-line pt-6">
+          <h2 id="finder-results" className="text-xl font-bold">
             {fill(f.resultsTitle, { shoot: t.shootTypes[shoot] })}
           </h2>
           {tip && <p className="max-w-[60ch] rounded-card border border-line bg-surface p-4 whitespace-pre-line">{tip}</p>}
@@ -65,7 +65,7 @@ async function FinderBody({ searchParams }: { searchParams: PageProps<"/finder">
           ) : (
             groups.map((g) => (
               <div key={g.category.slug} className="flex flex-col gap-3">
-                <h3 className="text-xl font-bold">{g.category.name}</h3>
+                <h3 className="font-semibold">{g.category.name}</h3>
                 <Suspense fallback={<GearGridSkeleton count={Math.min(g.products.length, 4)} />}>
                   <GearGrid products={g.products} keepOrder limit={8} />
                 </Suspense>

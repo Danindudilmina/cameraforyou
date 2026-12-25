@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: getMessages().account.title, robots: 
 
 export default function AccountPage() {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content md:pt-10">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content md:gap-6 md:pt-8">
       <Suspense fallback={<PageLoading />}>
         <Account />
       </Suspense>
@@ -48,8 +48,8 @@ async function Account() {
         <p className="text-muted">{a.intro}</p>
       </div>
       {/* Phone: one column. Tablet and computer: details on the left, saved gear and this phone's choices on the right. */}
-      <div className="grid gap-5 min-[768px]:grid-cols-2 min-[768px]:items-start md:gap-x-8">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid gap-4 min-[768px]:grid-cols-2 min-[768px]:items-start md:gap-x-8 md:gap-y-6">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
           <MyDetails listed={number !== null} />
 
           {hasBookings && (
@@ -59,7 +59,7 @@ async function Account() {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="text-xl font-bold">{a.saved}</h2>
             <SavedList items={items} limit={3} />

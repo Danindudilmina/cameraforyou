@@ -102,7 +102,7 @@ export function StaffManager({ rows }: { rows: StaffRow[] }) {
   const t = useMessages().admin.staff;
   const [state, action, pending] = useActionState<StaffState, FormData>(addStaff, null);
   return (
-    <div className="grid gap-4 md:grid-cols-2 md:items-start">
+    <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-6">
       <ul className="flex min-w-0 flex-col gap-3">
         {rows.map((r) => (
           <Person key={r.id} row={r} />

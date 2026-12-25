@@ -8,8 +8,8 @@ export default function ForgotPage() {
   const t = getMessages().admin.reset;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
         <p className="text-muted">{t.intro}</p>
       </div>
       <ForgotForm />

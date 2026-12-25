@@ -15,10 +15,12 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
   const used = r.use.filter((u) => u.rentals > 0);
   const csv = (kind: string) => `/admin/reports/csv?kind=${kind}&months=${range}`;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 md:gap-6">
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
-        <p className="text-muted">{deposits ? t.intro : t.introPlain}</p>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
+          <p className="text-muted">{deposits ? t.intro : t.introPlain}</p>
+        </div>
         <nav aria-label={t.rangeLabel} className="grid grid-cols-3 gap-2 sm:flex">
           {REPORT_RANGES.map((n) => (
             <Link
@@ -47,7 +49,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
       <Section title={t.income.title} help={t.income.help} csvHref={csv("income")} csvLabel={t.csv}>
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
           {[...r.income].reverse().map((m) => (
-            <li key={m.month} className="flex flex-col gap-0.5 px-3 py-2 md:px-4">
+            <li key={m.month} className="flex flex-col gap-0.5 px-3 py-2 sm:px-4">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">{monthName(m.month)}</span>
                 <span className="font-semibold tabular-nums">{formatRs(m.income)}</span>
@@ -63,7 +65,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
       <Section title={t.bookings.title} help={t.bookings.help} csvHref={csv("bookings")} csvLabel={t.csv}>
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
           {[...r.bookings].reverse().map((m) => (
-            <li key={m.month} className="flex flex-col gap-0.5 px-3 py-2 md:px-4">
+            <li key={m.month} className="flex flex-col gap-0.5 px-3 py-2 sm:px-4">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">{monthName(m.month)}</span>
                 <span className="font-semibold tabular-nums">{fill(t.bookings.made, { n: m.made })}</span>
@@ -82,7 +84,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
         ) : (
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
             {used.slice(0, 30).map((u) => (
-              <li key={u.id} className="flex flex-col gap-0.5 px-3 py-2 md:px-4">
+              <li key={u.id} className="flex flex-col gap-0.5 px-3 py-2 sm:px-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 font-semibold break-words">{u.product}</span>
                   <span className="shrink-0 font-semibold tabular-nums">{fill(t.gear.rentals, { n: u.rentals })}</span>
@@ -104,7 +106,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
         <Section title={t.wanted.title} help={t.wanted.help} csvHref={csv("wanted")} csvLabel={t.csv}>
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
             {r.wanted.slice(0, 20).map((w) => (
-              <li key={w.product} className="flex items-baseline justify-between gap-3 px-3 py-2 md:px-4">
+              <li key={w.product} className="flex items-baseline justify-between gap-3 px-3 py-2 sm:px-4">
                 <span className="min-w-0 font-semibold break-words">{w.product}</span>
                 <span className="shrink-0 text-sm text-muted tabular">{fill(t.wanted.line, { asked: w.asked, told: w.told })}</span>
               </li>
@@ -117,7 +119,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
         <Section title={t.searched.title} help={t.searched.help} csvHref={csv("searches")} csvLabel={t.csv}>
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
             {r.searched.slice(0, 20).map((s) => (
-              <li key={s.words} className="flex items-baseline justify-between gap-3 px-3 py-2 md:px-4">
+              <li key={s.words} className="flex items-baseline justify-between gap-3 px-3 py-2 sm:px-4">
                 <span className="min-w-0 font-semibold break-words">{s.words}</span>
                 <span className="shrink-0 text-sm text-muted tabular">{fill(t.searched.line, { times: s.times, none: s.noGear, booked: s.bookedOut })}</span>
               </li>
@@ -134,7 +136,7 @@ export function ReportsView({ r, range, deposits }: { r: Reports; range: ReportR
           <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {r.deposits.map((d) => (
               <li key={d.booking_id}>
-                <Link href={`/admin/bookings/${d.code}`} className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 md:px-4 outline-offset-[-2px] hover:bg-hover">
+                <Link href={`/admin/bookings/${d.code}`} className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 sm:px-4 outline-offset-[-2px] hover:bg-hover">
                   <span className="flex min-w-0 flex-col">
                     <span className="font-semibold">{d.code}</span>
                     <span className="text-sm break-words text-muted">{d.customer}</span>
@@ -162,7 +164,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function Section({ title, help, csvHref, csvLabel, children }: { title: string; help: string; csvHref: string; csvLabel: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-bold">{title}</h2>

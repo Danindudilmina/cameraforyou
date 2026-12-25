@@ -109,7 +109,7 @@ export function VerifyForm() {
     );
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       {mode.kind === "enroll" ? (
         <div className="flex flex-col gap-4">
           <p>{t.enrollIntro}</p>

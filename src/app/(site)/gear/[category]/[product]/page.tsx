@@ -140,7 +140,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
       {!p.isDemo && <JsonLd data={productLd} />}
       <ProductTopBar productId={p.id} name={p.name} backHref={`/gear/${p.categorySlug}`} backLabel={p.categoryName} />
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:gap-8">
         <div className="flex min-w-0 flex-col gap-6">
           <ProductGallery images={p.images} name={p.name} demo={p.isDemo ? t.common.demo : undefined} />
           <PhotoCredits images={p.images} />
@@ -150,8 +150,8 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
         <aside className="md:row-span-2">
           <div className="flex flex-col gap-4 md:sticky md:top-20">
             <div className="flex flex-col gap-1">
-              <h1 className="text-3xl leading-tight font-bold">{p.name}</h1>
-              {p.summary && <p className="text-lg text-muted">{p.summary}</p>}
+              <h1 className="text-3xl font-bold">{p.name}</h1>
+              {p.summary && <p className="text-muted">{p.summary}</p>}
               <p className="mt-1 text-xl tabular">
                 <span className="font-semibold">{formatRs(p.dailyPrice)}</span> <span className="text-base text-muted">{t.common.perDay}</span>
               </p>
@@ -164,7 +164,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-6">
           <Suspense fallback={null}>
             <Similar product={p} all={all} />
           </Suspense>
@@ -172,11 +172,11 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
           {p.description && <p className="max-w-[65ch] whitespace-pre-line">{p.description}</p>}
 
           {p.shootTypes.length > 0 && (
-            <section className="flex flex-col gap-2">
+            <section className="flex flex-col gap-3">
               <h2 className="text-xl font-bold">{t.product.shootTypes}</h2>
               <ul className="flex flex-wrap gap-2">
                 {p.shootTypes.map((s) => (
-                  <li key={s} className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium">
+                  <li key={s} className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium">
                     {t.shootTypes[s as keyof typeof t.shootTypes] ?? s}
                   </li>
                 ))}
@@ -185,7 +185,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
           )}
 
           {p.inBox.length > 0 && (
-            <section className="flex flex-col gap-2">
+            <section className="flex flex-col gap-3">
               <h2 className="text-xl font-bold">{t.product.inBox}</h2>
               <ul className="list-disc pl-5">
                 {p.inBox.map((x) => (
@@ -196,11 +196,11 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
           )}
 
           {specs.length > 0 && (
-            <section className="flex flex-col gap-2">
+            <section className="flex flex-col gap-3">
               <h2 className="text-xl font-bold">{t.product.specs}</h2>
               <dl className="divide-y divide-line rounded-card border border-line bg-surface">
                 {specs.slice(0, 6).map(([k, v]) => (
-                  <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2.5">
+                  <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2">
                     <dt className="text-muted">{k}</dt>
                     <dd className="font-medium break-words">{v}</dd>
                   </div>
@@ -210,7 +210,7 @@ async function ProductContent({ params }: { params: PageProps<"/gear/[category]/
                 <FoldBox title={t.product.allSpecs}>
                   <dl className="-m-4 divide-y divide-line">
                     {specs.slice(6).map(([k, v]) => (
-                      <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2.5">
+                      <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 py-2">
                         <dt className="text-muted">{k}</dt>
                         <dd className="font-medium break-words">{v}</dd>
                       </div>

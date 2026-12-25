@@ -60,7 +60,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const who = b ? await canViewBooking(b, k) : null;
   if (!b || !who) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-8 pb-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-12">
         <h1 className="text-3xl font-bold">{bt.notFoundTitle}</h1>
         <p className="flex items-start gap-2 font-medium">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />
@@ -151,9 +151,9 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
   return (
     // Phone: one column. Tablet and computer: the booking on the left, money and changes on the right.
-    <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] min-[768px]:grid-rows-[auto_1fr] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-5 md:pt-10">
-      <div className="flex min-w-0 flex-col gap-4 md:gap-5">
-      {!done && <BackLink href="/cart" label={t.nav.booking} onlyIfCameFrom className="-mb-2 self-start hover:bg-hover" />}
+    <div className="mx-auto grid w-full max-w-xl items-start gap-4 px-4 pt-4 pb-10 sm:px-6 min-[768px]:max-w-content min-[768px]:grid-cols-[minmax(0,1fr)_320px] min-[768px]:grid-rows-[auto_1fr] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-8 md:gap-y-6 md:pt-8">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+      {!done && <BackLink href="/cart" label={t.nav.booking} onlyIfCameFrom className="-mb-2 self-start md:-mb-4 hover:bg-hover" />}
       {/* One large status, one next action */}
       <section className="flex flex-col gap-3">
         {done && s === "confirmed" && <ConfirmedLens size={72} />}
@@ -290,7 +290,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
             </ul>
           </div>
         )}
-        <div className="flex flex-wrap gap-x-5">
+        <div className="flex flex-wrap gap-x-4">
         {b.location.mapUrl && (
           <a href={b.location.mapUrl} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <MapPin aria-hidden className="size-5" />
@@ -314,7 +314,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4 min-[768px]:sticky min-[768px]:top-20 min-[768px]:row-span-2 md:gap-5">
+      <div className="flex min-w-0 flex-col gap-4 min-[768px]:sticky min-[768px]:top-20 min-[768px]:row-span-2 md:gap-6">
       <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{bt.priceTitle}</h2>
         <MoneySummary
@@ -364,7 +364,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
 
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
       {s === "closed" && (await getFeatures()).reviews && (
         <div id="review" className="scroll-mt-20">
           <ReviewCard bookingId={b.id} code={b.code} k={k} fullName={b.customer.fullName} />

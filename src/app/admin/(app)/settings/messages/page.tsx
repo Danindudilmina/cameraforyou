@@ -17,10 +17,12 @@ export default async function MessagesPage() {
   const { data } = await createAdminClient().from("settings").select("value").eq("key", "message_templates").single();
   const edited = (data?.value ?? {}) as Record<string, { subject: string; body: string }>;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/settings" label={t.back} />
-      <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
-      <p className="text-muted">{t.intro}</p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
+        <p className="text-muted">{t.intro}</p>
+      </div>
       <Halves>
         <ul className="flex flex-col gap-3">
           {emailCatalogue().map((m) => (
@@ -29,8 +31,10 @@ export default async function MessagesPage() {
             </li>
           ))}
         </ul>
-        <h2 className="mt-2 text-2xl font-bold">{t.waTitle}</h2>
-        <p className="text-muted">{t.waIntro}</p>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-bold">{t.waTitle}</h2>
+          <p className="text-muted">{t.waIntro}</p>
+        </div>
         <ul className="flex flex-col gap-3">
           {emailCatalogue()
             .filter((m) => wa[m.id])

@@ -7,7 +7,7 @@ export function LaunchChecklist({ checks }: { checks: LaunchCheck[] }) {
   const t = getMessages().admin.launch;
   const done = checks.filter((c) => c.ok).length;
   return (
-    <FoldBox id="g-launch" className="scroll-mt-44" title={<h2 className="text-lg font-bold">{t.title}</h2>} note={`${done} / ${checks.length}`}>
+    <FoldBox id="g-launch" className="scroll-mt-44" title={<h2 className="text-xl font-bold">{t.title}</h2>} note={`${done} / ${checks.length}`}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted">{t.intro}</p>
         <ul className="flex flex-col gap-2">

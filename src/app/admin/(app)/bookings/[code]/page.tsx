@@ -167,7 +167,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-6">
       <BackBar href="/admin/bookings" label={a.back} />
       {done && (
         <p role="status" className="rounded-card border border-success/30 bg-success-tint p-3 font-semibold text-success">
@@ -261,8 +261,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
       {/* Two independent columns on tablet/computer (no empty gaps under short cards). On phones one column:
           gear, customer, WhatsApp, money, payments, then the history folded away. */}
-      <div className="grid gap-4 md:grid-cols-2 md:gap-5 md:items-start">
-        <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6 md:items-start">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
             <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{t.admin.gear.title}</h2>
               <div className="flex flex-col gap-2">
@@ -328,7 +328,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
             </div>
 
         </div>
-        <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
             <section id="money" className="flex scroll-mt-32 flex-col gap-3 rounded-card border border-line bg-surface p-4">
               <h2 className="font-semibold">{t.admin.money.title}</h2>
               <MoneySummary
@@ -365,7 +365,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 </div>
               ))}
               <div className="flex flex-col gap-1 border-t border-line pt-3">
-              <h3 className="font-semibold [font-stretch:100%]">{a.payments}</h3>
+              <h3 className="font-semibold">{a.payments}</h3>
               {b.payments.length === 0 ? (
                 <p className="text-muted">{a.noPayments}</p>
               ) : (

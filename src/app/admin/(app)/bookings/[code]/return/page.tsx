@@ -56,7 +56,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   }
   if (b.status !== "returned") {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4 md:gap-6">
         <h1 className="text-2xl font-bold md:text-3xl">{t.admin.counter.returnTitle}</h1>
         <p>{t.admin.bookings.status[b.status]}</p>
         <Link href={`/admin/bookings/${b.code}`} className="flex min-h-11 items-center font-medium underline underline-offset-4">

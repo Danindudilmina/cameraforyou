@@ -36,9 +36,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <p className="text-xs tracking-wide text-white/70 md:text-sm">{t.brand.taglineShort}</p>
             </div>
             <div className="group-data-[focused]/site:hidden flex flex-col gap-1">
-              <h2 className="text-base font-semibold [font-stretch:100%]">{t.site.footerVisit}</h2>
+              <h2 className="font-semibold">{t.site.footerVisit}</h2>
               {/* One line on phones, a list on computers. */}
-              <div className="flex flex-wrap gap-x-5 md:flex-col">
+              <div className="flex flex-wrap gap-x-4 md:flex-col">
               {places.map((p) =>
                 p.mapUrl ? (
                   <a key={p.slug} href={p.mapUrl} className="flex min-h-11 items-center gap-2 text-white/80 underline underline-offset-4">

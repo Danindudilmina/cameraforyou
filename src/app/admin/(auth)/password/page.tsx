@@ -17,7 +17,7 @@ export default async function PasswordPage() {
       <div className="-mt-6 -mb-4">
         <BackLink href="/admin/more" label={getMessages().admin.more.title} className="hover:bg-surface" />
       </div>
-      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
       <PasswordForm />
     </>
   );
