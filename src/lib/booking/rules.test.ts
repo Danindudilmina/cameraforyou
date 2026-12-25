@@ -46,6 +46,10 @@ describe("cancellation refund", () => {
     expect(customerRefundPercent(tiers, 23)).toBe(0);
     expect(customerRefundPercent(tiers, 1)).toBe(0);
   });
+  it("exactly 48 hours and exactly 24 hours are both half; a minute less than 24 is nothing", () => {
+    expect([48 + 1 / 60, 48, 24, 24 - 1 / 60, 0].map((h) => customerRefundPercent(tiers, h))).toEqual([100, 50, 50, 0, 0]);
+    expect(customerRefundPercent([{ min_hours_before: 0, refund_percent: 100 }], 0)).toBe(100);
+  });
   it("rounds the amount down to whole rupees", () => {
     expect(refundAmount(2_450, 50)).toBe(1_225);
     expect(refundAmount(2_451, 50)).toBe(1_225);

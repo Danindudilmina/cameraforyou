@@ -55,11 +55,15 @@ export function hoursBefore(now: Date, pickup: Date): number {
 /** The refund rule while the cancellation fee is switched off: everything back. */
 export const NO_CANCELLATION_FEE: CancellationTier[] = [{ min_hours_before: 0, refund_percent: 100 }];
 
-/** Share of the advance refunded when the customer cancels, from the tiers in Settings. */
+/**
+ * Share of the advance refunded when the customer cancels, from the tiers in Settings. The exact hour
+ * (owner, 26 Dec 2026): everything back needs MORE than its hours (exactly 48 hours is half); a part
+ * back counts from the hour itself (exactly 24 hours is still half).
+ */
 export function customerRefundPercent(tiers: CancellationTier[], hoursBeforePickup: number): number {
   const sorted = [...tiers].sort((a, b) => b.min_hours_before - a.min_hours_before);
   for (const t of sorted) {
-    if (hoursBeforePickup > t.min_hours_before || (t.min_hours_before === 0 && hoursBeforePickup >= 0)) return t.refund_percent;
+    if (hoursBeforePickup > t.min_hours_before || (hoursBeforePickup === t.min_hours_before && (t.refund_percent < 100 || t.min_hours_before === 0))) return t.refund_percent;
   }
   return 0;
 }
