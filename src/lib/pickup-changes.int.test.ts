@@ -35,7 +35,9 @@ describe("add gear at pickup by scanning", () => {
     const me = { userId: owner!.id, email: "test@example.invalid", role: "owner" as const, fullName: "Add test", locationId: null };
     const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
     const { data: out } = await db.from("booking_items").select("unit_id, bookings!inner (status)").eq("bookings.status", "picked_up");
-    const busy = new Set((out ?? []).map((x) => x.unit_id));
+    // Back but not checked yet: rightly refused at the counter, so not usable here.
+    const { data: unchecked } = await db.from("booking_items").select("unit_id").eq("item_status", "returned").is("inspected_at", null);
+    const busy = new Set([...(out ?? []), ...(unchecked ?? [])].map((x) => x.unit_id));
     const { data: units } = await db
       .from("units")
       .select("id, short_code, product_id, condition, products (daily_price, deposit)")

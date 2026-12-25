@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, CircleCheck, Minus, Plus, Search, TriangleAlert, X } from "lucide-react";
 import type { GearRow, StaffBookingInput, StaffBookingResult, StaffCustomer, StaffGear } from "@/lib/booking/staff-booking";
@@ -33,8 +33,6 @@ type Props = {
   load: (dates: string, place: string) => Promise<StaffGear>;
   find: (phone: string) => Promise<StaffCustomer>;
   book: (input: StaffBookingInput) => Promise<StaffBookingResult>;
-  /** Another gear for a customer who just handed one back: filled in, staff only choose the gear. */
-  start?: { code: string; name: string; phone: string; place: string; from: string; to: string };
 };
 
 /**
@@ -55,7 +53,7 @@ export function NewBookingForm(props: Props) {
   );
   return (
     <CallerForm
-      key={`${props.start?.code ?? ""}-${caller}`}
+      key={caller}
       {...props}
       onBooked={() => {
         booked.current = true;
@@ -69,12 +67,12 @@ export function NewBookingForm(props: Props) {
  * The total and Book stay in view: a bar at the bottom on phones, beside the gear on wider screens.
  * Everything shown is checked again on the server when Book is tapped.
  */
-function CallerForm({ places, load, find, book, start: begin, onBooked }: Props & { onBooked: () => void }) {
+function CallerForm({ places, load, find, book, onBooked }: Props & { onBooked: () => void }) {
   const t = useMessages();
   const n = t.admin.newBooking;
   const router = useRouter();
-  const [when, setWhen] = useState({ from: begin?.from ?? "", to: begin?.to ?? "" });
-  const [place, setPlace] = useState(begin?.place ?? places[0]?.slug ?? "");
+  const [when, setWhen] = useState({ from: "", to: "" });
+  const [place, setPlace] = useState(places[0]?.slug ?? "");
   const [gear, setGear] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -82,7 +80,7 @@ function CallerForm({ places, load, find, book, start: begin, onBooked }: Props 
   const [picked, setPicked] = useState<Record<string, { qty: number; name: string }>>({});
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
-  const [phone, setPhone] = useState(begin?.phone ?? "");
+  const [phone, setPhone] = useState("");
   const [person, setPerson] = useState<StaffCustomer | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<{ text: string; field?: "phone" | "name" } | null>(null);
@@ -141,15 +139,6 @@ function CallerForm({ places, load, find, book, start: begin, onBooked }: Props 
       // Not looked up: Book checks the number again on the server.
     }
   };
-
-  const begun = useRef(false);
-  useEffect(() => {
-    if (!begin || begun.current) return;
-    begun.current = true;
-    void loadGear(begin.from, begin.to, begin.place);
-    void changePhone(begin.phone);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for what the page filled in
-  }, []);
 
   const setQty = (row: Pick<GearRow, "id" | "name">, qty: number) => {
     setNewTotal(null);
@@ -213,7 +202,6 @@ function CallerForm({ places, load, find, book, start: begin, onBooked }: Props 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 pb-32 md:grid-cols-[minmax(0,1fr)_340px] md:gap-6 md:pb-0">
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
-        {begin && <p className="rounded-card border border-line bg-surface p-3">{fill(n.instead, { name: begin.name, code: begin.code })}</p>}
         <section aria-labelledby="nb-when" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
           <h2 id="nb-when" className="font-semibold">{n.when}</h2>
           <div className={cn("grid gap-3", places.length > 1 && "sm:grid-cols-[minmax(0,1fr)_200px]")}>
