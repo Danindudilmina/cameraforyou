@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { Camera, CircleCheck } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { RadioCard } from "@/components/ui/Field";
 import { useMessages } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/browser";
 import { shrinkPhoto } from "@/lib/client/photo-store";
-import { PhotoTile, addTile } from "./parts";
+import { RemoveCross } from "./parts";
 import { pickupIdUploadLinks, recordPickupId } from "@/app/admin/(app)/bookings/id-actions";
 
 type DocType = "nic" | "passport";
@@ -44,6 +44,11 @@ export function PickupIdPhotos({ code, onSaved }: { code: string; onSaved: () =>
     setError(null);
     setFiles((f) => ({ ...f, [part]: undefined }));
   };
+
+  const input = (part: Part) => (
+    <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={pending} onChange={(e) => void pick(part, e.currentTarget.files?.[0])} />
+  );
+  const focusRing = "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-magenta";
 
   const save = () => {
     if (parts.some((p) => !files[p])) return setError(c.idPhotoMissing);
@@ -84,18 +89,30 @@ export function PickupIdPhotos({ code, onSaved }: { code: string; onSaved: () =>
           <RadioCard key={d} name="id-type" label={d === "nic" ? c.idTypeNic : c.idTypePassport} checked={docType === d} onChange={() => (setDocType(d), setFiles({}), setError(null))} />
         ))}
       </div>
-      {/* Front on the left, back on the right. The same squares as every other pickup photo. */}
-      <div className="flex gap-4">
+      {/* Front on the left, back on the right, on every width. */}
+      <div className={cn("grid gap-3", parts.length > 1 ? "grid-cols-2" : "sm:grid-cols-2")}>
         {parts.map((part) => (
-          <div key={part} className="flex flex-col gap-1.5">
+          <div key={part} className="flex min-w-0 flex-col gap-1.5">
             <span className="font-medium">{label(part)}</span>
             {files[part] ? (
-              <PhotoTile url={files[part].preview} label={label(part)} onRemove={() => remove(part)} disabled={pending} />
+              <>
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the photo just taken */}
+                  <img src={files[part].preview} alt={label(part)} className="h-40 w-full rounded border border-line bg-off-white object-contain" />
+                  <RemoveCross label={`${c.photoRemove}: ${label(part)}`} onClick={() => remove(part)} disabled={pending} />
+                </div>
+                <label className={buttonClass("secondary", "md", focusRing)}>
+                  {/* No room for the icon beside the words on the smallest phones. */}
+                  <Camera aria-hidden className="size-5 max-[389px]:hidden" />
+                  {c.idPhotoRetake}
+                  {input(part)}
+                </label>
+              </>
             ) : (
-              <label className={cn(addTile, "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-magenta")}>
+              <label className={cn("flex min-h-40 flex-1 flex-col items-center justify-center gap-1 rounded border border-dashed border-ink font-medium hover:bg-hover", focusRing)}>
                 <Camera aria-hidden className="size-6" />
                 {c.idPhotoTake}
-                <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={pending} onChange={(e) => void pick(part, e.currentTarget.files?.[0])} />
+                {input(part)}
               </label>
             )}
           </div>
