@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Clock, Phone } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { ButtonLink } from "@/components/ui/Button";
+import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { WhatsAppIcon } from "@/components/layout/icons";
 import { cn } from "@/lib/cn";
@@ -104,7 +104,7 @@ export function JobList({ jobs }: { jobs: Job[] }) {
               {j.button}
             </ButtonLink>
             {j.phone && (
-              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className="relative z-1 order-first flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover max-sm:flex-1">
+              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className={buttonClass("secondary", "md", "relative z-1 order-first max-sm:flex-1")}>
                 <Phone aria-hidden className="size-5" />
                 {a.call}
               </a>

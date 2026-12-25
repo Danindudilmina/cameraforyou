@@ -7,6 +7,7 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { createClient } from "@/lib/supabase/browser";
 import { confirmSlip, slipUploadLink } from "@/app/(site)/booking/actions";
+import { buttonClass } from "@/components/ui/Button";
 import { LensSpinner } from "@/components/ui/LensSpinner";
 
 type Row = { label: string; value: string; copy?: boolean };
@@ -32,7 +33,7 @@ function CopyRow({ label, value, copy }: Row) {
             } catch {}
           }}
           aria-label={fill(t.copyLabel, { what: label })}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-card border border-line px-3 text-sm font-medium hover:bg-hover"
+          className={buttonClass("secondary", "md", "shrink-0")}
         >
           {copied ? <Check aria-hidden className="size-4 text-success" /> : <Copy aria-hidden className="size-4" />}
           <span aria-live="polite">{copied ? t.copied : t.copy}</span>

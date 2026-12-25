@@ -26,6 +26,11 @@ const sizes: Record<Size, string> = {
   lg: "min-h-13 px-6 text-base w-full", // 52px, full width: the main action
 };
 
+/** The button look for what can't be a Button or ButtonLink (a new-tab link, a photo picker's label). Never style a button by hand. */
+export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
+  return cn(base, variants[variant], sizes[size], className);
+}
+
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   size?: Size;
@@ -47,7 +52,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cn(base, variants[variant], sizes[size], className)}
+      className={buttonClass(variant, size, className)}
       disabled={disabled}
       aria-busy={loading || undefined}
       {...props}
@@ -65,5 +70,5 @@ export function ButtonLink({
   className,
   ...props
 }: React.ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {
-  return <Link className={cn(base, variants[variant], sizes[size], className)} {...props} />;
+  return <Link className={buttonClass(variant, size, className)} {...props} />;
 }

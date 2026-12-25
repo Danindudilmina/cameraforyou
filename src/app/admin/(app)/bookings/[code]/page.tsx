@@ -23,7 +23,7 @@ import { WaQuickLinks } from "@/components/admin/WaQuickLinks";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { StatusLabel } from "@/components/ui/StatusLabel";
-import { ButtonLink } from "@/components/ui/Button";
+import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { BookingDecisions, CancelByUs } from "@/components/admin/BookingDecisions";
 import {
   DatesForm,
@@ -192,7 +192,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               {main.label}
             </ButtonLink>
           )}
-          <a href={`tel:${b.customer.phone}`} className="flex min-h-13 items-center justify-center gap-2 rounded-card border border-line bg-surface px-4 font-semibold hover:bg-hover">
+          <a href={`tel:${b.customer.phone}`} className={buttonClass("secondary", "lg", "md:w-auto")}>
             <Phone aria-hidden className="size-5" />
             {a.call} {displayPhone(b.customer.phone)}
           </a>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Camera, ChevronDown, ImagePlus, Plus, QrCode, Trash2, Undo2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { DateField } from "@/components/ui/DatePickers";
 import { addDays } from "@/lib/dates";
@@ -307,10 +307,10 @@ export function UnitsEditor({
                 </details>
                 {x.id && (
                   <div className="flex flex-wrap gap-2">
-                    <Link href={`/admin/units/${x.id}`} className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover">
+                    <Link href={`/admin/units/${x.id}`} className={buttonClass("secondary")}>
                       {u.history}
                     </Link>
-                    <a href={`/admin/labels?unit=${x.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-medium hover:bg-hover">
+                    <a href={`/admin/labels?unit=${x.id}`} target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
                       <QrCode aria-hidden className="size-5" />
                       {u.qrLabel}
                     </a>
@@ -332,7 +332,7 @@ export function UnitsEditor({
             href={`/admin/labels?units=${saved.join(",")}`}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-12 items-center gap-2 rounded-card border border-line px-4 font-semibold hover:bg-hover"
+            className={buttonClass("secondary")}
           >
             <QrCode aria-hidden className="size-5" />
             {u.qrLabels}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buttonClass } from "@/components/ui/Button";
 import { notFound } from "next/navigation";
 import { CircleAlert, CircleCheck, ExternalLink, QrCode } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
@@ -64,7 +65,7 @@ export default async function EditGearPage({ params, searchParams }: PageProps<"
               href={`/admin/labels?units=${units.map((u) => u.id).join(",")}`}
               target="_blank"
               rel="noreferrer"
-              className="ml-2 flex min-h-11 items-center gap-2 rounded-card border border-line px-3 font-semibold text-ink hover:bg-hover"
+              className={buttonClass("secondary", "md", "ml-2")}
             >
               <QrCode aria-hidden className="size-5" />
               {t.unitsSection.qrLabels}
