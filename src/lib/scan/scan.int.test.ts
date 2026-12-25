@@ -27,6 +27,8 @@ const { loadBooking } = await import("@/lib/booking/service");
 const scan = await import("./service");
 const handover = await import("@/lib/booking/handover");
 
+const { bankPayments, moneyState } = await import("@/lib/booking/counter");
+
 const db = createAdminClient();
 const DAY = 86_400_000;
 type Unit = { id: string; short_code: string; product_id: string; unit_labels: { code: string; active: boolean }[] };
@@ -178,10 +180,34 @@ describe("pickup by scanning", () => {
     expect(partner.open).toBeUndefined();
   });
 
-  it("finishes the pickup once all are scanned", async () => {
-    const r = await handover.completePickup(await fresh(), me as never, { idChecked: true, ticks: {}, photos: [], balanceMethod: "cash", depositMethod: "cash", lowerDeposit: null, signaturePath: `${bookingId}/pickup/x.png` });
+  it("finishes the pickup once all are scanned; a bank transfer keeps its slip photo and can be marked not found", async () => {
+    // The booking is paid; Rs 5,000 more (as if gear was added) is paid at the counter.
+    const paidFee = (await fresh()).rentalFee;
+    expect((await db.from("bookings").update({ rental_fee: paidFee + 5000 }).eq("id", bookingId)).error).toBeNull();
+    const before = await fresh();
+    const due = handover.pickupDue(before);
+    expect(due.balance).toBe(5000);
+    const input = { idChecked: true, ticks: {}, photos: [], balanceMethod: "bank_transfer", depositMethod: "cash", lowerDeposit: null, signaturePath: `${bookingId}/pickup/x.png` };
+    // Only a photo uploaded for this pickup is accepted.
+    expect((await handover.completePickup(before, me as never, { ...input, slipPath: "someone-else/pickup/slip.jpg" })).ok).toBe(false);
+    const slipPath = `${bookingId}/pickup/slip.jpg`;
+    const r = await handover.completePickup(before, me as never, { ...input, slipPath });
     expect(r).toEqual({ ok: true });
-    expect((await fresh()).status).toBe("picked_up");
+    const b = await fresh();
+    expect(b.status).toBe("picked_up");
+    const paid = bankPayments(b.payments);
+    expect(paid).toMatchObject([{ kind: "balance", amount: due.balance, slipPath }]);
+    expect(b.payments.filter((p) => p.method === "cash").every((p) => p.slipPath === null)).toBe(true);
+    expect(moneyState(b.rentalFee, b.payments).rentalOwed).toBe(0);
+    // What "Money not found" adds (rejectSlip): the rental is due again, the entry itself stays.
+    const fix = await db.from("payments").insert({ booking_id: bookingId, customer_id: b.customer.id, kind: "refund", method: "adjustment", amount: due.balance, status: "confirmed", corrects_payment_id: paid[0].id }).select("id").single();
+    expect(fix.error).toBeNull();
+    const after = await fresh();
+    expect(bankPayments(after.payments)).toEqual([]);
+    expect(moneyState(after.rentalFee, after.payments).rentalOwed).toBe(due.balance);
+    // As it was, for the return tests below.
+    await db.from("payments").delete().in("id", [fix.data!.id, paid[0].id]);
+    await db.from("bookings").update({ rental_fee: paidFee }).eq("id", bookingId);
   });
 });
 

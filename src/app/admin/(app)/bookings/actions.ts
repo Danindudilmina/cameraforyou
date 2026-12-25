@@ -7,8 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
-import { moneyState } from "@/lib/booking/counter";
-import { facts, loadBooking, paidAdvance, paidSlip, pendingSlip } from "@/lib/booking/service";
+import { bankPayments, moneyState } from "@/lib/booking/counter";
+import { facts, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -121,15 +121,16 @@ export async function approveSlip(code: string): Promise<Result> {
  * rental is owed again, through a correcting entry; the slip entry itself is never edited. On a
  * cancelled booking the refund still waiting to be sent is dropped too.
  */
-export async function rejectSlip(code: string, why: string): Promise<Result> {
+export async function rejectSlip(code: string, paymentId: string, why: string): Promise<Result> {
   const me = await requireStaff(["owner", "staff"]);
   const r = reason.safeParse(why);
   if (!r.success) return { ok: false, error: "Write a short reason for the customer." };
   const b = await loadBooking(code);
   const db = createAdminClient();
   const reviewed = { status: "rejected", reviewed_by: me.userId, reviewed_at: new Date().toISOString() };
-  const paid = b && paidSlip(b);
-  if (b && paid && ["confirmed", "picked_up", "cancelled"].includes(b.status)) {
+  // A slip the customer uploaded, or a transfer made at the pickup counter.
+  const paid = b && bankPayments(b.payments).find((p) => p.id === paymentId);
+  if (b && paid && ["confirmed", "picked_up", "returned", "cancelled"].includes(b.status)) {
     const refunds = b.payments.filter((p) => p.kind === "refund" && p.status === "pending");
     if (b.status === "cancelled" && !refunds.length) return { ok: false, error: "There is no refund waiting on this booking." };
     const entry = { kind: "refund", method: "adjustment", amount: paid.amount, status: "confirmed" };

@@ -7,7 +7,7 @@ import { isOpenAt, nextOpenAt, pickupAt, returnAt, type ChosenDates } from "@/li
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import type { Customer } from "@/lib/customer";
 import { mineKey, readNumber } from "./mine";
-import { notReceived } from "./counter";
+import { bankPayments, notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
 import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
@@ -46,7 +46,7 @@ export type BookingView = {
   privateNotes: string | null;
   priceSnapshot: { discounts?: { min_days: number; percent: number }[]; grace_hours?: number } & Record<string, unknown>;
   events: { toStatus: BookingStatus; createdAt: string; reason: string | null }[];
-  payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null }[];
+  payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null; corrects: string | null }[];
 };
 
 const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, coupon_discount, advance_amount,
@@ -55,7 +55,7 @@ const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_d
   customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id, is_demo),
   booking_items (id, product_id, kit_id, daily_price, deposit, line_total, unit_id, item_status, returned_at, inspected_at, created_at, added_at_pickup_by, products (name, in_box), units (serial_number, label, short_code)),
   booking_events (to_status, created_at, reason),
-  payments (id, kind, method, amount, status, slip_path, created_at, note)`;
+  payments (id, kind, method, amount, status, slip_path, created_at, note, corrects_payment_id)`;
 
 function one<T>(v: T | T[] | null | undefined): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
@@ -125,7 +125,7 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
       .map((e) => ({ toStatus: e.to_status, createdAt: e.created_at, reason: e.reason })),
     payments: [...(b.payments ?? [])]
       .sort((x, y) => x.created_at.localeCompare(y.created_at))
-      .map((p) => ({ id: p.id, kind: p.kind, method: p.method, amount: p.amount, status: p.status, slipPath: p.slip_path, createdAt: p.created_at, note: p.note })),
+      .map((p) => ({ id: p.id, kind: p.kind, method: p.method, amount: p.amount, status: p.status, slipPath: p.slip_path, createdAt: p.created_at, note: p.note, corrects: p.corrects_payment_id })),
   };
 }
 
@@ -156,8 +156,7 @@ async function countSlipAsPaid(paymentId: string): Promise<boolean> {
 
 /** A slip payment counted as paid, unless staff already said the money never came. */
 export function paidSlip(b: Pick<BookingView, "payments">) {
-  if (notReceived(b.payments) > 0) return null;
-  return b.payments.find((p) => p.kind === "advance" && p.status === "confirmed" && p.slipPath) ?? null;
+  return bankPayments(b.payments).find((p) => p.kind === "advance") ?? null;
 }
 
 /** A slip that could not book the gear (payment_review): the only slip staff must decide. */

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Plus, ScanLine } from "lucide-react";
+import { CircleCheck, Plus, ScanLine, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, RadioCard, TextField, inputClass } from "@/components/ui/Field";
 import { Markdown } from "@/components/site/Markdown";
@@ -18,7 +18,7 @@ import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ReasonField } from "@/components/admin/ReasonField";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
-import { PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
+import { PhotoTaker, SignaturePad, SlipPhoto, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 import { PickupIdPhotos } from "./PickupIdPhotos";
 
@@ -31,6 +31,8 @@ export type PickupProps = {
   items: Item[];
   id: { type: string; photos: { label: string; url: string }[] } | null;
   money: { balance: number; deposit: number; depositTotal: number };
+  /** The shop's account, read out or shown to a customer who pays by transfer at the counter. Null until it is in Settings. */
+  bank: { bank: string; branch: string; name: string; number: string } | null;
   isOwner: boolean;
   terms: { version: number; body: string; draft: boolean };
   /** Items already scanned for this pickup (saved on the server, so any phone can continue). */
@@ -54,6 +56,8 @@ type State = {
   marks: string;
   balanceMethod: Method;
   depositMethod: Method;
+  /** Photo of a bank transfer made now (optional). */
+  slip?: Shot | null;
   lower: { on: boolean; amount: string; reason: string };
   signed: boolean;
   signaturePath: string | null;
@@ -62,7 +66,9 @@ type State = {
 const STEPS = ["id", "items", "photos", "money", "sign"];
 
 export function PickupWizard(p: PickupProps) {
-  const t = useMessages().admin;
+  const all = useMessages();
+  const t = all.admin;
+  const bt = all.booking;
   const c = t.counter;
   const router = useRouter();
   const online = useOnline();
@@ -188,6 +194,8 @@ export function PickupWizard(p: PickupProps) {
     }
   };
   const depositToTake = s.lower.on && s.lower.amount !== "" ? Math.max(0, p.money.deposit - (p.money.depositTotal - Number(s.lower.amount))) : p.money.deposit;
+  // What the customer transfers now: rental, deposit or both.
+  const byBank = (s.balanceMethod === "bank_transfer" ? p.money.balance : 0) + (s.depositMethod === "bank_transfer" ? depositToTake : 0);
 
   const next = async () => {
     setError(null);
@@ -204,6 +212,9 @@ export function PickupWizard(p: PickupProps) {
     try {
       const shots = await Promise.all(s.shots.map(async (x) => (x.path ? x : { ...x, path: await uploadKept(p.code, "pickup", "photo", x.key) })));
       setShots(() => shots);
+      // Only a transfer has a slip: a photo taken before switching to cash is left out.
+      const slipPath = byBank > 0 && s.slip ? (s.slip.path ?? (await uploadKept(p.code, "pickup", "slip", s.slip.key))) : null;
+      if (byBank > 0 && s.slip && !slipPath) return setError(c.uploadFailed);
       const sig = s.signaturePath ?? (await uploadKept(p.code, "pickup", "signature", sigKey));
       if (sig) set({ signaturePath: sig });
       if (shots.some((x) => !x.path) || !sig) return setError(c.uploadFailed);
@@ -215,6 +226,7 @@ export function PickupWizard(p: PickupProps) {
         photos: shots.map((x) => ({ path: x.path!, itemId: x.itemId })),
         balanceMethod: s.balanceMethod,
         depositMethod: s.depositMethod,
+        slipPath,
         lowerDeposit: s.lower.on ? { amount: Number(s.lower.amount), reason: s.lower.reason } : null,
         signaturePath: sig,
         notGiven: Object.fromEntries(p.items.filter((i) => unticked(i).length).map((i) => [i.id, unticked(i)])),
@@ -222,7 +234,7 @@ export function PickupWizard(p: PickupProps) {
       });
       if (!r.ok) return setError(r.error);
       clearState(key);
-      await Promise.all([...s.shots.map((x) => photoStore.remove(x.key)), photoStore.remove(sigKey)]);
+      await Promise.all([...s.shots.map((x) => photoStore.remove(x.key)), photoStore.remove(sigKey), ...(s.slip ? [photoStore.remove(s.slip.key)] : [])]);
       router.replace(`/admin/bookings/${p.code}?done=pickup`);
     } catch {
       setError(c.offline);
@@ -410,6 +422,42 @@ export function PickupWizard(p: PickupProps) {
                   )}
                 </>
               )}
+            </section>
+          )}
+          {byBank > 0 && (
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <h2 className="font-semibold">{c.bankTitle}</h2>
+              {p.bank ? (
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
+                  {[
+                    [bt.amount, formatRs(byBank)],
+                    [bt.accountNumber, p.bank.number],
+                    [bt.accountName, p.bank.name],
+                    [bt.bankName, p.bank.bank],
+                    [bt.bankBranch, p.bank.branch],
+                    [bt.reference, p.code],
+                  ].map(([label, value], n) =>
+                    value ? (
+                      <Fragment key={label}>
+                        <dt className="text-muted">{label}</dt>
+                        <dd className={cn("break-words tabular", n < 2 ? "text-xl font-bold" : "font-medium")}>{value}</dd>
+                      </Fragment>
+                    ) : null,
+                  )}
+                </dl>
+              ) : (
+                <p className="text-muted">{c.bankMissing}</p>
+              )}
+              <p className="flex items-start gap-2 rounded-card bg-warning-tint p-3 font-medium text-warning">
+                <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+                {c.bankCheck}
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-medium">
+                  {c.slipPhotoLabel} <span className="font-normal text-muted">({all.fields.optional})</span>
+                </span>
+                <SlipPhoto code={p.code} slip={s.slip ?? null} onChange={(fn) => setS((prev) => ({ ...prev, slip: fn(prev.slip ?? null) }))} />
+              </div>
             </section>
           )}
         </>

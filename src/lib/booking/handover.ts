@@ -25,10 +25,11 @@ import { freeAlertsSoon } from "@/lib/alerts";
 
 export type Done = { ok: true } | { ok: false; error: string };
 
-const BUCKETS = { photo: "handover-photos", signature: "signatures" } as const;
+const BUCKETS = { photo: "handover-photos", signature: "signatures", slip: "slips" } as const;
+export type UploadTarget = keyof typeof BUCKETS;
 
-export async function handoverUploadLink(b: BookingView, kind: "pickup" | "return", target: "photo" | "signature") {
-  const path = `${b.id}/${kind}/${randomUUID()}.${target === "photo" ? "jpg" : "png"}`;
+export async function handoverUploadLink(b: BookingView, kind: "pickup" | "return", target: UploadTarget) {
+  const path = `${b.id}/${kind}/${randomUUID()}.${target === "signature" ? "png" : "jpg"}`;
   const { data, error } = await createAdminClient().storage.from(BUCKETS[target]).createSignedUploadUrl(path);
   if (error || !data) return null;
   return { bucket: BUCKETS[target], path: data.path, token: data.token };
@@ -53,6 +54,8 @@ export const pickupInput = z.object({
   photos: z.array(photo).max(60),
   balanceMethod: method,
   depositMethod: method,
+  /** Photo of a bank transfer made at the counter. Optional: it never holds up the pickup. */
+  slipPath: z.string().max(300).nullable().default(null),
   lowerDeposit: z.object({ amount: z.number().int().min(0), reason: z.string().trim().min(3).max(300) }).nullable(),
   signaturePath: z.string().max(300),
   /** Owner only: a unit handed over without a scan, with the reason. */
@@ -91,6 +94,8 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
   if (unscanned.length) return { ok: false, error: getMessages().admin.scan.allScanned };
   if (!v.signaturePath.startsWith(`${b.id}/pickup/`) || v.signaturePath.includes("..")) return { ok: false, error: c.mustSign };
   if (v.photos.some((x) => !x.path.startsWith(`${b.id}/pickup/`) || x.path.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
+
+  if (v.slipPath && (!v.slipPath.startsWith(`${b.id}/pickup/`) || v.slipPath.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
 
   // Money, from the ledger.
   const due = pickupDue(b);
@@ -132,7 +137,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     depositDue > 0 && { kind: "deposit_in", method: v.depositMethod, amount: depositDue, note: "Deposit at pickup" },
   ].filter(Boolean) as { kind: string; method: string; amount: number; note: string }[];
   if (lines.length) {
-    const { error } = await db.from("payments").insert(lines.map((l) => ({ ...l, booking_id: b.id, customer_id: b.customer.id, status: "confirmed", reference: b.code, recorded_by: me.userId })));
+    const { error } = await db.from("payments").insert(lines.map((l) => ({ ...l, slip_path: l.method === "bank_transfer" ? v.slipPath : null, booking_id: b.id, customer_id: b.customer.id, status: "confirmed", reference: b.code, recorded_by: me.userId })));
     if (error) return { ok: false, error: error.message };
   }
 

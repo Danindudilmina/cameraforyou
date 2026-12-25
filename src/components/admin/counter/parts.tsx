@@ -4,7 +4,7 @@ import { BackBar } from "@/components/admin/BackBar";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Camera, CircleAlert, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { ProgressLenses } from "@/components/booking/LensRing";
 import { useMessages } from "@/i18n/client";
 import { plural } from "@/i18n/fill";
@@ -16,13 +16,13 @@ import { newId } from "@/lib/new-id";
 export type Shot = { key: string; itemId: string | null; path: string | null };
 
 /** Uploads one blob kept on the phone. Returns the stored path, or null if it failed (kept for retry). */
-export async function uploadKept(code: string, kind: "pickup" | "return", target: "photo" | "signature", key: string): Promise<string | null> {
+export async function uploadKept(code: string, kind: "pickup" | "return", target: "photo" | "signature" | "slip", key: string): Promise<string | null> {
   try {
     const blob = await photoStore.get(key);
     if (!blob) return null;
     const link = await counterUploadLink(code, kind, target);
     if (!link) return null;
-    const { error } = await createClient().storage.from(link.bucket).uploadToSignedUrl(link.path, link.token, blob, { contentType: target === "photo" ? "image/jpeg" : "image/png" });
+    const { error } = await createClient().storage.from(link.bucket).uploadToSignedUrl(link.path, link.token, blob, { contentType: target === "signature" ? "image/png" : "image/jpeg" });
     return error ? null : link.path;
   } catch {
     return null;
@@ -119,6 +119,52 @@ export function PhotoTaker({
         </button>
       </div>
       <input ref={input} type="file" accept="image/*" capture="environment" multiple className="sr-only" tabIndex={-1} onChange={(e) => add(e.currentTarget.files).then(() => input.current && (input.current.value = ""))} />
+    </div>
+  );
+}
+
+/** One photo of a bank transfer (the customer's phone or a paper slip). Always optional. */
+export function SlipPhoto({ code, slip, onChange }: { code: string; slip: Shot | null; onChange: (fn: (prev: Shot | null) => Shot | null) => void }) {
+  const c = useMessages().admin.counter;
+  const [bad, setBad] = useState(false);
+  const take = async (file: File | undefined) => {
+    if (!file) return;
+    setBad(false);
+    const key = `${code}-slip-${newId()}`;
+    try {
+      await photoStore.put(key, await shrinkPhoto(file));
+    } catch {
+      return setBad(true);
+    }
+    if (slip) void photoStore.remove(slip.key);
+    onChange(() => ({ key, itemId: null, path: null }));
+    const path = await uploadKept(code, "pickup", "slip", key);
+    if (path) onChange((prev) => (prev?.key === key ? { ...prev, path } : prev));
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {slip ? (
+        <Thumb
+          key={slip.key}
+          k={slip.key}
+          pending={!slip.path}
+          onRemove={() => {
+            void photoStore.remove(slip.key);
+            onChange(() => null);
+          }}
+        />
+      ) : (
+        <label className={buttonClass("secondary", "md", "cursor-pointer self-start has-focus-visible:outline-2 has-focus-visible:outline-magenta")}>
+          <Camera aria-hidden className="size-5" />
+          {c.slipPhoto}
+          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void take(e.currentTarget.files?.[0])} />
+        </label>
+      )}
+      {bad && (
+        <p role="alert" className="font-medium text-danger">
+          {c.idPhotoBad}
+        </p>
+      )}
     </div>
   );
 }

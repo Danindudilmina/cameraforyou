@@ -8,7 +8,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { facts, loadBooking } from "@/lib/booking/service";
-import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent } from "@/lib/booking/handover";
+import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent, type UploadTarget } from "@/lib/booking/handover";
 import { clashFor, priceForDates } from "@/lib/booking/changes";
 import { moneyState } from "@/lib/booking/counter";
 import { sendEmail } from "@/lib/messages/send";
@@ -36,9 +36,9 @@ async function audit(actor: string, action: string, code: string, details: Recor
   await createAdminClient().from("audit_log").insert({ actor_id: actor, action, entity: "bookings", entity_id: code, details });
 }
 
-export async function counterUploadLink(code: string, kind: "pickup" | "return", target: "photo" | "signature") {
+export async function counterUploadLink(code: string, kind: "pickup" | "return", target: UploadTarget) {
   await requireStaff(["owner", "staff"]);
-  if (!codeOk(code) || !["pickup", "return"].includes(kind) || !["photo", "signature"].includes(target)) return null;
+  if (!codeOk(code) || !["pickup", "return"].includes(kind) || !["photo", "signature", "slip"].includes(target)) return null;
   const b = await loadBooking(code);
   if (!b || !["confirmed", "picked_up", "returned"].includes(b.status)) return null;
   return handoverUploadLink(b, kind, target);

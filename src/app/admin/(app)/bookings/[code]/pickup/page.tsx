@@ -7,6 +7,7 @@ import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { pickupDue } from "@/lib/booking/handover";
 import { handoverMoney } from "@/lib/booking/handover-money";
+import { getBookingSettings } from "@/lib/booking/quote";
 import { formatDayTime } from "@/lib/format";
 import { confirmedScans } from "@/lib/scan/service";
 import { PickupWizard } from "@/components/admin/counter/PickupWizard";
@@ -34,7 +35,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
     );
   }
   const db = createAdminClient();
-  const [{ data: doc }, { data: terms }] = await Promise.all([
+  const [{ data: doc }, { data: terms }, { bank }] = await Promise.all([
     db
       .from("identity_documents")
       .select("id, doc_type, front_path, back_path, selfie_path")
@@ -44,6 +45,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       .limit(1)
       .maybeSingle(),
     db.from("bookings").select("policy_versions (version, body_md, is_draft)").eq("id", b.id).single(),
+    getBookingSettings(),
   ]);
 
   // ID images: owner only (staff check the original ID without downloads), short links, logged.
@@ -76,6 +78,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
       initialScan={typeof scan === "string" && scan.length <= 40 ? scan : null}
       id={doc ? { type: t.admin.bookings.idType[doc.doc_type as "nic" | "passport"], photos } : null}
       money={{ balance: due.balance, deposit: due.deposit, depositTotal: b.depositTotal }}
+      bank={bank.account_number ? { bank: bank.bank, branch: bank.branch, name: bank.account_name, number: bank.account_number } : null}
       isOwner={me.role === "owner"}
       summary={{
         customer: b.customer.fullName,

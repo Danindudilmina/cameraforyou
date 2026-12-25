@@ -17,23 +17,23 @@ type Props = {
   isOwner: boolean;
   id: { type: "nic" | "passport"; photos: { label: string; url: string }[] } | null;
   idVerified: boolean;
-  slip: { amount: string; url: string | null; isPdf: boolean } | null;
+  /** Bank payments staff can open or mark "Money not found": uploaded slips and transfers at the counter. */
+  slips: { id: string; amount: string; url: string | null; isPdf: boolean; atPickup: boolean }[];
 };
 
-export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }: Props) {
+export function BookingDecisions({ code, status, isOwner, id, idVerified, slips }: Props) {
   const a = useMessages().admin.bookings;
   const { counter, reasons } = useMessages().admin;
   const back = counter.back;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<null | "reject" | "rejectSlip">(null);
+  const [mode, setMode] = useState<null | "reject" | { slip: string }>(null);
   const [why, setWhy] = useState("");
   const [idProblem, setIdProblem] = useState(false);
 
   // The gear could not be reserved, so staff must decide. Any other slip already counts as paid.
   const waiting = status === "payment_review";
-  const picture = Boolean(waiting && slip?.url && !slip.isPdf);
 
   // The green message at the top of the page says what happened, as after a pickup.
   const run = (done: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -63,7 +63,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
   );
 
   const review = status === "awaiting_review" && isOwner;
-  if (!review && !slip) return null;
+  if (!review && !slips.length) return null;
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -104,8 +104,11 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
         </section>
       )}
 
-      {slip && (
-        <section className={cn("flex flex-col gap-3 rounded-card border border-line bg-surface p-4", picture && "md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-6")}>
+      {slips.map((slip) => {
+        const picture = Boolean(waiting && slip.url && !slip.isPdf);
+        const open = typeof mode === "object" && mode?.slip === slip.id;
+        return (
+        <section key={slip.id} className={cn("flex flex-col gap-3 rounded-card border border-line bg-surface p-4", picture && "md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-6")}>
           {/* The picture sits beside the amount and the buttons; tap it to see it full size. */}
           {picture && (
             <a href={slip.url!} target="_blank" rel="noreferrer" aria-label={a.enlarge} className="max-md:order-2">
@@ -114,9 +117,9 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
             </a>
           )}
           <div className="flex min-w-0 flex-col gap-3 max-md:contents">
-          <h2 className="font-semibold">{a.slipTitle}</h2>
-          <p>{fill(a.slipFor, { amount: slip.amount })}</p>
-          <p className="text-muted">{waiting ? a.slipWaiting : status === "cancelled" ? a.slipCancelled : a.slipPaid}</p>
+          <h2 className="font-semibold">{slip.atPickup ? a.transferTitle : a.slipTitle}</h2>
+          <p>{fill(slip.atPickup ? (slip.url ? a.transferFor : a.transferNoPhoto) : a.slipFor, { amount: slip.amount })}</p>
+          <p className="text-muted">{waiting ? a.slipWaiting : status === "cancelled" ? a.slipCancelled : slip.atPickup ? a.transferPaid : a.slipPaid}</p>
           {slip.url && (
             <a href={slip.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center self-start font-medium underline underline-offset-4 max-md:order-2">
               {picture ? a.enlarge : a.openSlip}
@@ -128,16 +131,17 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slip }
               {a.approveSlip}
             </Button>
           )}
-          {mode === "rejectSlip" ? (
-            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, reasons.noMoney, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, why)))}</div>
+          {open ? (
+            <div className="max-md:order-3">{reasonBox(status === "cancelled" ? a.rejectReasonPrivate : a.rejectReason, reasons.noMoney, status === "cancelled" ? a.slipNoRefund : a.rejectSlipConfirm, () => run("notfound", () => rejectSlip(code, slip.id, why)))}</div>
           ) : (
-            <Button variant="secondary" className="self-start max-md:order-3" onClick={() => setMode("rejectSlip")}>
+            <Button variant="secondary" className="self-start max-md:order-3" onClick={() => (setWhy(""), setMode({ slip: slip.id }))}>
               {a.rejectSlip}
             </Button>
           )}
           </div>
         </section>
-      )}
+        );
+      })}
 
       {error && (
         <p role="alert" className="font-medium text-danger">

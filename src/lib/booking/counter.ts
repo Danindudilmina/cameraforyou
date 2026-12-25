@@ -37,11 +37,25 @@ export function notReceived(lines: LedgerLine[]): number {
  * Payments as people should read them: a slip whose money never came is one line marked notFound,
  * not a "received" line plus a correcting line. The ledger itself keeps both entries.
  */
-export function shownPayments<T extends LedgerLine & { slipPath: string | null }>(lines: T[]): (T & { notFound: boolean })[] {
-  const missing = notReceived(lines) > 0;
+export function shownPayments<T extends LedgerLine & { id: string; corrects?: string | null }>(lines: T[]): (T & { notFound: boolean })[] {
+  const missing = correctedIds(lines);
   return lines
     .filter((l) => !(l.kind === "refund" && l.method === "adjustment"))
-    .map((l) => ({ ...l, notFound: missing && ok(l) && l.kind === "advance" && Boolean(l.slipPath) }));
+    .map((l) => ({ ...l, notFound: ok(l) && missing.has(l.id) }));
+}
+
+/** The payments a correcting entry says never reached the bank. */
+function correctedIds(lines: (LedgerLine & { corrects?: string | null })[]) {
+  return new Set(lines.flatMap((l) => (ok(l) && l.kind === "refund" && l.method === "adjustment" && l.corrects ? [l.corrects] : [])));
+}
+
+/**
+ * Rental paid by bank transfer that staff can still mark "Money not found": a slip uploaded by the
+ * customer, or a transfer made at the pickup counter (with or without a photo of it).
+ */
+export function bankPayments<T extends LedgerLine & { id: string; slipPath: string | null; corrects?: string | null }>(lines: T[]): T[] {
+  const missing = correctedIds(lines);
+  return lines.filter((l) => ok(l) && !missing.has(l.id) && ((l.kind === "advance" && l.slipPath) || (l.kind === "balance" && l.method === "bank_transfer")));
 }
 
 export function moneyState(rentalFee: number, lines: LedgerLine[]): MoneyState {

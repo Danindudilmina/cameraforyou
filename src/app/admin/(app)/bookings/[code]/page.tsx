@@ -11,7 +11,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
+import { bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
 import { lateBy } from "@/lib/late";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
 import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
@@ -59,10 +59,11 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const isOwner = me.role === "owner";
 
   const refundWaiting = b.payments.some((p) => p.kind === "refund" && p.status === "pending");
-  const slip = pendingSlip(b) ?? (["confirmed", "picked_up"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? paidSlip(b) : null);
-  // Short-lived link to the slip; every view is logged.
-  const openSlip = async () => {
-    if (!slip?.slipPath) return null;
+  const waitingSlip = pendingSlip(b);
+  const slips = waitingSlip ? [waitingSlip] : ["confirmed", "picked_up", "returned"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? bankPayments(b.payments) : [];
+  // Short-lived link to a slip; every view is logged.
+  const openSlip = async (slip: (typeof slips)[number]) => {
+    if (!slip.slipPath) return null;
     const [{ data }] = await Promise.all([
       db.storage.from("slips").createSignedUrl(slip.slipPath, FIVE_MIN),
       db.from("audit_log").insert({ actor_id: me.userId, action: "slip.view", entity: "payments", entity_id: slip.id, details: { booking: b.code } }),
@@ -97,11 +98,11 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     return swaps;
   };
 
-  const [{ data: extra }, { data: ext }, { data: msgs }, slipUrl, agreementUrl, swaps] = await Promise.all([
+  const [{ data: extra }, { data: ext }, { data: msgs }, slipUrls, agreementUrl, swaps] = await Promise.all([
     db.from("bookings").select("purpose, customer_note").eq("id", b.id).single(),
     db.from("extension_requests").select("id, new_return_at, extra_days, extra_fee, customer_note").eq("booking_id", b.id).eq("status", "pending").maybeSingle(),
     db.from("message_log").select("id, channel, template, recipient, subject, status, error, created_at, body").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(30),
-    openSlip(),
+    Promise.all(slips.map(openSlip)),
     openAgreement(),
     findSwaps(),
   ]);
@@ -230,7 +231,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
         isOwner={isOwner}
         id={id}
         idVerified={b.customer.verification === "verified"}
-        slip={slip ? { amount: formatRs(slip.amount), url: slipUrl, isPdf: Boolean(slip.slipPath?.endsWith(".pdf")) } : null}
+        slips={slips.map((p, n) => ({ id: p.id, amount: formatRs(p.amount), url: slipUrls[n], isPdf: Boolean(p.slipPath?.endsWith(".pdf")), atPickup: p.kind === "balance" }))}
       />
       {isOwner && b.status === "confirmed" && new Date(b.pickupAt) < now && <NoShowButton code={b.code} />}
       {ext && (
