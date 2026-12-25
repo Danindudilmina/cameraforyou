@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Plus, ScanLine, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox, RadioCard, TextField, inputClass } from "@/components/ui/Field";
 import { Markdown } from "@/components/site/Markdown";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
@@ -117,12 +117,15 @@ export function PickupWizard(p: PickupProps) {
   const sc = useMessages().admin.scan;
   const [shown, setShown] = useState<Shown | null>(null);
   const [swap, setSwap] = useState<ScanReply["swap"] | null>(null);
+  /** The booking a ticked item is still marked as out with. */
+  const [stillOut, setStillOut] = useState<string | null>(null);
   // Gear added at pickup was added by scanning it, so it counts as scanned.
   const itemDone = (i: Item) => (i.unitId ? Boolean(s.scanned[i.id]) || Boolean(i.added) || (p.isOwner && (s.skips[i.id]?.trim().length ?? 0) >= 3) : Boolean(s.ticks[i.id]));
   const onReply = (r: ScanReply, key: string) => {
     signal(r.tone);
     setShown({ tone: r.tone, title: r.title, detail: r.detail, key });
     setSwap(r.swap ?? null);
+    setStillOut(r.itemId ? (r.bookingCode ?? null) : null);
     if (r.itemId && (r.result === "ok" || r.result === "already")) setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: true } }));
   };
   const queue = useScanQueue(
@@ -318,6 +321,11 @@ export function PickupWizard(p: PickupProps) {
               <Button variant="secondary" className="self-start" loading={busy} onClick={() => void applySwap()}>
                 {fill(sc.useInstead, { unit: swap.shortCode })}
               </Button>
+            )}
+            {stillOut && shown?.tone === "warn" && (
+              <ButtonLink href={`/admin/bookings/${stillOut}`} variant="secondary" className="self-start">
+                {fill(sc.stillOutOpen, { code: stillOut })}
+              </ButtonLink>
             )}
           </ScanSheet>
           {p.items.map((i) => (

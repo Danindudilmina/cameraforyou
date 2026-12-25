@@ -150,6 +150,26 @@ describe("pickup by scanning", () => {
     expect(r.swap?.unitId).toBe(A2.id);
   });
 
+  it("ticks an item still out with someone else, with a warning", async () => {
+    const i = input(url(A));
+    const read = await scan.readBookingScan(code, "pickup", i);
+    if (read.found.kind !== "unit") throw new Error("unit not found");
+    expect(Array.isArray(read.found.unit.booking_items)).toBe(true);
+    read.found.unit.booking_items = [{ id: randomUUID(), item_status: "active", inspected_at: null, bookings: { code: "CFY-OTHR", status: "picked_up" } }];
+    const r = await scan.bookingScan(me as never, await fresh(), "pickup", i, read);
+    expect(r).toMatchObject({ tone: "warn", result: "ok", bookingCode: "CFY-OTHR", itemId: expect.any(String) });
+    // Sent again after a dropped connection: still ticked, still warned.
+    expect(await scan.bookingScan(me as never, await fresh(), "pickup", i, read)).toMatchObject({ tone: "warn", result: "ok", bookingCode: "CFY-OTHR" });
+    // Back, or only booked for later: no warning.
+    read.found.unit.booking_items = [
+      { id: randomUUID(), item_status: "returned", inspected_at: null, bookings: { code: "CFY-OTHR", status: "picked_up" } },
+      { id: randomUUID(), item_status: "active", inspected_at: null, bookings: { code: "CFY-NEXT", status: "confirmed" } },
+    ];
+    const clear = input(url(A));
+    expect(await scan.bookingScan(me as never, await fresh(), "pickup", clear, read)).toMatchObject({ tone: "good", result: "ok" });
+    await db.from("scan_events").delete().in("client_id", [i, clear].map((x) => (x as { clientId: string }).clientId));
+  });
+
   it("ticks the right unit, once", async () => {
     const clientId = randomUUID();
     const first = await scan.bookingScan(me as never, await fresh(), "pickup", input(url(A), "camera", clientId));

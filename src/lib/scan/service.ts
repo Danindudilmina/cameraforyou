@@ -334,9 +334,18 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
   return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
 }
 
+/** The booking a unit is still out with, read with the unit itself (so the scan is not slower). */
+function outWith(u: Unit): string | null {
+  for (const i of u.booking_items ?? []) {
+    const b = one(i.bookings as { code: string; status: string } | { code: string; status: string }[] | null);
+    if (b?.status === "picked_up" && i.item_status === "active") return b.code;
+  }
+  return null;
+}
+
 /** The unit scanned and what is already ticked, read together (while the booking loads). Reads only. */
 export async function readBookingScan(code: string, purpose: "pickup" | "return", input: ScanInput) {
-  const [found, done] = await Promise.all([find(createAdminClient(), input.raw), confirmedScans({ code }, purpose)]);
+  const [found, done] = await Promise.all([find(createAdminClient(), input.raw, purpose === "pickup"), confirmedScans({ code }, purpose)]);
   return { found, done };
 }
 
@@ -355,7 +364,7 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
   const ref = unitRef(u);
   const reply = async (r: ScanReply, itemId: string | null = null, detail: Record<string, unknown> = {}): Promise<ScanReply> => {
     const saved = await save(db, { input, me, purpose, found, result: r.result, bookingId: b.id, itemId, detail });
-    if (saved.duplicate && saved.result === "ok" && saved.itemId) return { ...r, tone: "good", result: "ok", itemId: saved.itemId };
+    if (saved.duplicate && saved.result === "ok" && saved.itemId) return { ...r, tone: r.bookingCode ? "warn" : "good", result: "ok", itemId: saved.itemId };
     if (r.result === "lost" && !saved.duplicate) await lostAlert(db, u, me);
     return { ...r, unit: ref };
   };
@@ -367,7 +376,11 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
   if (purpose === "pickup") {
     if (b.status !== "confirmed") return reply({ tone: "bad", result: "not_ready", title: m.notReadyPickup });
     if (item) {
-      if (done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id }, null);
+      // Still out on another booking: its return was never finished. A warning only, never a stop (owner, 25 Dec 2026).
+      const other = outWith(u);
+      const warning = other ? { title: fill(m.stillOut, { unit: u.short_code, code: other }), detail: m.stillOutHint, bookingCode: other } : null;
+      if (done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id, ...warning }, null);
+      if (warning) return reply({ tone: "warn", result: "ok", itemId: item.id, ...warning }, item.id, { stillOutWith: other });
       return reply({ tone: "good", result: "ok", title: `${ref.name} · ${u.short_code}`, itemId: item.id }, item.id);
     }
     // Not this booking's unit. Same model and free for the whole booking: offer a swap.
