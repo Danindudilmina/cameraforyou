@@ -1,10 +1,11 @@
 import { fill } from "@/i18n/fill";
 import type { CancellationTier } from "@/lib/booking/rules";
 
-type Words = { over: string; between: string; under: string; percent: string; none: string; byUs: string };
+type Words = { over: string; between: string; under: string; percent: string; none: string; byUs: string; free: string };
 
-/** The customer cancellation rules from Settings as plain lines, matching customerRefundPercent. */
-export function cancellationLines(tiers: CancellationTier[], byUsPercent: number, w: Words): string[] {
+/** The customer cancellation rules from Settings as plain lines, matching customerRefundPercent. Null: the cancellation fee is switched off. */
+export function cancellationLines(tiers: CancellationTier[] | null, byUsPercent: number, w: Words): string[] {
+  if (!tiers) return [`- **${w.free}:** ${fill(w.percent, { percent: 100 })}`, `- **${w.byUs}:** ${byUsPercent > 0 ? fill(w.percent, { percent: byUsPercent }) : w.none}`];
   const sorted = [...tiers].sort((a, b) => b.min_hours_before - a.min_hours_before);
   const back = (p: number) => (p > 0 ? fill(w.percent, { percent: p }) : w.none);
   const lines: string[] = [];

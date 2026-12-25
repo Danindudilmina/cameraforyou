@@ -175,6 +175,7 @@ export const en = {
       percent: "{percent}% of what you paid back",
       none: "no refund",
       byUs: "If we cancel",
+      free: "Any time before pickup",
     },
   },
   admin: {
@@ -467,7 +468,8 @@ export const en = {
       damageWhat: "What happened",
       damageCharge: "Charge",
       lateFee: "Late fee",
-      lateBy: "{hours} hours late: {charged} charged, each at the daily price ÷ {day}.",
+      lateBy: { step: "{hours} hours late: the price for up to {upTo} hours.", beyond: "{hours} hours late: the {upTo}-hour price, plus a day's price for each 24 hours after that.", hourly: "{hours} hours late, charged by the hour." },
+      noLateFee: "No late fee.",
       notLate: "Back on time: no late fee.",
       lowerLate: "Lower the late fee",
       rentalOwed: "Rental still owed",
@@ -647,7 +649,7 @@ export const en = {
       blockOld: "Over a day old: the gear may be booked again. Check it is still free, then message them yourself.",
     },
     wa: {
-      pay: "Hi {name}, this is Camera For You about booking {code}. The rental is {amount}, by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions. {linkLine}",
+      pay: "Hi {name}, this is Camera For You about booking {code}. The {part?advance|rental} is {amount}, by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions. {linkLine}",
       pickup: "Hi {name}, this is Camera For You. Your pickup for booking {code} is {when} at {place}: {items}. Please bring your original NIC or passport{deposit? and the {deposit} refundable deposit|}.",
       return: "Hi {name}, this is Camera For You. A reminder that {items} is due back {when} at {place} (booking {code}). Need more time? Reply here.",
       overdue: "Hi {name}, this is Camera For You. {items} was due back {when} (booking {code}). Please reply to tell us when you'll bring it back.",
@@ -1524,11 +1526,14 @@ export const en = {
       features: {
         title: "Features on or off",
         onCount: "{n} of {total} on",
-        intro: "Each one is off until you switch it on. While off, customers never see it.",
+        intro: "While one is off, customers never see it.",
         on: "On",
         off: "Off",
         items: {
           deposits: { label: "Refundable deposits", help: "Taken at pickup and given back after return. Set the amount on each gear page." },
+          advance: { label: "Advance payment", help: "Customers pay a share by bank transfer to confirm. Set the share under Prices and payments. Off: they choose to pay everything now or at pickup." },
+          late_fee: { label: "Late return fee", help: "Set the prices under Cancellations and late returns. Off: no late fee on any booking." },
+          cancellation_fee: { label: "Cancellation fee", help: "What you keep when a customer cancels late. Off: they always get back everything they paid." },
           reports: { label: "Reports", help: "Income, bookings, busy gear and deposits held, with CSV download. Owner only." },
           kits: { label: "Kits", help: "Ready-made sets of gear, bookable only when every item inside is free." },
           coupons: { label: "Coupon codes", help: "One code per booking. Never takes anything off the deposit." },
@@ -1564,9 +1569,19 @@ export const en = {
         accountName: "Account name",
         accountNumber: "Account number",
         date: "Date",
-        lateDayHours: "Late hours that cost one full day's price",
       },
-      lateExample: "An item at {day} a day: {hour} for each hour late.",
+      late: {
+        upTo: "Up to this late",
+        price: "Price",
+        amount: "Amount",
+        fixed: "Fixed amount",
+        half: "Half a day's price",
+        oneDay: "1 day's price",
+        days: "{n} days' price",
+        example: "Gear at {day} a day: {fee}.",
+        wholeBooking: "For the whole booking.",
+        beyond: "Later than {hours} hours: one more day's price is added for every 24 hours.",
+      },
       weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       allDay: "Open 24 hours on open days",
       branchHidden: "No open days: customers will not see this branch.",
@@ -1609,7 +1624,7 @@ export const en = {
         cancellation_by_us: { label: "Cancellation by us", help: "How much of what the customer paid goes back when we cancel. Nothing paid yet: nothing to refund." },
         late_return: {
           label: "Late return",
-          help: "Charged by the hour, after the late grace period above. A smaller number makes each late hour cost more. New bookings only: earlier ones keep the rate they were booked with.",
+          help: "What a late customer pays, counted from the return time. A day's price is the daily price of all the gear on the booking. New bookings only: earlier ones keep the fee they were booked with.",
         },
         id_image_retention_days: {
           label: "ID image deletion",
@@ -1670,7 +1685,7 @@ export const en = {
     howTitle: "How it works",
     how: [
       { title: "Choose your dates", body: "Pick when you collect and return. Every page then shows what's free and the full price." },
-      { title: "Book in a minute", body: "Just your WhatsApp number. Pay the rental now by bank transfer, or when you collect." },
+      { title: "Book in a minute", body: "Just your WhatsApp number. {advance?Pay by bank transfer to confirm.|Pay the rental now by bank transfer, or when you collect.}" },
       { title: "Collect and shoot", body: "Show your NIC or passport and pay anything still due{deposit? plus a refundable deposit|} when you collect. Bring it back to the same place{deposit? and get your deposit back|}." },
     ],
     depositTitle: "Deposits in plain words",
@@ -2004,10 +2019,18 @@ export const en = {
       cancelTitle: "If you cancel",
       cancelLine1: "More than {a} hours before pickup: everything you paid back. {b} to {a} hours: half back.",
       cancelLine2: "Less than {b} hours before pickup: what you paid is not refunded.",
+      cancelFree: "You can cancel any time before pickup and get back everything you paid.",
+      lateTitle: "If you return late",
+      lateFree: "Up to {hours}: free.",
+      lateUpTo: "Up to {hours} late",
+      lateHours: { one: "1 hour", other: "{n} hours" },
+      lateBeyond: "After that, {amount} more for every 24 hours.",
       cancelGeneric: "Refunds depend on how long before pickup you cancel. Your booking page shows the exact amount.",
       termsRequired: "Tick the box to agree to the rental terms.",
       nothingYet: "Nothing to pay until we check your booking.",
       payTitle: "When do you want to pay?",
+      advanceTitle: "Pay to confirm",
+      advanceHelp: "Transfer {amount} by bank and upload the slip. Your booking is confirmed as soon as you upload it.{part? The rest of the rental is paid at pickup.|}",
       payNow: "Pay now by bank transfer",
       payNowHelp: "Transfer {amount} and upload the slip. Your booking is confirmed as soon as you upload it.",
       payLater: "Pay when I collect",
@@ -2081,8 +2104,7 @@ export const en = {
     missed: "Pickup missed",
     missedText: "Your pickup was {when} at {place}. Call us to arrange a new time.",
     overdueText: "It was due back {when}. Bring it back to {place} now, or call us.",
-    lateSoFar: "Late fee so far: {fee} ({hours}). You pay it when you return the gear.",
-    lateHours: { one: "1 hour charged", other: "{n} hours charged" },
+    lateSoFar: "Late fee so far: {fee}. You pay it when you return the gear.",
     refund: { due: "{amount} will be sent back to you.", sent: "We sent {amount} back to you.", none: "What you paid is not refunded, because it was cancelled close to pickup." },
     /** Short words for the small tag in "Your bookings". */
     statusTag: {
@@ -2235,8 +2257,8 @@ export const en = {
     /** One-tap WhatsApp wording for each customer message (same {placeholders} as the email). */
     wa: {
       request_received: "Hi {name}, this is Camera For You. We got your booking {code} and will reply by {deadline}. Reply here with any questions, or STOP for email only. {linkLine}",
-      approved: "Hi {name}, this is Camera For You. Booking {code} is approved. The rental is {advance}, by bank transfer by {deadline}. Reply here with any questions. {linkLine}",
-      awaiting_payment: "Hi {name}, this is Camera For You about booking {code}. You chose to pay now: the rental is {advance} by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions, or STOP for email only. {linkLine}",
+      approved: "Hi {name}, this is Camera For You. Booking {code} is approved. The {part?advance|rental} is {advance}, by bank transfer by {deadline}. Reply here with any questions. {linkLine}",
+      awaiting_payment: "Hi {name}, this is Camera For You about booking {code}. {part?The advance is {advance}|You chose to pay now: the rental is {advance}} by bank transfer by {deadline}. The bank details are on your booking page. Reply here with any questions, or STOP for email only. {linkLine}",
       reserved: "Hi {name}, this is Camera For You. Booking {code} is confirmed: {items}, pickup {pickup} at {place}. Please bring your original NIC or passport{deposit?, the {balance} rental and the {deposit} refundable deposit| and the {balance} rental}. Reply here with any questions, or STOP for email only. {linkLine}",
       confirmed: "Hi {name}, this is Camera For You. We received your payment and booking {code} is confirmed: {items}, pickup {pickup} at {place}. Please bring your original NIC or passport{deposit?, {balance} still to pay and the {deposit} refundable deposit| and {balance} still to pay}. Reply here with any questions, or STOP for email only. {linkLine}",
       slip_rejected: "Hi {name}, this is Camera For You about booking {code}. We couldn't match your payment: {reason}. Please check it and upload the slip again by {deadline}, or reply here. {linkLine}",
@@ -2247,7 +2269,7 @@ export const en = {
       pickup_tomorrow: "Hi {name}, this is Camera For You. A reminder that your pickup for booking {code} is {pickup} at {place}: {items}. Please bring your original NIC or passport{deposit?, {balance} still to pay and the {deposit} refundable deposit| and {balance} still to pay}. {linkLine}",
       picked_up: "Hi {name}, this is Camera For You. You've collected {items} (booking {code}). Please return it by {return} at {place}. {linkLine}",
       return_soon: "Hi {name}, this is Camera For You. A reminder that {items} is due back at {place} by {return} (booking {code}). Need more time? Reply here.",
-      overdue: "Hi {name}, this is Camera For You. {items} was due back by {return} (booking {code}). Please reply to tell us when you'll bring it back. A late fee may apply.",
+      overdue: "Hi {name}, this is Camera For You. {items} was due back by {return} (booking {code}). Please reply to tell us when you'll bring it back.{late? A late fee may apply.|}",
       items_back: "Hi {name}, this is Camera For You. We've received {received} (booking {code}). We're checking the gear{deposit? and will settle your deposit soon|}.",
       part_return: "Hi {name}, this is Camera For You. We've received {received} (booking {code}). Still to return: {missing}. Please reply to tell us when you'll bring it.",
       returned: "Hi {name}, this is Camera For You. {deposit?Your deposit for booking {code} is settled.|We've checked the gear for booking {code}.} {settlement} Thank you for renting with us.",
@@ -2278,7 +2300,7 @@ export const en = {
     },
     awaitingPayment: {
       subject: "Pay to confirm your booking {code}",
-      body: "Hi {name},\n\nYour gear is held until {deadline}. Pay the rental of {advance} by bank transfer and upload the slip to confirm.\n\n{summary}\n\nButton: Pay now | {link}",
+      body: "Hi {name},\n\nYour gear is held until {deadline}. Pay the {part?advance|rental} of {advance} by bank transfer and upload the slip to confirm.\n\n{summary}\n\nButton: Pay now | {link}",
     },
     confirmed: {
       subject: "Booked: {code}",
@@ -2342,7 +2364,7 @@ export const en = {
     },
     overdue: {
       subject: "Your gear is overdue: {code}",
-      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. After a short grace period, each hour late, or part of an hour, adds a late fee of the daily price divided by {lateDayHours}.",
+      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp.{late? After a short grace period a late fee is added, and it grows the longer the gear is late. Your booking page shows it.|}",
     },
     extensionApproved: {
       subject: "More time approved: {code}",
@@ -2382,7 +2404,7 @@ export const en = {
       },
       newBooking: {
         subject: "New booking {code}: waiting for payment",
-        body: "{customer} ({phone}) booked and chose to pay now by bank:\n\n{summary}\n\nRental {advance} due by {deadline}.\n\nButton: Open | {link}",
+        body: "{customer} ({phone}) booked and will pay {part?an advance|now} by bank:\n\n{summary}\n\n{part?Advance|Rental} {advance} due by {deadline}.\n\nButton: Open | {link}",
       },
       newBookingPayLater: {
         subject: "New booking {code}: pays at pickup",

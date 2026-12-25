@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { FEATURE_KEYS } from "@/lib/features-shared";
+import { FEATURE_KEYS, featuresFrom } from "@/lib/features-shared";
 import { settingSchemas, type SettingKey } from "@/lib/settings/definitions";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
@@ -48,7 +48,7 @@ export async function saveFeature(key: string, on: boolean): Promise<SaveResult>
   if (!parsed.success || typeof on !== "boolean") return { ok: false, error: fill(t.invalid, { reason: "unknown feature" }) };
   const db = createAdminClient();
   const { data } = await db.from("settings").select("value").eq("key", "features").maybeSingle();
-  const value = { ...Object.fromEntries(FEATURE_KEYS.map((k) => [k, false])), ...((data?.value ?? {}) as object), [parsed.data]: on };
+  const value = { ...featuresFrom(data?.value), [parsed.data]: on };
   const { error } = await db.from("settings").upsert({ key: "features", value, confirmed: true, updated_by: session.userId, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: fill(t.invalid, { reason: error.message }) };
   await db.from("audit_log").insert({ actor_id: session.userId, action: "feature.switch", entity: "settings", entity_id: null, details: { feature: parsed.data, on } });

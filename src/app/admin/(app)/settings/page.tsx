@@ -55,7 +55,7 @@ export default async function SettingsPage() {
         rows={rows}
         places={places}
         canEdit={owner}
-        deposits={features.deposits}
+        on={features}
         features={<FeatureSwitches features={features} canEdit={owner} />}
         launch={owner ? <LaunchChecklist checks={await launchChecks()} /> : null}
       />

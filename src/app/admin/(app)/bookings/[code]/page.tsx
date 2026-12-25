@@ -12,7 +12,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { agreedLateDayHours, bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
+import { agreedLateRule, bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
 import { lateBy } from "@/lib/late";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
 import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
@@ -198,7 +198,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           : null;
   // Part return: some gear is back, some still with the customer.
   // Late gear: what the fee is by now, the same sum as at the return.
-  const late = b.status === "picked_up" ? lateFee(new Date(b.returnAt), now, b.priceSnapshot.grace_hours ?? settings.graceHours, b.items.reduce((n, i) => n + i.dailyPrice, 0), agreedLateDayHours(b.priceSnapshot)) : null;
+  const late = b.status === "picked_up" ? lateFee(new Date(b.returnAt), now, b.priceSnapshot.grace_hours ?? settings.graceHours, b.items.reduce((n, i) => n + i.dailyPrice, 0), agreedLateRule(b.priceSnapshot, settings.lateFeeOn)) : null;
   const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (

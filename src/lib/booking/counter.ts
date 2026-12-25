@@ -78,24 +78,49 @@ export function leftToPay(rentalFee: number, lines: LedgerLine[]): number | null
   return owed > 0 && lines.some((l) => l.status === "pending" && (l.kind === "advance" || l.kind === "balance")) ? null : owed;
 }
 
-/** Late hours that add up to one full daily price, for bookings made before the owner could set it. */
-export const DEFAULT_LATE_DAY_HOURS = 24;
+/** One line of the late price list: up to this many hours late, a fixed amount for the booking, or this many days' price. */
+export type LateStep = { up_to_hours: number; by: "rupees" | "days"; amount: number };
 
-/** The late rate saved on the booking when it was made: later changes in Settings never reach it. */
-export function agreedLateDayHours(snapshot: unknown): number {
-  const hours = (snapshot as { late_day_hours?: unknown } | null)?.late_day_hours;
-  return typeof hours === "number" && hours >= 1 ? hours : DEFAULT_LATE_DAY_HOURS;
+/** The owner's list (26 Dec 2026), used until another one is saved in Settings. */
+export const DEFAULT_LATE_STEPS: LateStep[] = [
+  { up_to_hours: 4, by: "rupees", amount: 500 },
+  { up_to_hours: 8, by: "days", amount: 0.5 },
+  { up_to_hours: 24, by: "days", amount: 2 },
+  { up_to_hours: 36, by: "days", amount: 3 },
+];
+
+/** "hourly": the daily price ÷ 24 for each started hour after the grace, for bookings made before the price list. */
+export type LateRule = LateStep[] | "hourly" | "off";
+
+/** The late rule saved on the booking when it was made. The switch in Settings turns every late fee off at once. */
+export function agreedLateRule(snapshot: unknown, feeOn = true): LateRule {
+  if (!feeOn) return "off";
+  const steps = (snapshot as { late_steps?: unknown } | null)?.late_steps;
+  if (!Array.isArray(steps)) return "hourly";
+  return steps.length ? (steps as LateStep[]) : "off";
+}
+
+/** What one line costs. `daily`: the day price of everything on the booking. */
+export function lateStepPrice(step: LateStep, daily: number): number {
+  return Math.round(step.by === "rupees" ? step.amount : step.amount * daily);
 }
 
 /**
- * Late fee (owner, 26 Dec 2026): each hour late, or part of one, costs the daily price ÷ `dayHours`
- * (Settings: Late return, 24 at first). The grace hours (Settings) are never charged.
+ * Late fee. Up to the grace hours (Settings) it is free. After that the first line of the list that
+ * covers the hours late, counted from the agreed return time. Later than the last line: that line's
+ * price plus one more day's price for each started 24 hours.
  */
-export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, dailyTotal: number, dayHours = DEFAULT_LATE_DAY_HOURS) {
+export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, daily: number, rule: LateRule) {
   const hoursLate = Math.max(0, (actualReturn.getTime() - agreedReturn.getTime()) / 3_600_000);
-  if (hoursLate <= graceHours) return { hoursLate, charged: 0, dayHours, fee: 0 };
-  const charged = Math.ceil(hoursLate - graceHours - 1e-9);
-  return { hoursLate, charged, dayHours, fee: Math.round((charged * dailyTotal) / dayHours) };
+  const at = (fee: number, how: "in_time" | "off" | "hourly" | "step" | "beyond", upTo = 0) => ({ hoursLate, fee, how, upTo });
+  if (hoursLate <= graceHours) return at(0, "in_time");
+  if (rule === "off") return at(0, "off");
+  if (rule === "hourly") return at(Math.round((Math.ceil(hoursLate - graceHours - 1e-9) * daily) / 24), "hourly");
+  const steps = [...rule].sort((a, b) => a.up_to_hours - b.up_to_hours);
+  const step = steps.find((s) => hoursLate <= s.up_to_hours + 1e-9);
+  if (step) return at(lateStepPrice(step, daily), "step", step.up_to_hours);
+  const last = steps[steps.length - 1];
+  return at(lateStepPrice(last, daily) + Math.ceil((hoursLate - last.up_to_hours) / 24 - 1e-9) * daily, "beyond", last.up_to_hours);
 }
 
 export type Charge = { kind: "balance" | "late_fee" | "damage_charge"; amount: number; note: string };

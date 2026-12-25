@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_LATE_STEPS } from "@/lib/booking/counter";
 
 /*
  * Every business rule from spec section 7: its shape (checked on the server before saving),
@@ -9,6 +10,9 @@ const hours = z.number().int().min(0).max(24 * 30);
 const percent = z.number().int().min(0).max(100);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:00");
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-25");
+
+/** Days of rent a late line can cost. */
+export const LATE_DAY_CHOICES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7];
 
 export const settingSchemas = {
   opening_hours: z
@@ -38,8 +42,17 @@ export const settingSchemas = {
   payment_window: z.object({ hours, until_hours_before_pickup: hours }),
   cancellation_by_customer: z.array(z.object({ min_hours_before: hours, refund_percent: percent })).min(1),
   cancellation_by_us: z.object({ refund_percent: percent }),
-  // per_started_hours is from the older rule (a whole day at a time) and no longer used.
-  late_return: z.object({ full_day_hours: z.number().int().min(1).max(72).default(24), per_started_hours: z.number().int().min(1).optional(), after_grace: z.boolean(), rate: z.literal("daily") }),
+  // The other values are from the older rule (a whole day at a time) and no longer used.
+  late_return: z.object({
+    steps: z
+      .array(z.object({ up_to_hours: z.number().int().min(1).max(24 * 30), by: z.enum(["rupees", "days"]), amount: z.number().min(0).max(1_000_000) }))
+      .min(1, "Add at least one line")
+      .max(12)
+      .refine((rows) => new Set(rows.map((r) => r.up_to_hours)).size === rows.length, "Each line needs different hours")
+      .refine((rows) => rows.every((r) => (r.by === "rupees" ? Number.isInteger(r.amount) : LATE_DAY_CHOICES.includes(r.amount))), "Choose a price for every line")
+      .default(DEFAULT_LATE_STEPS),
+    per_started_hours: z.number().int().min(1).optional(), after_grace: z.boolean(), rate: z.literal("daily"),
+  }),
   id_image_retention_days: z.number().int().min(1).max(3650),
   payhere_enabled: z.boolean(),
   bank_details: z.object({

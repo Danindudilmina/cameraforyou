@@ -2,7 +2,7 @@ import "server-only";
 import { getMessages } from "@/i18n";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { bookingUrl } from "@/lib/booking/token";
-import { itemLines, type BookingView } from "@/lib/booking/service";
+import { itemLines, partText, type BookingView } from "@/lib/booking/service";
 import { fillWa, waLink, waLinkVars } from "@/lib/messages/whatsapp";
 
 export { waLink };
@@ -26,6 +26,7 @@ export function waMessage(kind: WaKind, b: BookingView, extra: { amount?: number
     items,
     place: b.location.name,
     deposit: depositText(b.depositTotal),
+    part: partText(b),
     amount: formatRs(extra.amount ?? b.advance),
     deadline: b.paymentDueAt ? formatDayTime(new Date(b.paymentDueAt)) : "",
     ...waLinkVars(bookingUrl(b.code, b.id)),

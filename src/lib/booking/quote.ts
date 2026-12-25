@@ -15,15 +15,21 @@ import { unitsNeeded } from "@/lib/kits";
 import { chooseDiscount, cleanCode, type Coupon, type CouponCheck } from "@/lib/coupons";
 
 export const COUPON_COOKIE = "cfy_coupon";
-import { DEFAULT_LATE_DAY_HOURS } from "./counter";
-import { advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
+import { featuresFrom } from "@/lib/features-shared";
+import { DEFAULT_LATE_STEPS, type LateStep } from "./counter";
+import { NO_CANCELLATION_FEE, advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
 
 /** Booking rules, read fresh from Settings every time money is involved. */
 export type BookingSettings = {
   advance: AdvanceRule;
   graceHours: number;
-  /** Late hours that add up to one full daily price. */
-  lateDayHours: number;
+  /** Off: no late fee on any booking. */
+  lateFeeOn: boolean;
+  lateSteps: LateStep[];
+  /** On: a share is paid by bank transfer to confirm. Off: customers choose to pay everything now or at pickup. */
+  advanceOn: boolean;
+  /** Off: a customer who cancels gets back everything they paid. */
+  cancellationFeeOn: boolean;
   discounts: DiscountTier[];
   checkoutHoldMinutes: number;
   reviewHold: WindowRule;
@@ -42,17 +48,21 @@ export async function getBookingSettings(): Promise<BookingSettings> {
   const { data, error } = await createAdminClient().from("settings").select("key, value").not("key", "like", "cover:%");
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
+  const on = featuresFrom(v.features);
   return {
-    advance: (v.advance as AdvanceRule) ?? { percent: 30, round_up_to: 100 },
+    advanceOn: on.advance,
+    advance: on.advance ? ((v.advance as AdvanceRule) ?? { percent: 30, round_up_to: 100 }) : { percent: 100, round_up_to: 1 },
     graceHours: (v.late_grace_hours as number) ?? 2,
-    lateDayHours: (v.late_return as { full_day_hours?: number } | undefined)?.full_day_hours ?? DEFAULT_LATE_DAY_HOURS,
+    lateFeeOn: on.late_fee,
+    lateSteps: (v.late_return as { steps?: LateStep[] } | undefined)?.steps ?? DEFAULT_LATE_STEPS,
     discounts: (v.long_rental_discounts as DiscountTier[]) ?? [],
     checkoutHoldMinutes: (v.checkout_hold_minutes as number) ?? 20,
     reviewHold: (v.review_hold as WindowRule) ?? { hours: 24, until_hours_before_pickup: 3 },
     paymentWindow: (v.payment_window as WindowRule) ?? { hours: 12, until_hours_before_pickup: 2 },
     minNoticeVerified: (v.min_notice_hours_verified as number) ?? 3,
     minNoticeNew: (v.min_notice_hours_new as number) ?? 24,
-    cancellation: (v.cancellation_by_customer as CancellationTier[]) ?? [],
+    cancellationFeeOn: on.cancellation_fee,
+    cancellation: on.cancellation_fee ? ((v.cancellation_by_customer as CancellationTier[]) ?? []) : NO_CANCELLATION_FEE,
     bank: (v.bank_details as BookingSettings["bank"]) ?? { bank: "", branch: "", account_name: "", account_number: "" },
     payhereEnabled: v.payhere_enabled === true,
     idRetentionDays: (v.id_image_retention_days as number) ?? 90,

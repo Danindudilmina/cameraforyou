@@ -15,9 +15,9 @@ type Pay = "now" | "pickup";
  * (owner decision, 19 Dec 2026), agrees to the terms and sends. Customers the owner approves
  * each time (`review`) send a request instead, with nothing to choose yet.
  */
-export function ReviewSubmit({ code, rental, deposit, review }: { code: string; rental: string; deposit: string; review: boolean }) {
+export function ReviewSubmit({ code, rental, deposit, review, advance, part }: { code: string; rental: string; deposit: string; review: boolean; /** An advance is asked for: nothing to choose, `rental` is what is paid now. */ advance: boolean; /** Not empty when `rental` is only a share. */ part: string }) {
   const t = useMessages().checkout.review;
-  const [pay, setPay] = useState<Pay | null>(null);
+  const [pay, setPay] = useState<Pay | null>(advance ? "now" : null);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<{ text: string; field?: "pay" | "terms" } | null>(null);
   const [pending, start] = useTransition();
@@ -50,8 +50,11 @@ export function ReviewSubmit({ code, rental, deposit, review }: { code: string; 
     >
       {!review && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-semibold">{t.payTitle}</legend>
+          <legend className="mb-2 font-semibold">{advance ? t.advanceTitle : t.payTitle}</legend>
           {error?.field === "pay" && <Problem text={error.text} />}
+          {advance && <p>{fill(t.advanceHelp, { amount: rental, part })}</p>}
+          {!advance && (
+          <>
           <RadioCard
             name="pay"
             checked={pay === "now"}
@@ -66,6 +69,8 @@ export function ReviewSubmit({ code, rental, deposit, review }: { code: string; 
             label={t.payLater}
             description={fill(t.payLaterHelp, { amount: rental })}
           />
+          </>
+          )}
           <p className="text-sm text-muted">{fill(t.atPickupNote, { deposit })}</p>
         </fieldset>
       )}

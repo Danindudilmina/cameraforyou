@@ -27,8 +27,8 @@ function build(t: { subject: string; body: string }, b: BookingFacts, vars: Vars
 
 export const customerEmails = {
   requestReceived: (b: BookingFacts, v: { deadline: string }) => build(e().requestReceived, b, v),
-  approved: (b: BookingFacts, v: { deadline: string; advance: string }) => build(e().approved, b, v),
-  awaitingPayment: (b: BookingFacts, v: { deadline: string; advance: string }) => build(e().awaitingPayment, b, v),
+  approved: (b: BookingFacts, v: { deadline: string; advance: string; part: string }) => build(e().approved, b, v),
+  awaitingPayment: (b: BookingFacts, v: { deadline: string; advance: string; part: string }) => build(e().awaitingPayment, b, v),
   confirmed: (b: BookingFacts, v: { paid: string; deposit: string; balance: string }) => build(e().confirmed, b, v),
   reserved: (b: BookingFacts, v: { deposit: string; balance: string }) => build(e().reserved, b, v),
   slipRejected: (b: BookingFacts, v: { reason: string; deadline: string }) => build(e().slipRejected, b, v),
@@ -44,14 +44,14 @@ export const customerEmails = {
   refundSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().refundSent, b, v),
   pickupTomorrow: (b: BookingFacts, v: { deposit: string; balance: string }) => build(e().pickupTomorrow, b, v),
   returnSoon: (b: BookingFacts) => build(e().returnSoon, b),
-  overdue: (b: BookingFacts, v: { lateDayHours: number }) => build(e().overdue, b, v),
+  overdue: (b: BookingFacts, v: { late: string }) => build(e().overdue, b, v),
   extensionApproved: (b: BookingFacts, v: { fee: string }) => build(e().extensionApproved, b, v),
   extensionDeclined: (b: BookingFacts, v: { reason: string }) => build(e().extensionDeclined, b, v),
 };
 
 export const ownerEmails = {
   newRequest: (b: BookingFacts, v: { customer: string; phone: string; rental: string; deadline: string }) => build(e().owner.newRequest, b, v),
-  newBooking: (b: BookingFacts, v: { customer: string; phone: string; advance: string; deadline: string }) => build(e().owner.newBooking, b, v),
+  newBooking: (b: BookingFacts, v: { customer: string; phone: string; advance: string; part: string; deadline: string }) => build(e().owner.newBooking, b, v),
   newBookingPayLater: (b: BookingFacts, v: { customer: string; phone: string; rental: string; deposit: string }) => build(e().owner.newBookingPayLater, b, v),
   slipUploaded: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.slipUploaded, b, v),
   slipToCheck: (b: BookingFacts, v: { customer: string; amount: string }) => build(e().owner.slipToCheck, b, v),

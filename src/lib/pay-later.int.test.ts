@@ -1,7 +1,6 @@
 /*
  * Pay at pickup (owner decision, 19 Dec 2026): a held booking moves straight to confirmed with
- * nothing paid, and its gear is then reserved as a rental (not a hold that runs out). The pay-now
- * amount is the whole rental fee (advance setting 100%). One DEMO booking is made and removed.
+ * nothing paid, and its gear is then reserved as a rental (not a hold that runs out). One DEMO booking is made and removed.
  * Run: npm run test:scan
  */
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -21,11 +20,6 @@ afterAll(async () => {
 });
 
 describe("pay at pickup", () => {
-  it("the pay-now amount is the whole rental (advance 100%)", async () => {
-    const { data } = await db.from("settings").select("value").eq("key", "advance").single();
-    expect((data!.value as { percent: number }).percent).toBe(100);
-  });
-
   it("held -> confirmed reserves the gear as a rental with nothing paid", async () => {
     const { data: products } = await db.from("products").select("id, daily_price, deposit, units (active, archived_at, condition)").eq("is_demo", true);
     const product = (products ?? []).find((p) => p.units.some((u) => u.active && !u.archived_at && u.condition !== "retired"))!;

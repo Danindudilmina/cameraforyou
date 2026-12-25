@@ -1,31 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { agreedLateDayHours, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
+import { DEFAULT_LATE_STEPS as LIST, agreedLateRule, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
 describe("lateFee", () => {
   it("is free inside the grace period", () => {
-    expect(lateFee(at(0), at(2), 2, 8000).fee).toBe(0);
-    expect(lateFee(at(0), at(-5), 2, 8000).fee).toBe(0);
+    expect(lateFee(at(0), at(2), 2, 8000, LIST)).toMatchObject({ fee: 0, how: "in_time" });
+    expect(lateFee(at(0), at(-5), 2, 8000, "hourly").fee).toBe(0);
   });
-  it("charges each started hour after the grace at the daily price ÷ 24", () => {
-    expect(lateFee(at(0), at(2.1), 2, 8000)).toMatchObject({ charged: 1, fee: 333 });
-    expect(lateFee(at(0), at(5), 2, 8000)).toMatchObject({ charged: 3, fee: 1000 });
-    expect(lateFee(at(0), at(12), 2, 8000)).toMatchObject({ charged: 10, fee: 3333 });
-    expect(lateFee(at(0), at(24), 2, 8000)).toMatchObject({ charged: 22, fee: 7333 });
-    expect(lateFee(at(0), at(26), 2, 8000)).toMatchObject({ charged: 24, fee: 8000 });
+  it("follows the owner's price list, counted from the return time", () => {
+    const fee = (h: number) => lateFee(at(0), at(h), 2, 8000, LIST).fee;
+    expect([2.1, 4, 4.1, 8, 8.1, 24, 25, 36].map(fee)).toEqual([500, 500, 4000, 4000, 16000, 16000, 24000, 24000]);
   });
-  it("is never more than the old rule of a day for each started 24 hours", () => {
-    for (let h = 0; h <= 200; h += 0.5) expect(lateFee(at(0), at(h), 2, 8500).fee).toBeLessThanOrEqual(h <= 2 ? 0 : Math.ceil((h - 2) / 24) * 8500);
+  it("adds a day's price for each started 24 hours after the last line", () => {
+    expect(lateFee(at(0), at(37), 2, 8000, LIST)).toMatchObject({ fee: 32000, how: "beyond" });
+    expect(lateFee(at(0), at(60), 2, 8000, LIST).fee).toBe(32000);
+    expect(lateFee(at(0), at(61), 2, 8000, LIST).fee).toBe(40000);
   });
-  it("uses the rate from Settings, as saved on the booking", () => {
-    expect(lateFee(at(0), at(5), 2, 8000, 12)).toMatchObject({ charged: 3, fee: 2000 });
-    expect(agreedLateDayHours({ late_day_hours: 12 })).toBe(12);
-    expect(agreedLateDayHours({ late_hours: 5 })).toBe(24);
-    expect(agreedLateDayHours(null)).toBe(24);
+  it("does not mind the order the lines were typed in", () => {
+    expect(lateFee(at(0), at(3), 2, 8000, [...LIST].reverse()).fee).toBe(500);
+  });
+  it("keeps the hourly fee for bookings made before the list, and none while switched off", () => {
+    expect(agreedLateRule({})).toBe("hourly");
+    expect(agreedLateRule(null)).toBe("hourly");
+    expect(lateFee(at(0), at(12), 2, 8000, "hourly").fee).toBe(3333);
+    expect(agreedLateRule({ late_steps: LIST })).toEqual(LIST);
+    expect(agreedLateRule({ late_steps: LIST }, false)).toBe("off");
+    // Booked while the fee was switched off: never charged later.
+    expect(agreedLateRule({ late_steps: [] })).toBe("off");
+    expect(lateFee(at(0), at(50), 2, 8000, "off")).toMatchObject({ fee: 0, how: "off" });
   });
   it("adds up all items on the booking", () => {
-    expect(lateFee(at(0), at(14), 2, 8000 + 400).fee).toBe(4200);
+    expect(lateFee(at(0), at(8), 2, 8000 + 400, LIST).fee).toBe(4200);
   });
 });
 

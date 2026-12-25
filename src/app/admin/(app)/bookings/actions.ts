@@ -8,7 +8,7 @@ import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
 import { bankPayments, moneyState } from "@/lib/booking/counter";
-import { facts, loadBooking, paidAdvance, pendingSlip } from "@/lib/booking/service";
+import { facts, loadBooking, paidAdvance, partText, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -57,7 +57,7 @@ export async function approveId(code: string): Promise<Result> {
   if (error) return { ok: false, error: error.message === "unavailable" ? "The gear is no longer free (the hold ran out and someone else booked it). Offer other gear on WhatsApp." : error.message };
   await audit(me.userId, "id.approve", code, { customer: b.customer.id });
   await sendEmail({
-    ...customerEmails.approved(facts(b), { deadline: formatDayTime(deadline), advance: formatRs(b.advance) }),
+    ...customerEmails.approved(facts(b), { deadline: formatDayTime(deadline), advance: formatRs(b.advance), part: partText(b) }),
     template: "approved",
     to: b.customer.email,
     bookingId: b.id,

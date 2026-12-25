@@ -3,17 +3,18 @@
 import { useId, useState, useTransition } from "react";
 import { Check, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Checkbox, inputClass } from "@/components/ui/Field";
+import { Checkbox, SelectField, inputClass } from "@/components/ui/Field";
 import { DateField, TimeSelect } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { formatRs } from "@/lib/format";
-import { DEFAULT_LATE_DAY_HOURS } from "@/lib/booking/counter";
+import { DEFAULT_LATE_STEPS, lateStepPrice, type LateStep } from "@/lib/booking/counter";
 import { FoldBox } from "@/components/ui/FoldBox";
 import { Switch } from "@/components/ui/Switch";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
-import { groupOrder, settingLayout, type Editor, type FieldDef, type SettingKey } from "@/lib/settings/definitions";
+import { LATE_DAY_CHOICES, groupOrder, settingLayout, type Editor, type FieldDef, type SettingKey } from "@/lib/settings/definitions";
+import type { Features } from "@/lib/features-shared";
 import { saveSetting } from "./actions";
 
 export type SettingRow = { key: SettingKey; value: unknown; confirmed: boolean; updated_at: string };
@@ -22,11 +23,12 @@ type Json = Record<string, unknown>;
 
 type PlaceName = { slug: string; name: string };
 
-export function SettingsEditor({ rows, places = [], canEdit, deposits, features, launch }: { rows: SettingRow[]; places?: PlaceName[]; canEdit: boolean; deposits: boolean; features: React.ReactNode; launch: React.ReactNode }) {
+export function SettingsEditor({ rows, places = [], canEdit, on, features, launch }: { rows: SettingRow[]; places?: PlaceName[]; canEdit: boolean; on: Pick<Features, "deposits" | "advance" | "late_fee" | "cancellation_fee">; features: React.ReactNode; launch: React.ReactNode }) {
   const t = useMessages().admin.settings;
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  // While deposits are off, how they are paid is not asked (unless it still has to be confirmed before launch).
-  const shown = settingLayout.filter((s) => byKey.has(s.key) && (s.key !== "deposit_methods" || deposits || !byKey.get(s.key)!.confirmed));
+  // Rules of something switched off are not asked (unless they still have to be confirmed before launch).
+  const off: Partial<Record<SettingKey, boolean>> = { deposit_methods: !on.deposits, advance: !on.advance, late_return: !on.late_fee, cancellation_by_customer: !on.cancellation_fee };
+  const shown = settingLayout.filter((s) => byKey.has(s.key) && (!off[s.key] || !byKey.get(s.key)!.confirmed));
   const groups = groupOrder.map((g) => ({ g, items: shown.filter((s) => s.group === g) })).filter((x) => x.items.length);
   /** A folded section opens first, then the page goes to it. */
   const jump = (id: string) => (e: React.MouseEvent) => {
@@ -185,19 +187,8 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
     case "fixed":
       return null;
 
-    case "lateFee": {
-      const obj = (value ?? {}) as Json;
-      const hours = obj.full_day_hours ?? DEFAULT_LATE_DAY_HOURS;
-      const example = 8000;
-      return (
-        <div className="flex flex-col gap-2">
-          <NumberInput id={id} label={t.fields.lateDayHours} unit={t.units.hours} value={hours} onChange={(v) => onChange({ ...obj, full_day_hours: v })} />
-          {typeof hours === "number" && hours >= 1 && (
-            <p className="tabular">{fill(t.lateExample, { day: formatRs(example), hour: formatRs(Math.round(example / hours)) })}</p>
-          )}
-        </div>
-      );
-    }
+    case "lateFee":
+      return <LateStepsEditor value={(value ?? {}) as Json} onChange={onChange} />;
 
     case "object": {
       const obj = (value ?? {}) as Json;
@@ -379,6 +370,64 @@ function NumberInput({
       </div>
     </div>
   );
+}
+
+/** The late price list: up to so many hours late, a fixed amount or a number of days' price. */
+function LateStepsEditor({ value, onChange }: { value: Json; onChange: (v: unknown) => void }) {
+  const t = useMessages().admin.settings;
+  const w = t.late;
+  const steps = (value.steps ?? DEFAULT_LATE_STEPS) as (Omit<LateStep, "up_to_hours" | "amount"> & { up_to_hours: unknown; amount: unknown })[];
+  const save = (next: typeof steps) => onChange({ ...value, steps: next });
+  const set = (i: number, part: Partial<(typeof steps)[number]>) => save(steps.map((s, j) => (j === i ? { ...s, ...part } : s)));
+  const last = steps.reduce((n, s) => Math.max(n, Number(s.up_to_hours) || 0), 0);
+  return (
+    <div className="flex flex-col gap-3">
+      {steps.map((s, i) => (
+        <div key={i} className="flex flex-col gap-3 rounded-card border border-line p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <LateNumber label={w.upTo} unit={t.units.hours} value={s.up_to_hours} onChange={(v) => set(i, { up_to_hours: v })} />
+            <SelectField
+              label={w.price}
+              value={s.by === "rupees" ? "rupees" : String(s.amount)}
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                set(i, v === "rupees" ? { by: "rupees", amount: "" } : { by: "days", amount: Number(v) });
+              }}
+            >
+              <option value="rupees">{w.fixed}</option>
+              {LATE_DAY_CHOICES.map((d) => (
+                <option key={d} value={d}>
+                  {d === 0.5 ? w.half : d === 1 ? w.oneDay : fill(w.days, { n: d })}
+                </option>
+              ))}
+            </SelectField>
+            {s.by === "rupees" && <LateNumber label={w.amount} unit={t.units.rupees} value={s.amount} onChange={(v) => set(i, { amount: v })} />}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted tabular">
+              {typeof s.amount === "number" && s.by === "days" ? fill(w.example, { day: formatRs(EXAMPLE_DAY), fee: formatRs(lateStepPrice(s as LateStep, EXAMPLE_DAY)) }) : w.wholeBooking}
+            </p>
+            {steps.length > 1 && (
+              <Button variant="danger" onClick={() => save(steps.filter((_, j) => j !== i))}>
+                <Trash2 aria-hidden className="size-4" /> {t.remove}
+              </Button>
+            )}
+          </div>
+        </div>
+      ))}
+      <Button variant="secondary" className="self-start whitespace-nowrap" onClick={() => save([...steps, { up_to_hours: last + 12, by: "days", amount: 4 }])}>
+        <Plus aria-hidden className="size-4" /> {t.add}
+      </Button>
+      {last > 0 && <p className="text-sm text-muted">{fill(w.beyond, { hours: last })}</p>}
+    </div>
+  );
+}
+
+const EXAMPLE_DAY = 8000;
+
+function LateNumber(p: { label: string; unit: string; value: unknown; onChange: (v: unknown) => void }) {
+  const id = useId();
+  return <NumberInput id={id} {...p} />;
 }
 
 function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unknown) => void }) {

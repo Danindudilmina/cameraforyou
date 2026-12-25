@@ -4,11 +4,12 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getMessages } from "@/i18n";
 import { getPolicy } from "@/lib/policies";
-import { fill } from "@/i18n/fill";
+import { fill, plural } from "@/i18n/fill";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { kitGroups, needsReview } from "@/lib/booking/service";
+import { kitGroups, needsReview, partText } from "@/lib/booking/service";
+import { agreedLateRule, lateStepPrice } from "@/lib/booking/counter";
 import type { CancellationTier } from "@/lib/booking/rules";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { bookingBreakdown } from "@/lib/booking/breakdown";
@@ -32,6 +33,7 @@ export default function ReviewPage({ searchParams }: PageProps<"/checkout/review
 /** "More than 48 hours: full advance back..." from the tiers in Settings, in two lines when they have the usual shape. */
 function cancelLines(tiers: CancellationTier[]): string[] {
   const t = getMessages().checkout.review;
+  if (tiers.length === 1 && tiers[0].min_hours_before === 0 && tiers[0].refund_percent === 100) return [t.cancelFree];
   const s = [...tiers].sort((a, b) => b.min_hours_before - a.min_hours_before);
   if (s.length === 3 && s[0].refund_percent === 100 && s[1].refund_percent === 50 && s[2].refund_percent === 0) {
     return [fill(t.cancelLine1, { a: s[0].min_hours_before, b: s[1].min_hours_before }), fill(t.cancelLine2, { b: s[1].min_hours_before })];
@@ -49,6 +51,11 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const groups = kitGroups(b);
   const review = needsReview(b.customer);
   const breakdown = bookingBreakdown(b);
+  // The late prices this booking will keep, in rupees: known before booking.
+  const lateRule = agreedLateRule(b.priceSnapshot, settings.lateFeeOn);
+  const daily = b.items.reduce((n, i) => n + i.dailyPrice, 0);
+  const grace = b.priceSnapshot.grace_hours ?? settings.graceHours;
+  const lateSteps = Array.isArray(lateRule) ? lateRule.filter((x) => x.up_to_hours > grace).sort((a, z) => a.up_to_hours - z.up_to_hours) : [];
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-10 sm:px-6 min-[768px]:max-w-[1000px] md:gap-6 md:pt-6">
@@ -105,7 +112,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
               depositTotal={b.depositTotal}
               coupon={b.coupon}
               breakdown={breakdown}
-              choosing
+              choosing={!settings.advanceOn}
             />
             {review && <p className="mt-3 font-medium">{r.nothingYet}</p>}
           </section>
@@ -119,6 +126,22 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
             ))}
           </section>
 
+          {lateSteps.length > 0 && (
+            <section className="flex flex-col gap-1">
+              <h2 className="font-semibold">{r.lateTitle}</h2>
+              {grace > 0 && <p className="text-sm">{fill(r.lateFree, { hours: plural(r.lateHours, grace) })}</p>}
+              <ul className="flex flex-col gap-1 text-sm">
+                {lateSteps.map((x) => (
+                  <li key={x.up_to_hours} className="flex justify-between gap-3 tabular">
+                    <span>{fill(r.lateUpTo, { hours: plural(r.lateHours, x.up_to_hours) })}</span>
+                    <span className="shrink-0 font-medium">{formatRs(lateStepPrice(x, daily))}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-muted">{fill(r.lateBeyond, { amount: formatRs(daily) })}</p>
+            </section>
+          )}
+
           </div>
           <div className="flex min-w-0 flex-col gap-4 min-[768px]:col-start-1 min-[768px]:row-start-1">
           {terms && (
@@ -130,7 +153,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
             </FoldBox>
           )}
 
-          <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} />
+          <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} advance={settings.advanceOn} part={partText(b)} />
           </div>
         </div>
       )}

@@ -147,6 +147,11 @@ export async function canViewBooking(b: BookingView, token: string | null | unde
   return null;
 }
 
+/** For wording: "" when the whole rental is paid now, a value when it is only an advance. */
+export function partText(b: Pick<BookingView, "advance" | "rentalFee">): string {
+  return b.advance > 0 && b.advance < b.rentalFee ? "yes" : "";
+}
+
 /** Advance money confirmed so far (refunds are separate entries). */
 export function paidAdvance(b: BookingView): number {
   return Math.max(0, b.payments.filter((p) => p.kind === "advance" && p.status === "confirmed").reduce((n, p) => n + p.amount, 0) - notReceived(b.payments));
@@ -330,7 +335,7 @@ export async function holdGear(
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,
-    late_day_hours: settings.lateDayHours,
+    late_steps: settings.lateFeeOn ? settings.lateSteps : [],
     cancellation: settings.cancellation,
   };
   const id = randomUUID();
@@ -426,6 +431,7 @@ export async function submitBooking(b: BookingView, settings: BookingSettings, p
 
   const f = facts(b);
   const when = formatDayTime(deadline);
+  const part = partText(b);
   const owner = { customer: b.customer.fullName, phone: displayPhone(b.customer.phone), deadline: when };
   await Promise.all(
     review
@@ -434,8 +440,8 @@ export async function submitBooking(b: BookingView, settings: BookingSettings, p
           sendEmail({ ...ownerEmails.newRequest({ ...f, link: adminLink(b.code) }, { ...owner, rental: formatRs(b.rentalFee) }), template: "owner_new_request", to: ownerEmail(), bookingId: b.id }),
         ]
       : [
-          sendEmail({ ...customerEmails.awaitingPayment(f, { deadline: when, advance: formatRs(b.advance) }), template: "awaiting_payment", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
-          sendEmail({ ...ownerEmails.newBooking({ ...f, link: adminLink(b.code) }, { ...owner, advance: formatRs(b.advance) }), template: "owner_new_booking", to: ownerEmail(), bookingId: b.id }),
+          sendEmail({ ...customerEmails.awaitingPayment(f, { deadline: when, advance: formatRs(b.advance), part }), template: "awaiting_payment", to: b.customer.email, bookingId: b.id, customerId: b.customer.id }),
+          sendEmail({ ...ownerEmails.newBooking({ ...f, link: adminLink(b.code) }, { ...owner, advance: formatRs(b.advance), part }), template: "owner_new_booking", to: ownerEmail(), bookingId: b.id }),
         ],
   );
   return { ok: true };
@@ -529,7 +535,7 @@ export const CUSTOMER_CANCELLABLE: BookingStatus[] = ["awaiting_review", "awaiti
 
 export function refundIfCancelled(b: BookingView, settings: BookingSettings, now = new Date()) {
   const paid = paidAdvance(b);
-  const percent = customerRefundPercent(settings.cancellation, hoursBefore(now, new Date(b.pickupAt)));
+  const percent = settings.cancellationFeeOn === false ? 100 : customerRefundPercent(settings.cancellation, hoursBefore(now, new Date(b.pickupAt)));
   return { paid, percent, amount: refundAmount(paid, percent), slip: Boolean(pendingSlip(b) ?? paidSlip(b)) };
 }
 

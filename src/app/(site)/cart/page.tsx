@@ -234,7 +234,7 @@ async function Cart() {
             depositTotal={quote.depositTotal}
             coupon={quote.coupon}
             breakdown={quoteBreakdown(quote)}
-            choosing
+            choosing={!settings.advanceOn}
           />)}
           {!quote.allFree && <p className="text-sm text-muted">{t.cart.notCounted}</p>}
           {features.coupons && (

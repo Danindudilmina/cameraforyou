@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { formatDayTime, formatRs } from "@/lib/format";
-import { lateFee } from "@/lib/booking/counter";
+import { lateFee, type LateRule } from "@/lib/booking/counter";
 import { lateBy } from "@/lib/late";
 import { clearState, savedState, saveState } from "@/lib/client/photo-store";
 import { finishCheckIn } from "@/app/admin/(app)/bookings/counter-actions";
@@ -34,7 +34,7 @@ type Item = { id: string; name: string; serial: string | null; shortCode: string
 export type CheckInProps = {
   code: string;
   /** When the gear was due, and what the late fee is worked out from. */
-  due: { at: string; graceHours: number; lateDayHours: number; daily: number };
+  due: { at: string; graceHours: number; lateRule: LateRule; daily: number };
   items: Item[];
   /** Items scanned back during this visit (saved on the server), with the first scan time. */
   scanned: { id: string; at: string }[];
@@ -101,7 +101,7 @@ export function CheckInWizard(p: CheckInProps) {
   // The late fee this return will give, shown before Finish: a changed time can add it or take it away.
   const typed = s.time.on && s.time.at ? new Date(`${s.time.at}:00+05:30`) : null;
   const earlier = p.items.flatMap((i) => (i.backAt ? [new Date(i.backAt).getTime()] : []));
-  const feeAt = (d: Date) => lateFee(new Date(p.due.at), new Date(Math.max(d.getTime(), ...earlier)), p.due.graceHours, p.due.daily, p.due.lateDayHours);
+  const feeAt = (d: Date) => lateFee(new Date(p.due.at), new Date(Math.max(d.getTime(), ...earlier)), p.due.graceHours, p.due.daily, p.due.lateRule);
   const at = typed ?? firstScan ?? null;
   const fee = at ? feeAt(at) : null;
   const scanFee = typed && firstScan ? feeAt(firstScan) : null;
@@ -248,7 +248,7 @@ export function CheckInWizard(p: CheckInProps) {
           {at && fee && (
             <p role="status" className={cn("flex items-start gap-2 font-medium", fee.fee > 0 ? "text-danger" : "text-success")}>
               {fee.fee > 0 ? <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" /> : <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />}
-              {fee.fee > 0 ? fill(sc.lateFeeNow, { late: lateBy(new Date(p.due.at), new Date(Math.max(at.getTime(), ...earlier)), t.today.late), fee: formatRs(fee.fee) }) : c.notLate}
+              {fee.fee > 0 ? fill(sc.lateFeeNow, { late: lateBy(new Date(p.due.at), new Date(Math.max(at.getTime(), ...earlier)), t.today.late), fee: formatRs(fee.fee) }) : fee.how === "in_time" ? c.notLate : c.noLateFee}
             </p>
           )}
           <Checkbox label={sc.changeTime} checked={s.time.on} onChange={(e) => set({ time: { ...s.time, on: e.currentTarget.checked, at: s.time.at || localValue(firstScan ?? new Date()) } })} />

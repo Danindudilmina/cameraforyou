@@ -23,7 +23,7 @@ type Method = "cash" | "bank_transfer";
 export type ReturnProps = {
   code: string;
   items: Item[];
-  quote: { lateFee: number; lateCharged: number; lateDayHours: number; hoursLate: number; rentalOwed: number; depositHeld: number };
+  quote: { lateFee: number; lateHow: "in_time" | "off" | "hourly" | "step" | "beyond"; lateUpTo: number; hoursLate: number; rentalOwed: number; depositHeld: number };
   /** False while deposits are off for this booking: the step is then called Payment. */
   hasDeposit: boolean;
   bank: BankAccount | null;
@@ -201,7 +201,7 @@ export function ReturnWizard(p: ReturnProps) {
             <h2 className="font-semibold">{c.lateFee}</h2>
             {p.quote.lateFee > 0 ? (
               <>
-                <p>{fill(c.lateBy, { hours: Math.round(p.quote.hoursLate), charged: p.quote.lateCharged, day: p.quote.lateDayHours })}</p>
+                <p>{fill(c.lateBy[p.quote.lateHow === "step" || p.quote.lateHow === "beyond" ? p.quote.lateHow : "hourly"], { hours: Math.ceil(p.quote.hoursLate - 1e-9), upTo: p.quote.lateUpTo })}</p>
                 {row(c.lateFee, late)}
                 <Checkbox label={c.lowerLate} checked={s.lower.on} onChange={(e) => set({ lower: { ...s.lower, on: e.currentTarget.checked } })} />
                 {s.lower.on && (
@@ -212,7 +212,7 @@ export function ReturnWizard(p: ReturnProps) {
                 )}
               </>
             ) : (
-              <p className="text-success">{c.notLate}</p>
+              <p className="text-success">{p.quote.lateHow === "in_time" ? c.notLate : c.noLateFee}</p>
             )}
           </section>
           {p.quote.rentalOwed > 0 && <section className="rounded-card border border-line bg-surface p-4">{row(c.rentalOwed, p.quote.rentalOwed)}</section>}

@@ -3,7 +3,7 @@ import { getMessages } from "@/i18n";
 import { one } from "@/lib/cn";
 import { lateBy } from "@/lib/late";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agreedLateDayHours, lateFee, leftToPay, type LedgerLine } from "./counter";
+import { agreedLateRule, lateFee, leftToPay, type LedgerLine } from "./counter";
 import { readMine, readNumber } from "./mine";
 import { getBookingSettings } from "./quote";
 import type { BookingStatus } from "./service";
@@ -19,10 +19,15 @@ function agreedGrace(snapshot: unknown): number | null {
   return typeof hours === "number" ? hours : null;
 }
 
+/** Waiting for an advance: only that is asked for now; the rest is paid at pickup. */
+function toPayNow(status: BookingStatus, advance: number, owed: number | null): number | null {
+  return owed && status === "awaiting_payment" && advance > 0 ? Math.min(owed, advance) : owed;
+}
+
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
 
-const COLS = "code, status, pickup_at, return_at, rental_fee, access_token_hash, locations (name), price_snapshot, booking_items (daily_price, products (name)), booking_events (to_status), payments (kind, method, amount, status)";
+const COLS = "code, status, pickup_at, return_at, rental_fee, advance_amount, access_token_hash, locations (name), price_snapshot, booking_items (daily_price, products (name)), booking_events (to_status), payments (kind, method, amount, status)";
 
 /**
  * The bookings placed on this phone, each checked against its private key, and those of the number
@@ -40,7 +45,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
   for (const r of [held, theirs]) if (r?.error) console.error("myBookings failed:", r.error.message);
   const rows = new Map([...(theirs?.data ?? []), ...(held?.data ?? [])].map((b) => [b.code as string, b]));
   const ofNumber = new Set((theirs?.data ?? []).map((b) => b.code as string));
-  const { graceHours } = await getBookingSettings();
+  const { graceHours, lateFeeOn } = await getBookingSettings();
   const now = new Date();
   const all = [...rows.values()]
     .sort((a, b) => new Date(b.pickup_at).getTime() - new Date(a.pickup_at).getTime())
@@ -63,13 +68,13 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         status: b.status as BookingStatus,
         kind,
         // The same sum as on the booking's own page and at the return (returnQuote).
-        lateFee: kind === "overdue" ? lateFee(new Date(b.return_at as string), now, agreedGrace(b.price_snapshot) ?? graceHours, (b.booking_items ?? []).reduce((n, i) => n + (i.daily_price as number), 0), agreedLateDayHours(b.price_snapshot)).fee : undefined,
+        lateFee: kind === "overdue" ? lateFee(new Date(b.return_at as string), now, agreedGrace(b.price_snapshot) ?? graceHours, (b.booking_items ?? []).reduce((n, i) => n + (i.daily_price as number), 0), agreedLateRule(b.price_snapshot, lateFeeOn)).fee : undefined,
         late: kind === "overdue" ? lateBy(new Date(b.return_at as string), now, getMessages().admin.today.late) : undefined,
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,
         place: one(b.locations)?.name ?? "",
         rentalFee: b.rental_fee as number,
-        toPay: PAST.includes(b.status as BookingStatus) && b.status !== "closed" ? null : leftToPay(b.rental_fee as number, (b.payments ?? []) as LedgerLine[]),
+        toPay: PAST.includes(b.status as BookingStatus) && b.status !== "closed" ? null : toPayNow(b.status as BookingStatus, b.advance_amount as number, leftToPay(b.rental_fee as number, (b.payments ?? []) as LedgerLine[])),
         items: [...counts].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)),
       };
     });

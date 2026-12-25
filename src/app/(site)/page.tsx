@@ -128,7 +128,7 @@ export default async function Home() {
                 </span>
                 <div className="flex flex-col">
                   <h3 className="font-semibold">{step.title}</h3>
-                  <p className="text-muted">{fill(step.body, { deposit: features.deposits ? "yes" : "" })}</p>
+                  <p className="text-muted">{fill(step.body, { deposit: features.deposits ? "yes" : "", advance: features.advance ? "yes" : "" })}</p>
                 </div>
               </li>
             ))}

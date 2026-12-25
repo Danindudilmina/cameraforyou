@@ -12,7 +12,7 @@ import { getFeatures } from "@/lib/features";
 import { displayPhone } from "./rules";
 import { getBookingSettings } from "./quote";
 import { facts, type BookingView } from "./service";
-import { agreedLateDayHours, lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
+import { agreedLateRule, lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
 import { confirmedScans } from "@/lib/scan/service";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -213,7 +213,7 @@ export async function returnQuote(b: BookingView, at = returnMoment(b)) {
   const settings = await getBookingSettings();
   const grace = typeof b.priceSnapshot.grace_hours === "number" ? b.priceSnapshot.grace_hours : settings.graceHours;
   const daily = b.items.reduce((n, i) => n + i.dailyPrice, 0);
-  const late = lateFee(new Date(b.returnAt), at, grace, daily, agreedLateDayHours(b.priceSnapshot));
+  const late = lateFee(new Date(b.returnAt), at, grace, daily, agreedLateRule(b.priceSnapshot, settings.lateFeeOn));
   const m = moneyState(b.rentalFee, ledger(b));
   return { late, rentalOwed: m.rentalOwed, depositHeld: m.depositHeld, grace };
 }
@@ -340,7 +340,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   }
   const charges: Charge[] = [
     { kind: "balance", amount: q.rentalOwed, note: "Rental still owed" },
-    { kind: "late_fee", amount: late, note: q.late.charged ? `Late by ${Math.round(q.late.hoursLate)} hours (${q.late.charged} charged)` : "Late fee" },
+    { kind: "late_fee", amount: late, note: `Late by ${Math.ceil(q.late.hoursLate - 1e-9)} hours` },
     ...v.damages.map((d) => ({ kind: "damage_charge" as const, amount: d.charge, note: `Damage: ${d.what}` })),
   ];
   const s = settleDeposit(q.depositHeld, charges, v.backMethod, v.payMethod);

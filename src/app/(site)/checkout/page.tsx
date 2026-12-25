@@ -68,7 +68,7 @@ async function Details() {
           depositTotal={quote.depositTotal}
           coupon={quote.coupon}
           breakdown={quoteBreakdown(quote)}
-          choosing
+          choosing={!settings.advanceOn}
         />
       </aside>
       </div>

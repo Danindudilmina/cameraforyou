@@ -123,7 +123,9 @@ export async function sendBooking(code: string, agreed: boolean, pay: PayChoice)
   if (!agreed) return { ok: false, error: t.review.termsRequired, field: "terms" };
   const own = await ownHeldBooking(code);
   if (!own) return { ok: false, error: t.notice.generic };
-  const r = await submitBooking(own.b, await getBookingSettings(), pay === "pickup" ? "pickup" : "now");
+  const settings = await getBookingSettings();
+  // While an advance is asked for, "pay at pickup" is not offered, whatever the browser sends.
+  const r = await submitBooking(own.b, settings, pay === "pickup" && !settings.advanceOn ? "pickup" : "now");
   if (!r.ok)
     return {
       ok: false,
