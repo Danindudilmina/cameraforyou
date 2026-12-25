@@ -339,9 +339,17 @@ describe("return by scanning", () => {
 
   it("checking the gear settles the deposit and frees the units", async () => {
     const b = await fresh();
-    const r = await handover.completeReturn(b, me as never, { photos: [], damages: [], lateFeeOverride: null, backMethod: "cash", payMethod: "cash", units: {} });
+    // A damage bigger than the deposit held: the rest is paid by bank transfer, with a photo of the slip.
+    const held = (await handover.returnQuote(b)).depositHeld;
+    const done = { photos: [], damages: [{ itemId: b.items[0].id, what: "Scan test damage", charge: held + 1_000 }], lateFeeOverride: null, backMethod: "cash", payMethod: "bank_transfer", units: {} };
+    expect((await handover.completeReturn(b, me as never, { ...done, slipPath: `${bookingId}/pickup/slip.jpg` })).ok).toBe(false);
+    const slipPath = `${bookingId}/return/slip.jpg`;
+    const r = await handover.completeReturn(b, me as never, { ...done, slipPath });
     expect(r).toEqual({ ok: true });
     const after = await fresh();
+    const paid = after.payments.filter((p) => p.kind === "damage_charge" && p.method === "bank_transfer");
+    expect(paid).toMatchObject([{ amount: 1_000, slipPath }]);
+    expect(after.payments.filter((p) => p.slipPath === slipPath)).toHaveLength(1);
     expect(after.status).toBe("closed");
     expect(after.items.every((i) => i.inspectedAt)).toBe(true);
     const { data: res } = await db.from("unit_reservations").select("period").eq("booking_id", bookingId).eq("active", true);

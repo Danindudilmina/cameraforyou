@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { settleDeposit, type Charge } from "@/lib/booking/counter";
 import { clearState, photoStore, savedState, saveState } from "@/lib/client/photo-store";
 import { finishReturn } from "@/app/admin/(app)/bookings/counter-actions";
-import { PhotoTaker, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
+import { BankTransfer, PhotoTaker, WizardFrame, uploadKept, useOnline, type BankAccount, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 
 type Item = { id: string; name: string; serial: string | null; inBox: string[]; pickupPhotos: string[]; lost: boolean };
@@ -26,6 +26,7 @@ export type ReturnProps = {
   quote: { lateFee: number; lateDays: number; hoursLate: number; rentalOwed: number; depositHeld: number };
   /** False while deposits are off for this booking: the step is then called Payment. */
   hasDeposit: boolean;
+  bank: BankAccount | null;
   summary: Summary;
 };
 
@@ -37,6 +38,8 @@ type State = {
   lower: { on: boolean; amount: string; reason: string };
   backMethod: Method;
   payMethod: Method;
+  /** Photo of a bank transfer made now (optional). */
+  slip?: Shot | null;
   units: Record<string, { to: "available" | "maintenance"; days: string }>;
   notes: string;
 };
@@ -90,6 +93,7 @@ export function ReturnWizard(p: ReturnProps) {
     ...s.damages.map((d) => ({ kind: "damage_charge" as const, amount: Number(d.charge || 0), note: d.what })),
   ];
   const settle = settleDeposit(p.quote.depositHeld, charges, s.backMethod, s.payMethod);
+  const byBank = s.payMethod === "bank_transfer" ? settle.customerPays : 0;
 
   const next = async () => {
     setError(null);
@@ -104,18 +108,22 @@ export function ReturnWizard(p: ReturnProps) {
       const shots = await Promise.all(s.shots.map(async (x) => (x.path ? x : { ...x, path: await uploadKept(p.code, "return", "photo", x.key) })));
       setShots(() => shots);
       if (shots.some((x) => !x.path)) return setError(c.uploadFailed);
+      // Only a transfer has a slip: a photo taken before switching to cash is left out.
+      const slipPath = byBank > 0 && s.slip ? (s.slip.path ?? (await uploadKept(p.code, "return", "slip", s.slip.key))) : null;
+      if (byBank > 0 && s.slip && !slipPath) return setError(c.uploadFailed);
       const r = await finishReturn(p.code, {
         photos: shots.map((x) => ({ path: x.path!, itemId: x.itemId })),
         damages: s.damages.map((d) => ({ itemId: d.itemId, what: d.what.trim(), charge: Number(d.charge || 0) })),
         lateFeeOverride: s.lower.on ? { amount: Number(s.lower.amount), reason: s.lower.reason } : null,
         backMethod: s.backMethod,
         payMethod: s.payMethod,
+        slipPath,
         units: Object.fromEntries(p.items.map((i) => [i.id, { to: s.units[i.id]?.to ?? "available", days: Number(s.units[i.id]?.days || 3) }])),
         notes: s.notes || undefined,
       });
       if (!r.ok) return setError(r.error);
       clearState(key);
-      await Promise.all(s.shots.map((x) => photoStore.remove(x.key)));
+      await Promise.all([...s.shots, ...(s.slip ? [s.slip] : [])].map((x) => photoStore.remove(x.key)));
       router.replace(`/admin/bookings/${p.code}?done=return`);
     } catch {
       setError(c.offline);
@@ -263,6 +271,7 @@ export function ReturnWizard(p: ReturnProps) {
               {methodPick("pay", s.payMethod, (m) => set({ payMethod: m }))}
             </section>
           )}
+          {byBank > 0 && <BankTransfer code={p.code} kind="return" amount={byBank} bank={p.bank} check={c.bankCheckReturn} slip={s.slip ?? null} onSlip={(fn) => setS((prev) => ({ ...prev, slip: fn(prev.slip ?? null) }))} />}
         </>
       )}
 

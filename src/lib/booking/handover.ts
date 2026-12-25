@@ -314,6 +314,8 @@ export const returnInput = z.object({
   lateFeeOverride: z.object({ amount: z.number().int().min(0), reason: z.string().trim().min(3).max(300) }).nullable(),
   backMethod: method,
   payMethod: method,
+  /** Photo of a bank transfer for the charges. Optional: it never holds up the return. */
+  slipPath: z.string().max(300).nullable().default(null),
   units: z.record(z.string(), z.object({ to: z.enum(["available", "maintenance"]), days: z.number().int().min(1).max(60).optional() })),
   notes: z.string().trim().max(1000).optional(),
 });
@@ -326,6 +328,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   if (!p.success) return { ok: false, error: "Check the steps: something is missing." };
   const v = p.data;
   if (v.photos.some((x) => !x.path.startsWith(`${b.id}/return/`) || x.path.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
+  if (v.slipPath && (!v.slipPath.startsWith(`${b.id}/return/`) || v.slipPath.includes(".."))) return { ok: false, error: "Photo upload problem: retry." };
   if (v.damages.some((d) => !b.items.some((i) => i.id === d.itemId))) return { ok: false, error: "Damage must name an item on this booking." };
 
   const now = new Date();
@@ -392,6 +395,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
           // A deposit sent by bank transfer is owed until the owner marks it sent.
           status: e.kind === "deposit_out" && e.method === "bank_transfer" ? "pending" : "confirmed",
           reference: b.code,
+          slip_path: e.kind !== "deposit_out" && e.method === "bank_transfer" ? v.slipPath : null,
           note: e.note,
           recorded_by: me.userId,
         })),

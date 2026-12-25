@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Plus, ScanLine, TriangleAlert } from "lucide-react";
+import { CircleCheck, Plus, ScanLine } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Checkbox, RadioCard, TextField, inputClass } from "@/components/ui/Field";
 import { Markdown } from "@/components/site/Markdown";
@@ -18,7 +18,7 @@ import type { ScanReply } from "@/lib/scan/service";
 import { Scanner } from "@/components/admin/scan/Scanner";
 import { ReasonField } from "@/components/admin/ReasonField";
 import { ScanSheet, WaitingNote, signal, useScanQueue, type Shown } from "@/components/admin/scan/feedback";
-import { PhotoTaker, SignaturePad, SlipPhoto, WizardFrame, uploadKept, useOnline, type Shot, type Summary } from "./parts";
+import { BankTransfer, PhotoTaker, SignaturePad, WizardFrame, uploadKept, useOnline, type BankAccount, type Shot, type Summary } from "./parts";
 import { newId } from "@/lib/new-id";
 import { PickupIdPhotos } from "./PickupIdPhotos";
 
@@ -32,7 +32,7 @@ export type PickupProps = {
   id: { type: string; photos: { label: string; url: string }[] } | null;
   money: { balance: number; deposit: number; depositTotal: number };
   /** The shop's account, read out or shown to a customer who pays by transfer at the counter. Null until it is in Settings. */
-  bank: { bank: string; branch: string; name: string; number: string } | null;
+  bank: BankAccount | null;
   isOwner: boolean;
   terms: { version: number; body: string; draft: boolean };
   /** Items already scanned for this pickup (saved on the server, so any phone can continue). */
@@ -68,7 +68,6 @@ const STEPS = ["id", "items", "photos", "money", "sign"];
 export function PickupWizard(p: PickupProps) {
   const all = useMessages();
   const t = all.admin;
-  const bt = all.booking;
   const c = t.counter;
   const router = useRouter();
   const online = useOnline();
@@ -441,40 +440,7 @@ export function PickupWizard(p: PickupProps) {
             </section>
           )}
           {byBank > 0 && (
-            <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 className="font-semibold">{c.bankTitle}</h2>
-              {p.bank ? (
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
-                  {[
-                    [bt.amount, formatRs(byBank)],
-                    [bt.accountNumber, p.bank.number],
-                    [bt.accountName, p.bank.name],
-                    [bt.bankName, p.bank.bank],
-                    [bt.bankBranch, p.bank.branch],
-                    [bt.reference, p.code],
-                  ].map(([label, value], n) =>
-                    value ? (
-                      <Fragment key={label}>
-                        <dt className="text-muted">{label}</dt>
-                        <dd className={cn("break-words tabular", n < 2 ? "text-xl font-bold" : "font-medium")}>{value}</dd>
-                      </Fragment>
-                    ) : null,
-                  )}
-                </dl>
-              ) : (
-                <p className="text-muted">{c.bankMissing}</p>
-              )}
-              <p className="flex items-start gap-2 rounded-card bg-warning-tint p-3 font-medium text-warning">
-                <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-                {c.bankCheck}
-              </p>
-              <div className="flex flex-col gap-1.5">
-                <span className="font-medium">
-                  {c.slipPhotoLabel} <span className="font-normal text-muted">({all.fields.optional})</span>
-                </span>
-                <SlipPhoto code={p.code} slip={s.slip ?? null} onChange={(fn) => setS((prev) => ({ ...prev, slip: fn(prev.slip ?? null) }))} />
-              </div>
-            </section>
+            <BankTransfer code={p.code} kind="pickup" amount={byBank} bank={p.bank} check={c.bankCheck} slip={s.slip ?? null} onSlip={(fn) => setS((prev) => ({ ...prev, slip: fn(prev.slip ?? null) }))} />
           )}
         </>
       )}

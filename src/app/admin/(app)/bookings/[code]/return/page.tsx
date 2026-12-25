@@ -21,7 +21,7 @@ const THIRTY_MIN = 1800;
 export default async function ReturnPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/return">) {
   const code = (await params).code.toUpperCase();
   // Everything that needs only the booking number is read at the same time, so the page opens fast.
-  const [me, [b, scans, notGiven, { graceHours }]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "return"), notGivenAtPickup(code), getBookingSettings()]));
+  const [me, [b, scans, notGiven, { graceHours, bank }]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "return"), notGivenAtPickup(code), getBookingSettings()]));
   if (!b) notFound();
   const t = getMessages();
   // Accessories the customer didn't take at pickup aren't asked for back.
@@ -76,6 +76,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
     <ReturnWizard
       code={b.code}
       hasDeposit={b.depositTotal > 0}
+      bank={bank.account_number ? { bank: bank.bank, branch: bank.branch, name: bank.account_name, number: bank.account_number } : null}
       summary={summary}
       items={b.items.map((i) => ({
         id: i.id,

@@ -431,6 +431,7 @@ export const en = {
       bankTitle: "Bank transfer",
       bankMissing: "Your bank account isn't in Settings yet. Add it there so it shows here.",
       bankCheck: "Check the money in your bank app before you give the gear. A slip or screenshot can be faked.",
+      bankCheckReturn: "Check the money in your bank app before you finish. A slip or screenshot can be faked.",
       slipPhotoLabel: "Photo of the slip or the customer's screen",
       slipPhoto: "Take photo of the slip",
       moneyIntro: "{deposit?Take the balance and the refundable deposit.|Take the balance.}",

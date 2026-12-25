@@ -1,13 +1,14 @@
 "use client";
 
 import { BackBar } from "@/components/admin/BackBar";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Camera, CircleAlert, RotateCcw, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Camera, CircleAlert, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ProgressLenses } from "@/components/booking/LensRing";
 import { useMessages } from "@/i18n/client";
 import { plural } from "@/i18n/fill";
+import { formatRs } from "@/lib/format";
 import { createClient } from "@/lib/supabase/browser";
 import { photoStore, shrinkPhoto } from "@/lib/client/photo-store";
 import { counterUploadLink } from "@/app/admin/(app)/bookings/counter-actions";
@@ -132,7 +133,7 @@ export function PhotoTaker({
 }
 
 /** One photo of a bank transfer (the customer's phone or a paper slip). Always optional. */
-export function SlipPhoto({ code, slip, onChange }: { code: string; slip: Shot | null; onChange: (fn: (prev: Shot | null) => Shot | null) => void }) {
+export function SlipPhoto({ code, kind, slip, onChange }: { code: string; kind: "pickup" | "return"; slip: Shot | null; onChange: (fn: (prev: Shot | null) => Shot | null) => void }) {
   const c = useMessages().admin.counter;
   const [bad, setBad] = useState(false);
   const take = async (file: File | undefined) => {
@@ -146,7 +147,7 @@ export function SlipPhoto({ code, slip, onChange }: { code: string; slip: Shot |
     }
     if (slip) void photoStore.remove(slip.key);
     onChange(() => ({ key, itemId: null, path: null }));
-    const path = await uploadKept(code, "pickup", "slip", key);
+    const path = await uploadKept(code, kind, "slip", key);
     if (path) onChange((prev) => (prev?.key === key ? { ...prev, path } : prev));
   };
   return (
@@ -174,6 +175,51 @@ export function SlipPhoto({ code, slip, onChange }: { code: string; slip: Shot |
         </p>
       )}
     </div>
+  );
+}
+
+export type BankAccount = { bank: string; branch: string; name: string; number: string };
+
+/** Paid by bank transfer at the counter: the shop's account, a reminder to check it, and an optional slip photo. */
+export function BankTransfer({ code, kind, amount, bank, check, slip, onSlip }: { code: string; kind: "pickup" | "return"; amount: number; bank: BankAccount | null; check: string; slip: Shot | null; onSlip: (fn: (prev: Shot | null) => Shot | null) => void }) {
+  const all = useMessages();
+  const c = all.admin.counter;
+  const bt = all.booking;
+  return (
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+      <h2 className="font-semibold">{c.bankTitle}</h2>
+      {bank ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
+          {[
+            [bt.amount, formatRs(amount)],
+            [bt.accountNumber, bank.number],
+            [bt.accountName, bank.name],
+            [bt.bankName, bank.bank],
+            [bt.bankBranch, bank.branch],
+            [bt.reference, code],
+          ].map(([label, value], n) =>
+            value ? (
+              <Fragment key={label}>
+                <dt className="text-muted">{label}</dt>
+                <dd className={cn("break-words tabular", n < 2 ? "text-xl font-bold" : "font-medium")}>{value}</dd>
+              </Fragment>
+            ) : null,
+          )}
+        </dl>
+      ) : (
+        <p className="text-muted">{c.bankMissing}</p>
+      )}
+      <p className="flex items-start gap-2 rounded-card bg-warning-tint p-3 font-medium text-warning">
+        <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+        {check}
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <span className="font-medium">
+          {c.slipPhotoLabel} <span className="font-normal text-muted">({all.fields.optional})</span>
+        </span>
+        <SlipPhoto code={code} kind={kind} slip={slip} onChange={onSlip} />
+      </div>
+    </section>
   );
 }
 

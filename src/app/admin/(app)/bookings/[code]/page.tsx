@@ -79,7 +79,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const waitingSlip = pendingSlip(b);
   const slips = waitingSlip ? [waitingSlip] : ["confirmed", "picked_up", "returned"].includes(b.status) || (b.status === "cancelled" && refundWaiting) ? bankPayments(b.payments) : [];
   // Short-lived link to a slip; every view is logged.
-  const openSlip = async (slip: (typeof slips)[number]) => {
+  const openSlip = async (slip: { id: string; slipPath: string | null }) => {
     if (!slip.slipPath) return null;
     const [{ data }] = await Promise.all([
       db.storage.from("slips").createSignedUrl(slip.slipPath, FIVE_MIN),
@@ -121,7 +121,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
   const swaps = findSwaps();
   const agreement = openAgreement();
   for (const later of [swaps, agreement]) later.catch(() => undefined);
-  const slipUrls = await Promise.all(slips.map(openSlip));
+  // One photo can cover several charges at a return: opened from the first of them.
+  const returnSlips = b.payments.filter((p, n) => p.slipPath?.startsWith(`${b.id}/return/`) && b.payments.findIndex((y) => y.slipPath === p.slipPath) === n);
+  const [slipUrls, returnSlipUrls] = await Promise.all([Promise.all(slips.map(openSlip)), Promise.all(returnSlips.map(async (p) => [p.id, await openSlip(p)] as const)).then((l) => new Map(l))]);
 
   // ID photos: owner only, short-lived links, every view logged.
   let id: { type: "nic" | "passport"; photos: { label: string; url: string }[] } | null = null;
@@ -417,6 +419,11 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1">
                       <span>
                         {a.paymentKind[p.kind]} · {t.admin.counter.methods[p.method] ?? (p.method === "adjustment" ? t.admin.counter.deposit : p.method)} · {formatDayTime(new Date(p.createdAt))}
+                        {returnSlipUrls.get(p.id) && (
+                          <a href={returnSlipUrls.get(p.id)!} target="_blank" rel="noreferrer" className="flex min-h-11 items-center font-medium underline underline-offset-4">
+                            {a.openSlip}
+                          </a>
+                        )}
                       </span>
                       <span className="flex items-center gap-2 tabular">
                         <span className={cn(p.notFound && "text-muted line-through")}>{formatRs(p.amount)}</span> {/* Money that came in needs no label; only what is unusual gets one. */}

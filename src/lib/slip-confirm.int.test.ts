@@ -23,8 +23,12 @@ afterAll(async () => {
 
 describe("slip upload confirms the booking", () => {
   it("awaiting_payment -> confirmed reserves the gear; the slip counts as paid", async () => {
-    const { data: products } = await db.from("products").select("id, daily_price, deposit, units (active, archived_at, condition)").eq("is_demo", true);
-    const product = (products ?? []).find((p) => p.units.some((u) => u.active && !u.archived_at && u.condition !== "retired"))!;
+    const { data: products } = await db.from("products").select("id, daily_price, deposit, units (id, active, archived_at, condition, locations!units_location_id_fkey (slug))").eq("is_demo", true);
+    // Free on the test's dates, whatever other test bookings there are.
+    const { data: busy } = await db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${addDays(day, -1)}T00:00:00+05:30,${addDays(day, 4)}T00:00:00+05:30)`);
+    const taken = new Set((busy ?? []).map((x) => x.unit_id));
+    const place = (l: unknown) => ((Array.isArray(l) ? l[0] : l) as { slug: string } | null)?.slug;
+    const product = (products ?? []).find((p) => p.units.some((u) => u.active && !u.archived_at && !["retired", "needs_repair"].includes(u.condition) && !taken.has(u.id) && place(u.locations) === "moratuwa"))!;
     const { data: loc } = await db.from("locations").select("id").eq("slug", "moratuwa").single();
     const { data: c } = await db
       .from("customers")
