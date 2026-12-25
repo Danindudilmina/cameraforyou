@@ -17,7 +17,7 @@ Spec section 7 says none of these count as confirmed until you say so.
 
 - [ ] **One rental day** = 24 hours from the pickup time
 - [ ] **Late grace period:** 2 hours. Up to 2 hours late costs nothing extra.
-- [x] **Late return fee:** by the hour after the grace period: each hour late, or part of one, costs the daily price ÷ 24. Confirmed by you on 26 Dec 2026.
+- [x] **Late return fee:** by the hour after the grace period: each hour late, or part of one, costs the daily price ÷ 24 (the 24 can be changed in Settings). Confirmed by you on 26 Dec 2026.
 - [ ] **Preparation gap:** 2 hours after each rental before the same item can go out again
 
 ## Booking notice

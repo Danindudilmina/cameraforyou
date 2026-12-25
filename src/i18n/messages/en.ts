@@ -467,7 +467,7 @@ export const en = {
       damageWhat: "What happened",
       damageCharge: "Charge",
       lateFee: "Late fee",
-      lateBy: "{hours} hours late: {charged} charged, each at the daily price ÷ 24.",
+      lateBy: "{hours} hours late: {charged} charged, each at the daily price ÷ {day}.",
       notLate: "Back on time: no late fee.",
       lowerLate: "Lower the late fee",
       rentalOwed: "Rental still owed",
@@ -1564,7 +1564,9 @@ export const en = {
         accountName: "Account name",
         accountNumber: "Account number",
         date: "Date",
+        lateDayHours: "Late hours that cost one full day's price",
       },
+      lateExample: "An item at {day} a day: {hour} for each hour late.",
       weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       allDay: "Open 24 hours on open days",
       branchHidden: "No open days: customers will not see this branch.",
@@ -1582,7 +1584,7 @@ export const en = {
         branch_hours: { label: "Opening hours by branch", help: "Pickup and return times for each branch. Closed dates below apply to every branch." },
         closed_dates: { label: "Closed dates", help: "No pickups or returns on these days." },
         rental_day_hours: { label: "Rental day", help: "One rental day lasts this many hours from pickup." },
-        late_grace_hours: { label: "Late grace period", help: "Extra time ignored when counting days and late returns." },
+        late_grace_hours: { label: "Late grace period", help: "Late by up to this many hours is free. The same extra time is ignored when counting rental days." },
         min_notice_hours_verified: { label: "Minimum notice, verified customer", help: "How soon before pickup a verified customer can book." },
         min_notice_hours_new: {
           label: "Minimum notice, new customer",
@@ -1607,7 +1609,7 @@ export const en = {
         cancellation_by_us: { label: "Cancellation by us", help: "How much of what the customer paid goes back when we cancel. Nothing paid yet: nothing to refund." },
         late_return: {
           label: "Late return",
-          help: "Charged by the hour: each hour late, or part of one, costs the daily price ÷ 24. The first hours are free: change how many under Rental times and notice, Late grace period.",
+          help: "Charged by the hour, after the late grace period above. A smaller number makes each late hour cost more. New bookings only: earlier ones keep the rate they were booked with.",
         },
         id_image_retention_days: {
           label: "ID image deletion",
@@ -2340,7 +2342,7 @@ export const en = {
     },
     overdue: {
       subject: "Your gear is overdue: {code}",
-      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. After a short grace period, each hour late, or part of an hour, adds a late fee of the daily price divided by 24.",
+      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. After a short grace period, each hour late, or part of an hour, adds a late fee of the daily price divided by {lateDayHours}.",
     },
     extensionApproved: {
       subject: "More time approved: {code}",

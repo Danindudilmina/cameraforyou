@@ -78,16 +78,24 @@ export function leftToPay(rentalFee: number, lines: LedgerLine[]): number | null
   return owed > 0 && lines.some((l) => l.status === "pending" && (l.kind === "advance" || l.kind === "balance")) ? null : owed;
 }
 
+/** Late hours that add up to one full daily price, for bookings made before the owner could set it. */
+export const DEFAULT_LATE_DAY_HOURS = 24;
+
+/** The late rate saved on the booking when it was made: later changes in Settings never reach it. */
+export function agreedLateDayHours(snapshot: unknown): number {
+  const hours = (snapshot as { late_day_hours?: unknown } | null)?.late_day_hours;
+  return typeof hours === "number" && hours >= 1 ? hours : DEFAULT_LATE_DAY_HOURS;
+}
+
 /**
- * Late fee (owner, 26 Dec 2026): each hour late, or part of one, costs the daily price ÷ 24. The grace
- * hours (Settings) are never charged. Before this it was a whole day for each started 24 hours, which
- * is never less, so bookings made earlier use the hourly fee too.
+ * Late fee (owner, 26 Dec 2026): each hour late, or part of one, costs the daily price ÷ `dayHours`
+ * (Settings: Late return, 24 at first). The grace hours (Settings) are never charged.
  */
-export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, dailyTotal: number) {
+export function lateFee(agreedReturn: Date, actualReturn: Date, graceHours: number, dailyTotal: number, dayHours = DEFAULT_LATE_DAY_HOURS) {
   const hoursLate = Math.max(0, (actualReturn.getTime() - agreedReturn.getTime()) / 3_600_000);
-  if (hoursLate <= graceHours) return { hoursLate, charged: 0, fee: 0 };
+  if (hoursLate <= graceHours) return { hoursLate, charged: 0, dayHours, fee: 0 };
   const charged = Math.ceil(hoursLate - graceHours - 1e-9);
-  return { hoursLate, charged, fee: Math.round((charged * dailyTotal) / 24) };
+  return { hoursLate, charged, dayHours, fee: Math.round((charged * dailyTotal) / dayHours) };
 }
 
 export type Charge = { kind: "balance" | "late_fee" | "damage_charge"; amount: number; note: string };

@@ -7,6 +7,8 @@ import { Checkbox, inputClass } from "@/components/ui/Field";
 import { DateField, TimeSelect } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
+import { formatRs } from "@/lib/format";
+import { DEFAULT_LATE_DAY_HOURS } from "@/lib/booking/counter";
 import { FoldBox } from "@/components/ui/FoldBox";
 import { Switch } from "@/components/ui/Switch";
 import { fill } from "@/i18n/fill";
@@ -182,6 +184,20 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
 
     case "fixed":
       return null;
+
+    case "lateFee": {
+      const obj = (value ?? {}) as Json;
+      const hours = obj.full_day_hours ?? DEFAULT_LATE_DAY_HOURS;
+      const example = 8000;
+      return (
+        <div className="flex flex-col gap-2">
+          <NumberInput id={id} label={t.fields.lateDayHours} unit={t.units.hours} value={hours} onChange={(v) => onChange({ ...obj, full_day_hours: v })} />
+          {typeof hours === "number" && hours >= 1 && (
+            <p className="tabular">{fill(t.lateExample, { day: formatRs(example), hour: formatRs(Math.round(example / hours)) })}</p>
+          )}
+        </div>
+      );
+    }
 
     case "object": {
       const obj = (value ?? {}) as Json;

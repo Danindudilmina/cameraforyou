@@ -38,7 +38,8 @@ export const settingSchemas = {
   payment_window: z.object({ hours, until_hours_before_pickup: hours }),
   cancellation_by_customer: z.array(z.object({ min_hours_before: hours, refund_percent: percent })).min(1),
   cancellation_by_us: z.object({ refund_percent: percent }),
-  late_return: z.object({ per_started_hours: z.number().int().min(1), after_grace: z.boolean(), rate: z.literal("daily") }),
+  // per_started_hours is from the older rule (a whole day at a time) and no longer used.
+  late_return: z.object({ full_day_hours: z.number().int().min(1).max(72).default(24), per_started_hours: z.number().int().min(1).optional(), after_grace: z.boolean(), rate: z.literal("daily") }),
   id_image_retention_days: z.number().int().min(1).max(3650),
   payhere_enabled: z.boolean(),
   bank_details: z.object({
@@ -65,6 +66,7 @@ export type Editor =
   | { kind: "dates" }
   | { kind: "choices"; options: string[] }
   | { kind: "branchHours" }
+  | { kind: "lateFee" }
   | { kind: "fixed" };
 
 export type Group = "hours" | "timing" | "prices" | "holds" | "cancellations" | "privacy" | "bank";
@@ -74,7 +76,6 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
   // "opening_hours" is no longer shown: it is only the starting hours for a new branch.
   { key: "closed_dates", group: "hours", editor: { kind: "dates" } },
   { key: "rental_day_hours", group: "timing", editor: { kind: "number", unit: "hours" } },
-  { key: "late_grace_hours", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "min_notice_hours_verified", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "min_notice_hours_new", group: "timing", editor: { kind: "number", unit: "hours" } },
   { key: "max_days_ahead", group: "timing", editor: { kind: "number", unit: "days" } },
@@ -141,8 +142,8 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
     },
   },
   { key: "cancellation_by_us", group: "cancellations", editor: { kind: "object", fields: [{ kind: "number", path: "refund_percent", label: "refundPercent", unit: "percent" }] } },
-  // The fee is by the hour (`lateFee` in booking/counter.ts); the number once saved here is no longer used.
-  { key: "late_return", group: "cancellations", editor: { kind: "fixed" } },
+  { key: "late_grace_hours", group: "cancellations", editor: { kind: "number", unit: "hours" } },
+  { key: "late_return", group: "cancellations", editor: { kind: "lateFee" } },
   { key: "id_image_retention_days", group: "privacy", editor: { kind: "number", unit: "days" } },
   {
     key: "bank_details",

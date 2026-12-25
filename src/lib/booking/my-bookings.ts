@@ -3,7 +3,7 @@ import { getMessages } from "@/i18n";
 import { one } from "@/lib/cn";
 import { lateBy } from "@/lib/late";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lateFee, leftToPay, type LedgerLine } from "./counter";
+import { agreedLateDayHours, lateFee, leftToPay, type LedgerLine } from "./counter";
 import { readMine, readNumber } from "./mine";
 import { getBookingSettings } from "./quote";
 import type { BookingStatus } from "./service";
@@ -63,7 +63,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         status: b.status as BookingStatus,
         kind,
         // The same sum as on the booking's own page and at the return (returnQuote).
-        lateFee: kind === "overdue" ? lateFee(new Date(b.return_at as string), now, agreedGrace(b.price_snapshot) ?? graceHours, (b.booking_items ?? []).reduce((n, i) => n + (i.daily_price as number), 0)).fee : undefined,
+        lateFee: kind === "overdue" ? lateFee(new Date(b.return_at as string), now, agreedGrace(b.price_snapshot) ?? graceHours, (b.booking_items ?? []).reduce((n, i) => n + (i.daily_price as number), 0), agreedLateDayHours(b.price_snapshot)).fee : undefined,
         late: kind === "overdue" ? lateBy(new Date(b.return_at as string), now, getMessages().admin.today.late) : undefined,
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,

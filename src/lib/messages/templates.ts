@@ -44,7 +44,7 @@ export const customerEmails = {
   refundSent: (b: BookingFacts, v: { amount: string; method: string }) => build(e().refundSent, b, v),
   pickupTomorrow: (b: BookingFacts, v: { deposit: string; balance: string }) => build(e().pickupTomorrow, b, v),
   returnSoon: (b: BookingFacts) => build(e().returnSoon, b),
-  overdue: (b: BookingFacts) => build(e().overdue, b),
+  overdue: (b: BookingFacts, v: { lateDayHours: number }) => build(e().overdue, b, v),
   extensionApproved: (b: BookingFacts, v: { fee: string }) => build(e().extensionApproved, b, v),
   extensionDeclined: (b: BookingFacts, v: { reason: string }) => build(e().extensionDeclined, b, v),
 };

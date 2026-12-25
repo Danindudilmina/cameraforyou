@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
+import { agreedLateDayHours, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
@@ -17,6 +17,12 @@ describe("lateFee", () => {
   });
   it("is never more than the old rule of a day for each started 24 hours", () => {
     for (let h = 0; h <= 200; h += 0.5) expect(lateFee(at(0), at(h), 2, 8500).fee).toBeLessThanOrEqual(h <= 2 ? 0 : Math.ceil((h - 2) / 24) * 8500);
+  });
+  it("uses the rate from Settings, as saved on the booking", () => {
+    expect(lateFee(at(0), at(5), 2, 8000, 12)).toMatchObject({ charged: 3, fee: 2000 });
+    expect(agreedLateDayHours({ late_day_hours: 12 })).toBe(12);
+    expect(agreedLateDayHours({ late_hours: 5 })).toBe(24);
+    expect(agreedLateDayHours(null)).toBe(24);
   });
   it("adds up all items on the booking", () => {
     expect(lateFee(at(0), at(14), 2, 8000 + 400).fee).toBe(4200);

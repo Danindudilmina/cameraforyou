@@ -5,7 +5,7 @@ import { depositText, formatRs } from "@/lib/format";
 import { siteUrl } from "@/lib/booking/token";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { moneyState } from "@/lib/booking/counter";
+import { agreedLateDayHours, moneyState } from "@/lib/booking/counter";
 import { facts, loadBooking } from "@/lib/booking/service";
 import { ownerEmail, sendEmail } from "./send";
 import { customerEmails, ownerEmails } from "./templates";
@@ -77,7 +77,7 @@ export async function runReminders(now = new Date()) {
     const b = await loadBooking(r.code);
     if (!b) continue;
     if (daytime && !(await alreadySent(r.id, "overdue"))) {
-      await sendEmail({ ...customerEmails.overdue(facts(b)), template: "overdue", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
+      await sendEmail({ ...customerEmails.overdue(facts(b), { lateDayHours: agreedLateDayHours(b.priceSnapshot) }), template: "overdue", to: b.customer.email, bookingId: b.id, customerId: b.customer.id });
       sent.overdue++;
     }
     if (!(await alreadySent(r.id, "owner_overdue"))) {
