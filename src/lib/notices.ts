@@ -15,6 +15,7 @@ export const NOTICE_KINDS = [
   "extension_request",
   "overdue",
   "next_affected",
+  "lost_booked",
   "lost_scanned",
   "card_paid",
   "card_problem",

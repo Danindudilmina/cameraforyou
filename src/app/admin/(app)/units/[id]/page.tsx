@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
+import { CircleAlert } from "lucide-react";
 import { BackBar } from "@/components/admin/BackBar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { one } from "@/lib/cn";
@@ -10,6 +11,7 @@ import { formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill, plural } from "@/i18n/fill";
 import { parseRange } from "@/lib/booking/range";
+import { NOT_COLLECTED } from "@/lib/booking/lost-gear";
 import { getBookingSettings } from "@/lib/booking/quote";
 import type { BookingStatus } from "@/lib/booking/service";
 import { STATUS_LOOK, statusKind, type StatusKind } from "@/lib/booking/status-look";
@@ -41,6 +43,7 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
     .map((i) => ({ fee: i.line_total, b: one(i.bookings) }))
     .filter((x): x is { fee: number; b: NonNullable<typeof x.b> } => Boolean(x.b))
     .sort((x, y) => y.b.pickup_at.localeCompare(x.b.pickup_at));
+  const waiting = rows.filter((x) => NOT_COLLECTED.includes(x.b.status));
   const earned = rows.filter((x) => ["picked_up", "returned", "closed"].includes(x.b.status));
   // Income: rental fee per item (deposits are never income).
   const income = earned.reduce((n, x) => n + x.fee, 0);
@@ -129,6 +132,19 @@ export default async function UnitPage({ params }: PageProps<"/admin/units/[id]"
           isOwner={me.role === "owner"}
           lost={unit.lost_at ? { when: formatDayTime(new Date(unit.lost_at)), reason: unit.lost_reason } : null}
         />
+        {unit.lost_at && waiting.length > 0 && (
+          <section className="flex flex-col gap-2 rounded-card border border-danger/30 bg-danger-tint p-3">
+            <p className="flex items-start gap-2 font-semibold text-danger">
+              <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+              {t.lost.stillBooked}
+            </p>
+            {waiting.map((x) => (
+              <Link key={x.b.code} href={`/admin/bookings/${x.b.code}`} className="flex min-h-11 items-center font-medium underline underline-offset-4">
+                {one(x.b.customers)?.full_name} {x.b.code} · {formatDayTime(new Date(x.b.pickup_at))}
+              </Link>
+            ))}
+          </section>
+        )}
         {next && (
           <p>
             {u.next}: {t.calendar.kinds[next.kind]} {next.code ?? ""} · {formatDayTime(next.range!.from)}

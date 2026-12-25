@@ -12,6 +12,7 @@ import { TitleRow } from "@/components/admin/TitleRow";
 import { FreeAgainQueue } from "@/components/admin/FreeAgainQueue";
 import { emailCatalogue } from "@/lib/messages/catalogue";
 import { fill } from "@/i18n/fill";
+import { NOT_COLLECTED } from "@/lib/booking/lost-gear";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { JobList, type Job } from "@/components/admin/JobList";
 import { STATUS_LOOK, statusKind } from "@/lib/booking/status-look";
@@ -58,7 +59,9 @@ export default async function TodayPage() {
   const graceMs = settings.graceHours * 3_600_000;
 
   const sel = "id, code, status, pickup_at, return_at, is_demo, locations (name), customers (full_name, phone), booking_items (id, unit_id, products (name), units (serial_number))";
-  const [{ data: late }, { data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
+  const [{ data: lost }, { data: late }, { data: active }, { data: owed }, { data: ext }, { data: blocked }] = await Promise.all([
+    // Gear reported lost that is still on a booking nobody has collected.
+    db.from("booking_items").select(`products (name), units!inner (short_code, lost_at), bookings!inner (${sel})`).not("units.lost_at", "is", null).in("bookings.status", NOT_COLLECTED),
     // Slips that came after the booking had ended.
     db.from("payments").select(`id, bookings!inner (${sel})`).eq("status", "pending").eq("kind", "advance").in("bookings.status", ["expired", "cancelled"]).order("created_at"),
     db.from("bookings").select(sel).in("status", ["awaiting_review", "payment_review", "confirmed", "picked_up"]).lt("pickup_at", startDayAfter.toISOString()).order("pickup_at").limit(300),
@@ -117,6 +120,16 @@ export default async function TodayPage() {
     }
     if (statusKind({ status: r.status as BookingStatus, pickupAt: r.pickup_at, returnAt: r.return_at }, settings.graceHours, now) === "missed") need(URGENT.missed, { ...common(r), tag: { ...STATUS_LOOK.missed, text: t.bookings.missed }, late: lateBy(new Date(r.pickup_at), now, a.late), when: fill(a.forPickup, { when: pickupAt }), phone, button: a.open });
   }
+  const lostOn = new Map<string, { b: Row; units: string[] }>();
+  for (const i of lost ?? []) {
+    const b = one(i.bookings) as unknown as Row | null;
+    if (!b) continue;
+    const had = lostOn.get(b.code) ?? { b, units: [] };
+    had.units.push(`${one(i.products)?.name} ${one(i.units)?.short_code}`);
+    lostOn.set(b.code, had);
+  }
+  for (const { b, units } of lostOn.values())
+    need(URGENT.request, { ...common(b), tag: todo(a.lostGear), when: fill(a.forPickup, { when: formatDayTime(new Date(b.pickup_at)) }), phone: one(b.customers)?.phone, warn: fill(a.lostGearHelp, { list: units.join(", ") }), button: a.open });
   for (const p of late ?? []) {
     const b = one(p.bookings) as Row | null;
     if (b) need(URGENT.request, { ...common(b), tag: todo(a.checkSlip), when: fill(a.forPickup, { when: formatDayTime(new Date(b.pickup_at)) }), button: a.open });

@@ -97,3 +97,12 @@ await problem(9, async () => {
   const n = await late(), t = await S.slip(n.v, n.code, n.k); const pid = (await bk(n.code)).pays[0].id; await st.act("rejectSlip", [n.code, pid, "Not in the bank app"], `/admin/bookings/${n.code}`); ok(9, "Staff say the money never came: nothing is owed, off Today", "true rejected false", `${t.c?.ok} ${(await bk(n.code)).pays[0].status} ${(await st.get("/admin/today")).plain.includes(n.code)}`);
   const f = await make({}, "now"); await runOut(f.code); await sql("select public.move_booking($1,'expired')", [(await bk(f.code)).id]); const u = await S.slip(f.v, f.code, f.k); b = await bk(f.code); ok(9, "Marked expired, page still open, gear still free: booked and paid", `true confirmed advance ${b.rental_fee} confirmed`, `${u.c?.ok} ${b.status} ${pays(b)}`);
 });
+await problem(12, async () => {
+  const u = (await sql("select u.id, u.product_id, u.short_code from units u join locations l on l.id=u.location_id join products p on p.id=u.product_id where l.slug='moratuwa' and u.active and u.lost_at is null and p.published and p.archived_at is null and p.name not like 'test%' and (select count(*) from units x where x.product_id=u.product_id and x.active)=1 limit 1"))[0];
+  const r = await make({ fullName: "Waiting Customer" }, "pickup", [[u.product_id, 1]]); ok(12, "The only unit is booked", "undefined 1", `${r.error} ${(await bk(r.code)).items?.length}`);
+  await own.act("reportLost", [u.id, "Stolen in transit"], `/admin/units/${u.id}`); const b = await bk(r.code);
+  const today = (await own.get("/admin/today")).plain, unit = (await own.get(`/admin/units/${u.id}`)).plain;
+  ok(12, "Lost while booked: Today says so and names the booking", "true true", `${today.includes(r.code)} ${today.includes(`${u.short_code} was reported lost`)}`); ok(12, "The item's page says it is still booked", true, unit.includes("still on these bookings") && unit.includes(r.code));
+  ok(12, "An alert goes out and shows in the bell list", "1 true", `${mails(b, "owner_lost_booked")} ${(await st.get("/admin/notifications")).plain.includes("Lost item is on this booking")}`);
+  await own.act("markFound", [u.id], `/admin/units/${u.id}`); ok(12, "Found again: gone from Today", false, (await own.get("/admin/today")).plain.includes(r.code));
+});

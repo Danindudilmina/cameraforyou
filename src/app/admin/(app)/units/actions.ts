@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
+import { alertLostBooked } from "@/lib/booking/lost-gear";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 
@@ -24,9 +25,11 @@ export async function reportLost(unitId: string, why: string): Promise<Done> {
   const me = await requireStaff(["owner"]);
   if (!z.uuid().safeParse(unitId).success || !reason.safeParse(why).success) return { ok: false, error: getMessages().admin.counter.reasonNeeded };
   const db = createAdminClient();
-  const { error } = await db.from("units").update({ lost_at: new Date().toISOString(), lost_reason: why.trim(), lost_by: me.userId, active: false }).eq("id", unitId).is("lost_at", null);
+  const { data: now, error } = await db.from("units").update({ lost_at: new Date().toISOString(), lost_reason: why.trim(), lost_by: me.userId, active: false }).eq("id", unitId).is("lost_at", null).select("id");
   if (error) return { ok: false, error: error.message };
   await db.from("audit_log").insert({ actor_id: me.userId, action: "unit.lost", entity: "units", entity_id: unitId, details: { reason: why.trim() } });
+  if (now?.length) await alertLostBooked(unitId);
+  revalidatePath("/admin/today");
   revalidatePath(`/admin/units/${unitId}`);
   return { ok: true };
 }

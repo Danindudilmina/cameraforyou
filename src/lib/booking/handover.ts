@@ -14,6 +14,7 @@ import { getBookingSettings } from "./quote";
 import { facts, type BookingView } from "./service";
 import { agreedLateRule, lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
+import { alertLostBooked } from "./lost-gear";
 import { confirmedScans } from "@/lib/scan/service";
 import { freeAlertsSoon } from "@/lib/alerts";
 import { alreadyThere, stableId } from "@/lib/stable-id";
@@ -302,6 +303,10 @@ export async function completeCheckIn(b: BookingView, me: StaffSession, raw: unk
   if (!remaining.length) {
     const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "returned", p_by: me.userId, p_reason: "Returned" });
     if (error) return { ok: false, error: error.message };
+  }
+  for (const id of lostIds) {
+    const unit = out.find((x) => x.id === id)?.unitId;
+    if (unit) await alertLostBooked(unit);
   }
   freeAlertsSoon(back.map((i) => i.productId));
   await audit(me.userId, remaining.length ? "handover.part_return" : "handover.check_in", b.code, { at, items: back.length, lost: lostIds.length, still: remaining.map((i) => i.shortCode ?? i.serial), timeCorrected: v.returnedAt });

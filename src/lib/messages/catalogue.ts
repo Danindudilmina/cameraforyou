@@ -35,6 +35,7 @@ export function emailCatalogue() {
     { id: "owner_cancelled", label: "Customer cancelled (to you)", to: "owner", ...o.cancelled },
     { id: "owner_overdue", label: "Overdue (to you)", to: "owner", ...o.overdue },
     { id: "owner_lost_scanned", label: "Lost item scanned (to you)", to: "owner", ...o.lostScanned },
+    { id: "owner_lost_booked", label: "Lost item is booked by someone (to you)", to: "owner", ...o.lostBooked },
     { id: "owner_extension_request", label: "More time asked (to you)", to: "owner", ...o.extensionRequest },
   ];
   return list.map((t) => ({ ...t, placeholders: [...new Set([...`${t.subject} ${t.body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))] }));

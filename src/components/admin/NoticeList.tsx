@@ -21,6 +21,7 @@ const LOOK: Record<NoticeKind, { Icon: LucideIcon; urgent?: boolean }> = {
   extension_request: { Icon: Clock },
   overdue: { Icon: CircleAlert, urgent: true },
   next_affected: { Icon: CircleAlert, urgent: true },
+  lost_booked: { Icon: CircleAlert, urgent: true },
   lost_scanned: { Icon: CircleAlert, urgent: true },
   card_paid: { Icon: ReceiptText },
   card_problem: { Icon: CircleAlert, urgent: true },

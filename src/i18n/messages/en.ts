@@ -304,6 +304,8 @@ export const en = {
       checkSlip: "Check slip",
       moreTime: "Wants more time",
       nextAffected: "Next booking {code} needs this gear: swap the unit or call them.",
+      lostGear: "Lost gear on it",
+      lostGearHelp: "{list} was reported lost. Open it to give another unit, or call them.",
       moneyBack: "Send money back",
       startPickup: "Start pickup",
       startReturn: "Start return",
@@ -967,6 +969,7 @@ export const en = {
       reported: "Reported lost or stolen {when}",
       found: "Found again",
       foundDone: "Back in stock",
+      stillBooked: "It is still on these bookings. Open each one to give another unit, or call the customer.",
       hint: "The item can't be booked. Anyone who scans it sees a warning and you get an email.",
     },
     staff: {
@@ -1069,6 +1072,7 @@ export const en = {
         extension_request: "Customer asks for more time",
         overdue: "Gear is overdue",
         next_affected: "Overdue gear is needed for the next booking",
+        lost_booked: "Lost item is on this booking",
         lost_scanned: "Lost or stolen item was scanned",
         card_paid: "Paid by card",
         card_problem: "Problem with a card payment",
@@ -2429,6 +2433,10 @@ export const en = {
       nextAffected: {
         subject: "Overdue gear affects {next}",
         body: "{customer} hasn't returned the gear for {code}, and booking {next} needs the same unit. Swap the unit on {next} or contact the customer.\n\nButton: Open {code} | {link}",
+      },
+      lostBooked: {
+        subject: "Lost gear is booked: {code}",
+        body: "{item} ({unit}) was reported lost or stolen, and {customer} ({phone}) has booked it for {when}. Give booking {code} another unit, or call them.\n\n{summary}\n\nButton: Open | {link}",
       },
       extensionRequest: {
         subject: "More time asked: {code}",
