@@ -6,7 +6,33 @@
 
 **My mistake.** I told you the shop's bank details were left out of the copy. They were in one private file on this laptop, and were shown in my own working output. They were never saved to GitHub. I removed them and corrected the copying script.
 
-## 1. Verdict
+## Update: problems 1 to 13 are fixed (26 December 2026)
+
+**On the `audit` branch only. Nothing is live, and problems 14 to 23 are not fixed.** The sections below describe the site as it was before the fixes.
+
+| Problem | Now |
+|---|---|
+| 1. Someone else's email | Customers are found by WhatsApp number only. An email that belongs to somebody else is left off, and WhatsApp must then be ticked |
+| 2. Slip sent twice | One payment |
+| 3. Cancelled twice | One refund, one email |
+| 4. Pickup finished twice | Rental and agreement once |
+| 5. Return finished twice | Late fee, damage and receipt once |
+| 6. Price after new dates | Keeps the kit price, the item's own discounts and the coupon of that booking |
+| 7. Paid too much after a shorter booking | The extra shows on Today as money to send back, and the customer sees it |
+| 8. Cancellation rule | Each booking keeps the rule agreed when it was made |
+| 9. Slip after the time ran out | Kept. The customer is told, and staff see it on Today and in the bell |
+| 10. Sinhala and Tamil names | Readable on the signed agreement |
+| 11. Book tapped twice for a caller | One booking (the same request within 2 minutes) |
+| 12. Lost gear that is booked | On Today, in the bell, by email and on the item's page |
+| 13. Exactly 24 hours | Half back. Exactly 48 hours is also half |
+
+**Tests.** `scripts/audit/fixes.mjs` has 55 checks for problems 1 to 9, 11 and 12: all pass now, and each of those problems failed on the old version. Problems 10 and 13 have unit tests. All the older suites were run again. What still fails there:
+- known problems from 14 to 23 (two booking emails after a double tap, a discount on a cancelled booking, a fake photo accepted as a slip, an impossible date in Settings, repeated reminders while email is down, the first late price never charged);
+- one database test (`wa-first-hello`) that needs a demo booking which exists only in the live data.
+
+**Your answers:** 4 free late hours stay. The first late price is Rs 500. Cancelling exactly 24 hours before pickup gives half back. The Rs 500 is not set in Settings yet: with 4 free hours it needs to cover later hours, for example up to 6.
+
+## 1. Verdict (before the fixes)
 
 **No, do not take real bookings yet.** One privacy problem can show a customer's booking and phone number to somebody else, and in eight cases money is recorded or worked out wrongly.
 
