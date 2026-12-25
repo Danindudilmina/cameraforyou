@@ -46,3 +46,4 @@ supabase/.temp
 /backups
 /public/vendor
 test-labels/
+/audit-data
