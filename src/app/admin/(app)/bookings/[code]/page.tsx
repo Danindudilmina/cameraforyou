@@ -6,7 +6,7 @@ import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { colomboLocalInput, formatDayTime, formatRs } from "@/lib/format";
+import { colomboLocalInput, formatDay, formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
@@ -247,8 +247,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
       {/* Key facts at a glance: when, the rental and what is left of it, and the deposit only when there is one. */}
       <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line", b.depositTotal > 0 ? "md:grid-cols-4" : "md:grid-cols-3")}>
-        <Fact label={t.calendar.pickup} value={formatDayTime(new Date(b.pickupAt))} />
-        <Fact label={t.calendar.return} value={formatDayTime(new Date(b.returnAt))} />
+        <Fact label={t.calendar.pickup} value={<When at={b.pickupAt} />} />
+        <Fact label={t.calendar.return} value={<When at={b.returnAt} />} />
         <Fact label={x.rentalPayment} value={formatRs(b.rentalFee)} className={b.depositTotal > 0 ? undefined : "max-md:col-span-2"}>
           {!over && (
             <span className={cn("text-sm font-medium tabular", money.rentalOwed > 0 ? "text-warning" : "text-success")}>
@@ -441,7 +441,18 @@ function Fold({ title, count, open = false, children }: { title: string; count?:
   );
 }
 
-function Fact({ label, value, className, children }: { label: string; value: string; className?: string; children?: React.ReactNode }) {
+/** Phones: the day, then the time under it, so pickup and return always line up. Wider: one line. */
+function When({ at }: { at: string }) {
+  const day = formatDay(new Date(at));
+  return (
+    <span className="flex flex-wrap gap-x-1.5 max-sm:flex-col">
+      <span className="whitespace-nowrap">{day}</span>
+      <span>{formatDayTime(new Date(at)).slice(day.length + 1)}</span>
+    </span>
+  );
+}
+
+function Fact({ label, value, className, children }: { label: string; value: React.ReactNode; className?: string; children?: React.ReactNode }) {
   return (
     <div className={cn("flex flex-col bg-surface px-3 py-2", className)}>
       <dt className="text-sm text-muted">{label}</dt>

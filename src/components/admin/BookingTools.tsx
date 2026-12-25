@@ -158,7 +158,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
   };
   if (!open)
     return (
-      <Button variant="secondary" className="self-start" onClick={() => setOpen(true)}>
+      <Button variant="secondary" className="whitespace-nowrap max-sm:flex-1 max-sm:px-2" onClick={() => setOpen(true)}>
         {x.changeDates}
       </Button>
     );
@@ -192,7 +192,7 @@ export function DiscountForm({ code }: { code: string }) {
   const [why, setWhy] = useState("");
   if (!open)
     return (
-      <Button variant="secondary" className="self-start" onClick={() => setOpen(true)}>
+      <Button variant="secondary" className="whitespace-nowrap max-sm:flex-1 max-sm:px-2" onClick={() => setOpen(true)}>
         {x.discount}
       </Button>
     );
