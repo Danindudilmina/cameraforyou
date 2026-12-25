@@ -63,7 +63,7 @@ function Payment({ b, wide }: { b: MyBooking; wide: boolean }) {
     );
   }
   return (
-    <span className={cn(place, "flex flex-wrap items-baseline justify-end gap-x-1", wide && "min-[768px]:flex-col min-[768px]:items-end")}>
+    <span className={cn(place, "flex flex-col items-end self-baseline", wide && "min-[768px]:self-center")}>
       <span className={cn("font-semibold whitespace-nowrap", wide && "min-[768px]:text-xl min-[768px]:leading-7 min-[768px]:font-bold")}>{fill(p.pay, { amount: formatRs(b.toPay) })}</span>
       <span className="text-sm whitespace-nowrap text-muted">
         {p.when[when]}
@@ -111,7 +111,7 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
         <span className={cn("col-span-2 text-sm text-muted tabular", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1")}>
           {formatDayTime(new Date(b.pickupAt))} – {formatDayTime(new Date(b.returnAt))}
         </span>
-        <span className={cn("text-sm text-muted", wide && "min-[768px]:col-start-1")}>{b.place}</span>
+        <span className={cn("self-baseline text-sm text-muted", wide && "min-[768px]:col-start-1")}>{b.place}</span>
         <Payment b={b} wide={wide} />
       </Link>
       {(again || b.status === "returned") && (
