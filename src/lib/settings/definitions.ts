@@ -137,7 +137,7 @@ export const settingLayout: { key: SettingKey; group: Group; editor: Editor }[] 
     editor: {
       kind: "object",
       fields: [
-        { kind: "number", path: "hours", label: "hours", unit: "hours" },
+        { kind: "number", path: "hours", label: "payWithin", unit: "hours" },
         { kind: "number", path: "until_hours_before_pickup", label: "untilHoursBefore", unit: "hours" },
       ],
     },

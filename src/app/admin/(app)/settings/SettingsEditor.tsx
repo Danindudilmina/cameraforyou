@@ -7,7 +7,7 @@ import { Checkbox, SelectField, inputClass } from "@/components/ui/Field";
 import { DateField, TimeSelect } from "@/components/ui/DatePickers";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
-import { formatRs } from "@/lib/format";
+import { formatDay, formatRs } from "@/lib/format";
 import { DEFAULT_LATE_STEPS, lateStepPrice, type LateStep } from "@/lib/booking/counter";
 import { FoldBox } from "@/components/ui/FoldBox";
 import { Switch } from "@/components/ui/Switch";
@@ -28,7 +28,8 @@ export function SettingsEditor({ rows, places = [], canEdit, on, features, launc
   const byKey = new Map(rows.map((r) => [r.key, r]));
   // Rules of something switched off are not asked (unless they still have to be confirmed before launch).
   const off: Partial<Record<SettingKey, boolean>> = { deposit_methods: !on.deposits, advance: !on.advance, late_return: !on.late_fee, cancellation_by_customer: !on.cancellation_fee };
-  const shown = settingLayout.filter((s) => byKey.has(s.key) && (!off[s.key] || !byKey.get(s.key)!.confirmed));
+  // A rule with nothing to change is only shown until it is confirmed.
+  const shown = settingLayout.filter((s) => (s.editor.kind !== "fixed" || !byKey.get(s.key)?.confirmed) && byKey.has(s.key) && (!off[s.key] || !byKey.get(s.key)!.confirmed));
   const groups = groupOrder.map((g) => ({ g, items: shown.filter((s) => s.group === g) })).filter((x) => x.items.length);
   /** A folded section opens first, then the page goes to it. */
   const jump = (id: string) => (e: React.MouseEvent) => {
@@ -45,8 +46,9 @@ export function SettingsEditor({ rows, places = [], canEdit, on, features, launc
   };
   const links = [
     ...(launch ? [{ id: "g-launch", label: t.launch }] : []),
-    ...groups.map(({ g }) => ({ id: `g-${g}`, label: t.groups[g] })),
+    // Before the rules: the switches decide which of them are shown.
     { id: "g-features", label: t.features.title },
+    ...groups.map(({ g }) => ({ id: `g-${g}`, label: t.groups[g] })),
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -59,6 +61,7 @@ export function SettingsEditor({ rows, places = [], canEdit, on, features, launc
         ))}
       </nav>
       {launch}
+      {features}
       {groups.map(({ g, items }) => {
         const ok = items.filter((s) => byKey.get(s.key)!.confirmed).length;
         return (
@@ -77,7 +80,6 @@ export function SettingsEditor({ rows, places = [], canEdit, on, features, launc
           </FoldBox>
         );
       })}
-      {features}
     </div>
   );
 }
@@ -118,10 +120,12 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
         <p className="text-sm text-muted">{item.help}</p>
       </div>
 
+      {editor.kind !== "fixed" && (
       <fieldset disabled={!canEdit || pending} className="flex flex-col gap-3">
         <legend className="sr-only">{item.label}</legend>
         <ValueEditor
           editor={editor}
+          name={item.label}
           value={value}
           places={places}
           onChange={(v) => {
@@ -130,18 +134,23 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
           }}
         />
       </fieldset>
+      )}
 
       {canEdit && (
         <>
-          <Checkbox
-            label={t.confirmBox}
-            checked={confirmed}
-            onChange={(e) => {
-              setConfirmed(e.currentTarget.checked);
-              setResult(null);
-            }}
-            disabled={pending}
-          />
+          {/* A confirmed rule already says so at the top: the tick box comes back while it is being changed. */}
+          {(!base.confirmed || dirty) && (
+            <Checkbox
+              label={t.confirmBox}
+              checked={confirmed}
+              onChange={(e) => {
+                setConfirmed(e.currentTarget.checked);
+                setResult(null);
+              }}
+              disabled={pending}
+            />
+          )}
+          {(dirty || result) && (
           <div className="flex flex-wrap items-center gap-3">
             {dirty && (
               <>
@@ -158,9 +167,29 @@ function SettingCard({ row, editor, places, canEdit }: { row: SettingRow; editor
               </p>
             )}
           </div>
+          )}
         </>
       )}
     </form>
+  );
+}
+
+/** Every section uses the same field widths: one per row on phones, two on tablets, three on computers. Inputs line up under long labels. */
+const GRID = "grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-3";
+
+/** One line of a list (discounts, refunds, late prices): its fields, a note under them, and Remove at the end (below on phones). */
+function RowBox({ note, onRemove, children }: { note?: string; onRemove?: () => void; children: React.ReactNode }) {
+  const t = useMessages().admin.settings;
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-line p-3 md:grid md:grid-cols-[minmax(0,1fr)_8.5rem] md:gap-y-2">
+      <div className={GRID}>{children}</div>
+      {note && <p className="text-sm text-muted tabular md:row-start-2">{note}</p>}
+      {onRemove && (
+        <Button variant="danger" className="self-end md:col-start-2 md:row-start-1 md:justify-self-end" onClick={onRemove}>
+          <Trash2 aria-hidden className="size-4" /> {t.remove}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -168,13 +197,17 @@ function toInt(raw: string): number | string {
   return /^\d+$/.test(raw) ? Number(raw) : raw;
 }
 
-function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor; value: unknown; places?: PlaceName[]; onChange: (v: unknown) => void }) {
+function ValueEditor({ editor, name, value, places = [], onChange }: { editor: Editor; name: string; value: unknown; places?: PlaceName[]; onChange: (v: unknown) => void }) {
   const t = useMessages().admin.settings;
   const id = useId();
 
   switch (editor.kind) {
     case "number":
-      return <NumberInput id={id} label="" unit={t.units[editor.unit]} value={value} onChange={onChange} hideLabel />;
+      return (
+        <div className={GRID}>
+          <NumberInput id={id} label={name} unit={t.units[editor.unit]} value={value} onChange={onChange} hideLabel />
+        </div>
+      );
 
     case "boolean":
       return (
@@ -194,7 +227,7 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
       const obj = (value ?? {}) as Json;
       return (
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <div className={GRID}>
             {editor.fields.map((f) => (
               <FieldInput key={f.path} field={f} value={obj[f.path]} onChange={(v) => onChange({ ...obj, [f.path]: v })} />
             ))}
@@ -211,16 +244,11 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
       return (
         <div className="flex flex-col gap-3">
           {rows.map((r, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-card border border-line p-3">
-              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+            <RowBox key={i} onRemove={() => onChange(rows.filter((_, j) => j !== i))}>
                 {editor.fields.map((f) => (
                   <FieldInput key={f.path} field={f} value={r[f.path]} onChange={(v) => onChange(rows.map((x, j) => (j === i ? { ...x, [f.path]: v } : x)))} />
                 ))}
-              </div>
-              <Button variant="danger" className="self-start" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
-                <Trash2 aria-hidden className="size-4" /> {t.remove}
-              </Button>
-            </div>
+            </RowBox>
           ))}
           <Button variant="secondary" className="self-start whitespace-nowrap" onClick={() => onChange([...rows, editor.newRow])}>
             <Plus aria-hidden className="size-4" /> {t.add}
@@ -232,24 +260,24 @@ function ValueEditor({ editor, value, places = [], onChange }: { editor: Editor;
     case "branchHours": {
       const all = (value ?? {}) as Record<string, { all_day: boolean; days: number[]; open: string; close: string }>;
       return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {places.map((p) => {
             const h = all[p.slug];
             if (!h) return null;
             const set = (next: Partial<typeof h>) => onChange({ ...all, [p.slug]: { ...h, ...next } });
             return (
-              <fieldset key={p.slug} className="flex flex-col gap-3 rounded-card border border-line p-3">
-                <legend className="px-1 font-semibold">{p.name}</legend>
+              <div key={p.slug} role="group" aria-label={p.name} className="flex flex-col gap-3 rounded-card border border-line p-3">
+                <p className="font-semibold">{p.name}</p>
                 <WeekdayPicker days={h.days} onChange={(days) => set({ days })} />
                 <Checkbox label={t.allDay} checked={h.all_day} onChange={(e) => set({ all_day: e.currentTarget.checked })} />
                 {!h.all_day && (
-                  <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+                  <div className={GRID}>
                     <FieldInput field={{ kind: "time", path: "open", label: "open" }} value={h.open} onChange={(v) => set({ open: String(v) })} />
                     <FieldInput field={{ kind: "time", path: "close", label: "close" }} value={h.close} onChange={(v) => set({ close: String(v) })} />
                   </div>
                 )}
                 {h.days.length === 0 && <p className="text-sm text-muted">{t.branchHidden}</p>}
-              </fieldset>
+              </div>
             );
           })}
         </div>
@@ -283,7 +311,7 @@ function WeekdayPicker({ days, onChange }: { days: number[]; onChange: (days: nu
   const t = useMessages().admin.settings;
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium">{t.fields.days}</legend>
+      <legend className="mb-1.5 font-medium">{t.fields.days}</legend>
       <div className="flex flex-wrap gap-2">
         {t.weekdays.map((d, i) => {
           const day = i + 1;
@@ -318,7 +346,7 @@ function FieldInput({ field, value, onChange }: { field: FieldDef; value: unknow
   if (field.kind === "time") return <TimeSelect label={label} value={String(value ?? "").slice(0, 5)} onChange={onChange} />;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="font-medium">
         {label}
       </label>
       <input
@@ -348,25 +376,27 @@ function NumberInput({
   onChange: (v: unknown) => void;
   hideLabel?: boolean;
 }) {
+  const rupees = unit === "Rs";
   return (
     <div className="flex flex-col gap-1.5">
       {!hideLabel && (
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="font-medium">
           {label}
+          {rupees && ` (${unit})`}
         </label>
       )}
       <div className="flex items-center gap-2">
-        {unit === "Rs" && <span className="text-muted">{unit}</span>}
         <input
           id={id}
-          aria-label={hideLabel ? unit : undefined}
+          aria-label={hideLabel ? label : undefined}
           inputMode="numeric"
           pattern="[0-9]*"
-          className={cn(inputClass, "w-28 tabular")}
+          className={cn(inputClass, "min-w-0 flex-1 tabular")}
           value={String(value ?? "")}
           onChange={(e) => onChange(toInt(e.currentTarget.value.trim()))}
         />
-        {unit && unit !== "Rs" && <span className="text-muted">{unit}</span>}
+        {/* One width for every unit, so the boxes are the same size in every section. */}
+        {unit && !rupees && <span className="w-16 shrink-0 text-muted">{unit}</span>}
       </div>
     </div>
   );
@@ -383,8 +413,11 @@ function LateStepsEditor({ value, onChange }: { value: Json; onChange: (v: unkno
   return (
     <div className="flex flex-col gap-3">
       {steps.map((s, i) => (
-        <div key={i} className="flex flex-col gap-3 rounded-card border border-line p-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <RowBox
+          key={i}
+          note={typeof s.amount === "number" && s.by === "days" ? fill(w.example, { day: formatRs(EXAMPLE_DAY), fee: formatRs(lateStepPrice(s as LateStep, EXAMPLE_DAY)) }) : w.wholeBooking}
+          onRemove={steps.length > 1 ? () => save(steps.filter((_, j) => j !== i)) : undefined}
+        >
             <LateNumber label={w.upTo} unit={t.units.hours} value={s.up_to_hours} onChange={(v) => set(i, { up_to_hours: v })} />
             <SelectField
               label={w.price}
@@ -402,18 +435,7 @@ function LateStepsEditor({ value, onChange }: { value: Json; onChange: (v: unkno
               ))}
             </SelectField>
             {s.by === "rupees" && <LateNumber label={w.amount} unit={t.units.rupees} value={s.amount} onChange={(v) => set(i, { amount: v })} />}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted tabular">
-              {typeof s.amount === "number" && s.by === "days" ? fill(w.example, { day: formatRs(EXAMPLE_DAY), fee: formatRs(lateStepPrice(s as LateStep, EXAMPLE_DAY)) }) : w.wholeBooking}
-            </p>
-            {steps.length > 1 && (
-              <Button variant="danger" onClick={() => save(steps.filter((_, j) => j !== i))}>
-                <Trash2 aria-hidden className="size-4" /> {t.remove}
-              </Button>
-            )}
-          </div>
-        </div>
+        </RowBox>
       ))}
       <Button variant="secondary" className="self-start whitespace-nowrap" onClick={() => save([...steps, { up_to_hours: last + 12, by: "days", amount: 4 }])}>
         <Plus aria-hidden className="size-4" /> {t.add}
@@ -439,7 +461,7 @@ function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unkno
         <ul className="flex flex-wrap gap-2">
           {dates.map((d) => (
             <li key={d} className="flex items-center gap-1 rounded-card border border-line pl-3 tabular">
-              {d}
+              {`${formatDay(new Date(`${d}T12:00:00+05:30`))} ${d.slice(0, 4)}`}
               <button
                 type="button"
                 className="flex size-11 items-center justify-center text-danger"
@@ -452,13 +474,11 @@ function DatesEditor({ dates, onChange }: { dates: string[]; onChange: (v: unkno
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-2">
-        <div className="flex flex-1 flex-col gap-1.5">
-          <DateField label={t.fields.date} value={draft} onChange={setDraft} />
-        </div>
+      <div className={GRID}>
+        <DateField label={t.fields.date} value={draft} onChange={setDraft} />
         <Button
           variant="secondary"
-          className="shrink-0 whitespace-nowrap"
+          className="justify-self-start whitespace-nowrap"
           disabled={!draft || dates.includes(draft)}
           onClick={() => {
             onChange([...dates, draft].sort());

@@ -37,12 +37,13 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
       title={<h2 className="text-xl font-bold">{t.title}</h2>}
       note={`${FEATURE_KEYS.map((k) => t.items[k].label).join(", ")} · ${fill(t.onCount, { n: FEATURE_KEYS.filter((k) => state[k]).length, total: FEATURE_KEYS.length })}`}
     >
+      <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">{t.intro}</p>
-      <ul className="-mx-4 divide-y divide-line">
+      <ul className="flex flex-col gap-4">
         {FEATURE_KEYS.map((key) => (
           <li key={key}>
-            <label className={cn("flex min-h-14 items-center justify-between gap-4 px-4 py-3", canEdit && "cursor-pointer")}>
-              <span className="flex flex-col">
+            <label className={cn("flex items-center justify-between gap-4 rounded-card border border-line bg-surface p-4", canEdit && "cursor-pointer")}>
+              <span className="flex flex-col gap-1">
                 <span className="font-semibold">{t.items[key].label}</span>
                 <span className="text-sm text-muted">{t.items[key].help}</span>
                 <span className={cn("text-sm font-medium", state[key] ? "text-success" : "text-muted")}>{state[key] ? t.on : t.off}</span>
@@ -53,11 +54,12 @@ export function FeatureSwitches({ features, canEdit }: { features: Features; can
         ))}
       </ul>
       {error && (
-        <p role="alert" className="mt-3 flex items-start gap-1.5 text-sm font-medium text-danger">
+        <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-danger">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
       )}
+      </div>
     </FoldBox>
   );
 }
