@@ -41,7 +41,9 @@ function useRun() {
       {error}
     </p>
   );
-  return { pending, run, err };
+  /** Closing a form also clears its message, so it isn't there when the form opens again. */
+  const clear = () => setError(null);
+  return { pending, run, err, clear };
 }
 
 export function MoneySentButton({ code, paymentId, label }: { code: string; paymentId: string; label: string }) {
@@ -148,7 +150,7 @@ export function NotesForm({ code, notes }: { code: string; notes: string }) {
 export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; pickup: string; ret: string; pickupLocked: boolean }) {
   const t = useMessages().admin;
   const x = t.extra;
-  const { pending, run, err } = useRun();
+  const { pending, run, err, clear } = useRun();
   const [open, setOpen] = useState(false);
   const [p, setP] = useState(pickup);
   const [r, setR] = useState(ret);
@@ -177,7 +179,14 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
         <Button variant="secondary" loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
           {x.saveDates}
         </Button>
-        <Button variant="secondary" onClick={() => setOpen(false)}>
+        <Button
+          variant="secondary"
+          disabled={pending}
+          onClick={() => {
+            setOpen(false);
+            clear();
+          }}
+        >
           {t.counter.back}
         </Button>
       </div>
@@ -187,11 +196,17 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
 }
 
 export function DiscountForm({ code }: { code: string }) {
-  const { extra: x, reasons } = useMessages().admin;
-  const { pending, run, err } = useRun();
+  const { extra: x, reasons, counter: c } = useMessages().admin;
+  const { pending, run, err, clear } = useRun();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [why, setWhy] = useState("");
+  const close = () => {
+    setOpen(false);
+    setAmount("");
+    setWhy("");
+    clear();
+  };
   if (!open)
     return (
       <Button variant="secondary" className="whitespace-nowrap max-sm:flex-1 max-sm:px-2" onClick={() => setOpen(true)}>
@@ -202,9 +217,14 @@ export function DiscountForm({ code }: { code: string }) {
     <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
       <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
       <ReasonField label={x.discountReason} reasons={reasons.discount} value={why} onChange={setWhy} />
-      <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
-        {x.saveDiscount}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), close)}>
+          {x.saveDiscount}
+        </Button>
+        <Button variant="secondary" disabled={pending} onClick={close}>
+          {c.back}
+        </Button>
+      </div>
       {err}
     </div>
   );
@@ -248,9 +268,14 @@ export function RemoveDiscount({ code, amount, reason, from, to }: { code: strin
 
 export function NoShowButton({ code }: { code: string }) {
   const { counter: c, reasons } = useMessages().admin;
-  const { pending, run, err } = useRun();
+  const { pending, run, err, clear } = useRun();
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState("");
+  const close = () => {
+    setOpen(false);
+    setWhy("");
+    clear();
+  };
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-start font-medium text-danger underline underline-offset-4">
@@ -260,9 +285,14 @@ export function NoShowButton({ code }: { code: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
       <ReasonField label={c.lowerReason} reasons={reasons.noShow} value={why} onChange={setWhy} />
-      <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => markNoShow(code, why))}>
-        {c.noShowConfirm}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="danger" loading={pending} onClick={() => run(() => markNoShow(code, why))}>
+          {c.noShowConfirm}
+        </Button>
+        <Button variant="secondary" disabled={pending} onClick={close}>
+          {c.back}
+        </Button>
+      </div>
       {err}
     </div>
   );
