@@ -50,3 +50,10 @@ await problem(4, async () => {
   const s = await make({ whatsapp: true }, "now"); await S.slip(s.v, s.code, s.k); await twice(s); b = await bk(s.code);
   ok(4, "The same when nothing is left to pay: one payment, one agreement email", `picked_up advance ${b.rental_fee} confirmed 1`, `${b.status} ${pays(b)} ${mails(b, "picked_up")}`);
 });
+await problem(5, async () => {
+  const r = await make({ whatsapp: true }, "pickup", [[cam.id, 1]], 2); await S.started(r.code); await S.pickup(st, r.code); let b = await bk(r.code); const fee = b.rental_fee, day = b.items[0].price;
+  await S.shift(r.code, 48 + 9); await S.checkIn(st, r.code); const input = await S.closeInput(r.code, { damages: [{ itemId: b.items[0].id, what: "Scratched lens", charge: 1500 }] }), p = `/admin/bookings/${r.code}/return`;
+  const said = (await Promise.all([st, own, st].map((s) => s.act("finishReturn", [r.code, input], p)))).map((z) => z.value?.ok); b = await bk(r.code);
+  ok(5, "Two staff finish the same late return with damage at once: charged once", `closed balance ${fee} confirmed, damage_charge 1500 confirmed, late_fee ${2 * day} confirmed`, `${b.status} ${pays(b)}`); ok(5, "Both are told it worked", "true,true,true", said);
+  ok(5, "One damage report", 1, (await sql("select count(*)::int n from damage_reports where booking_id=$1", [b.id]))[0].n); ok(5, "One receipt email", 1, mails(b, "returned"));
+});

@@ -367,7 +367,6 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
         checklist: { ...(prev?.checklist ?? {}), units: v.units },
         notes: v.notes || null,
         money: { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, depositHeld: q.depositHeld, returnedAt: returnMoment(b), ...s },
-        completed_at: now.toISOString(),
       },
       { onConflict: "booking_id,kind" },
     )
@@ -377,13 +376,16 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   await db.from("handover_photos").delete().eq("handover_id", h.id);
   if (v.photos.length) await db.from("handover_photos").insert(v.photos.map((x) => ({ handover_id: h.id, unit_id: b.items.find((i) => i.id === x.itemId)?.unitId ?? null, storage_path: x.path })));
 
-  // Retrying after a dropped connection must not add the same charges twice.
+  // Retrying after a dropped connection must not add the same charges twice. Neither must two staff
+  // finishing at the same moment: a return is settled once, so each line has an id of its own and the
+  // database keeps the first.
   const settledBefore = Boolean(prev?.checklist?.settledAt);
   if (!settledBefore) {
-    for (const d of v.damages) {
+    for (const [n, d] of v.damages.entries()) {
       const unit = b.items.find((i) => i.id === d.itemId)?.unitId;
       if (unit) {
         await db.from("damage_reports").insert({
+          id: stableId(b.id, "return", "damage", d.itemId, n),
           booking_id: b.id,
           unit_id: unit,
           handover_id: h.id,
@@ -397,7 +399,8 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
     }
     if (s.entries.length) {
       const { error } = await db.from("payments").insert(
-        s.entries.map((e) => ({
+        s.entries.map((e, n) => ({
+          id: stableId(b.id, "return", n),
           booking_id: b.id,
           customer_id: b.customer.id,
           kind: e.kind,
@@ -411,7 +414,7 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
           recorded_by: me.userId,
         })),
       );
-      if (error) return { ok: false, error: error.message };
+      if (error && !alreadyThere(error)) return { ok: false, error: error.message };
     }
     await db.from("handovers").update({ checklist: { ...(prev?.checklist ?? {}), units: v.units, settledAt: now.toISOString() } }).eq("id", h.id);
   }
@@ -434,6 +437,8 @@ export async function completeReturn(b: BookingView, me: StaffSession, raw: unkn
   const invite = reviewInvite(facts(b), !pendingBack && (await getFeatures()).reviews);
 
   freeAlertsSoon(b.items.map((i) => i.productId));
+  // Only one of them writes it down and sends the receipt.
+  if (!(await claimHandover(h.id))) return { ok: true };
   await audit(me.userId, "handover.return", b.code, { late: q.late, lateCharged: late, lateOverride: v.lateFeeOverride, damages: v.damages.length, ...s });
   await sendEmail({
     ...customerEmails.returned(facts(b), { settlement: settlementText(s, q.depositHeld, v.backMethod), deposit: depositText(q.depositHeld), ...invite }),
