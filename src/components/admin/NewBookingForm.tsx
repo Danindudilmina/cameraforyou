@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, CircleCheck, Minus, Plus, Search, TriangleAlert, X } from "lucide-react";
 import type { GearRow, StaffBookingInput, StaffBookingResult, StaffCustomer, StaffGear } from "@/lib/booking/staff-booking";
@@ -28,22 +28,46 @@ function nextHalfHour(local: string): string {
   return `${local.slice(0, 10)}T${String(Math.floor(mins / 60)).padStart(2, "0")}:${mins % 60 ? "30" : "00"}`;
 }
 
+type Props = {
+  places: { slug: string; name: string }[];
+  load: (dates: string, place: string) => Promise<StaffGear>;
+  find: (phone: string) => Promise<StaffCustomer>;
+  book: (input: StaffBookingInput) => Promise<StaffBookingResult>;
+};
+
+/**
+ * Empty again after each booking (owner, 25 Dec 2026): the app keeps pages in memory, so the last caller's details
+ * would still be there. Cleared as the page is left, so nothing flashes. An unfinished booking stays, for
+ * staff who look something up during the call.
+ */
+export function NewBookingForm(props: Props) {
+  const [caller, setCaller] = useState(0);
+  const booked = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!booked.current) return;
+      booked.current = false;
+      setCaller((n) => n + 1);
+    },
+    [],
+  );
+  return (
+    <CallerForm
+      key={caller}
+      {...props}
+      onBooked={() => {
+        booked.current = true;
+      }}
+    />
+  );
+}
+
 /**
  * Staff book while the customer talks (owner, 25 Dec 2026): dates and place, gear with prices, then the number.
  * The total and Book stay in view: a bar at the bottom on phones, beside the gear on wider screens.
  * Everything shown is checked again on the server when Book is tapped.
  */
-export function NewBookingForm({
-  places,
-  load,
-  find,
-  book,
-}: {
-  places: { slug: string; name: string }[];
-  load: (dates: string, place: string) => Promise<StaffGear>;
-  find: (phone: string) => Promise<StaffCustomer>;
-  book: (input: StaffBookingInput) => Promise<StaffBookingResult>;
-}) {
+function CallerForm({ places, load, find, book, onBooked }: Props & { onBooked: () => void }) {
   const t = useMessages();
   const n = t.admin.newBooking;
   const router = useRouter();
@@ -158,7 +182,10 @@ export function NewBookingForm({
         return setError({ text: n.errors.generic });
       }
       // Replaces the form: back must not reopen a booking that is already made.
-      if (r.ok) return router.replace(`/admin/bookings/${r.code}?done=${r.waiting ? "asked" : "booked"}`);
+      if (r.ok) {
+        onBooked();
+        return router.replace(`/admin/bookings/${r.code}?done=${r.waiting ? "asked" : "booked"}`);
+      }
       if (r.reason === "price") {
         setNewTotal(r.total);
         return setError({ text: fill(n.errors.price, { total: formatRs(r.total) }) });
