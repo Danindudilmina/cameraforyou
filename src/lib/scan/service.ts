@@ -42,6 +42,8 @@ export type ScanReply = {
   itemId?: string;
   unit?: { id: string; shortCode: string; name: string };
   swap?: { itemId: string; unitId: string; clientId: string; shortCode: string };
+  /** Free ones of the same item, to give instead of a unit still out on another booking. Not scanned yet. */
+  others?: { itemId: string; unitId: string; shortCode: string }[];
   /** For the general Scan screen: what to offer next. */
   next?: UnitNext;
   bookingCode?: string;
@@ -309,8 +311,13 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
     ? fill(m.busyBooked, { unit: u.short_code, when, code })
     : fill(m.busyBlocked, { unit: u.short_code, when, what: blockWhy(first.kind as string) });
 
-  // Same item, same place, rentable, not on this booking and free for the whole time.
-  const taken = new Set((rows ?? []).map((r) => r.unit_id));
+  const free = (await freeOnes(db, u, b, new Set((rows ?? []).map((r) => r.unit_id)))).map((x) => x.short_code);
+  const detail = free.length ? fill(free.length === 1 ? m.busyFreeOne : m.busyFreeMany, { units: free.slice(0, 4).join(", ") }) : fill(m.busyNoneFree, { name: unitName(u) });
+  return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
+}
+
+/** Same item, same place, rentable, not on this booking and free for the whole time. `taken`: reserved for those dates. */
+async function freeOnes(db: Db, u: Unit, b: BookingView, taken: Set<string>): Promise<{ id: string; short_code: string }[]> {
   const onBooking = new Set(b.items.map((i) => i.unitId));
   const { data: same } = await db
     .from("units")
@@ -329,9 +336,15 @@ async function busyReply(db: Db, u: Unit, b: BookingView, from: Date, to: Date):
     ? await db.from("booking_items").select("unit_id, bookings!inner (status)").in("unit_id", ids).eq("item_status", "active").eq("bookings.status", "picked_up")
     : { data: [] };
   const out = new Set((outNow ?? []).map((x) => x.unit_id));
-  const free = (same ?? []).filter((x) => !taken.has(x.id) && !onBooking.has(x.id) && !out.has(x.id)).map((x) => x.short_code as string);
-  const detail = free.length ? fill(free.length === 1 ? m.busyFreeOne : m.busyFreeMany, { units: free.slice(0, 4).join(", ") }) : fill(m.busyNoneFree, { name: unitName(u) });
-  return { tone: "bad", result: "busy", title, detail, unit: unitRef(u) };
+  return (same ?? []).filter((x) => !taken.has(x.id) && !onBooking.has(x.id) && !out.has(x.id));
+}
+
+/** The same, for all of a booking's days and the prep time after. */
+async function freeForBooking(db: Db, u: Unit, b: BookingView) {
+  const end = new Date(new Date(b.returnAt).getTime() + (await getBookingSettings()).prepGapHours * 3_600_000);
+  const { data, error } = await db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${b.pickupAt},${end.toISOString()})`);
+  if (error) throw new Error(error.message);
+  return freeOnes(db, u, b, new Set((data ?? []).map((r) => r.unit_id as string)));
 }
 
 /** The booking a unit is still out with, read with the unit itself (so the scan is not slower). */
@@ -378,13 +391,18 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
     if (item) {
       // Still out on another booking: its return was never finished. A warning only, never a stop (owner, 25 Dec 2026).
       const other = outWith(u);
-      const warning = other ? { title: fill(m.stillOut, { unit: u.short_code, code: other }), detail: m.stillOutHint, bookingCode: other } : null;
+      const others = other ? (await freeForBooking(db, u, b)).slice(0, 3).map((x) => ({ itemId: item.id, unitId: x.id, shortCode: x.short_code })) : [];
+      const warning = other
+        ? { title: fill(m.stillOut, { unit: u.short_code, code: other }), detail: `${m.stillOutHint} ${others.length ? m.stillOutFree : fill(m.stillOutNone, { name: ref.name })}`, bookingCode: other, others }
+        : null;
       if (done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id, ...warning }, null);
       if (warning) return reply({ tone: "warn", result: "ok", itemId: item.id, ...warning }, item.id, { stillOutWith: other });
       return reply({ tone: "good", result: "ok", title: `${ref.name} · ${u.short_code}`, itemId: item.id }, item.id);
     }
     // Not this booking's unit. Same model and free for the whole booking: offer a swap.
-    const sameModel = b.items.find((i) => i.productId === u.product_id && !done.some((d) => d.booking_item_id === i.id && d.unit_id === i.unitId));
+    // One not ticked yet comes first; a ticked one can still be changed for the one in staff's hands.
+    const models = b.items.filter((i) => i.productId === u.product_id);
+    const sameModel = models.find((i) => !done.some((d) => d.booking_item_id === i.id && d.unit_id === i.unitId)) ?? models[0];
     if (!sameModel) {
       const needs = [...new Set(b.items.map((i) => i.name))].join(", ");
       return reply({ tone: "bad", result: "wrong_model", title: fill(m.wrongModel, { this: ref.name, needs }) });
@@ -464,15 +482,18 @@ export async function addByScan(me: StaffSession, b: BookingView, input: ScanInp
 }
 
 /** "Use this one instead": the swap still has to pass the database's double-booking check. */
-export async function swapToScanned(me: StaffSession, b: BookingView, itemId: string, unitId: string): Promise<ScanReply> {
+export async function swapToScanned(me: StaffSession, b: BookingView, itemId: string, unitId: string, scanned = true): Promise<ScanReply> {
   const db = createAdminClient();
   const m = t();
   const item = b.items.find((i) => i.id === itemId);
   if (!item || b.status !== "confirmed") return { tone: "bad", result: "swap_failed", title: m.swapFailed };
   const { data: u } = await db.from("units").select(UNIT_SELECT).eq("id", unitId).maybeSingle();
   if (!u || (u as Unit).product_id !== item.productId) return { tone: "bad", result: "swap_failed", title: m.swapFailed };
+  // Chosen from the list, not in staff's hands yet: it must still be free now, and it is scanned next.
+  if (!scanned && !(item.unitId && (await freeForBooking(db, { ...(u as Unit), id: item.unitId }, b)).some((x) => x.id === unitId))) return { tone: "bad", result: "swap_failed", title: fill(m.busy, { unit: (u as Unit).short_code, what: "" }) };
   const { error } = await db.rpc("swap_unit", { p_item: itemId, p_unit: unitId, p_by: me.userId });
   if (error) return { tone: "bad", result: "swap_failed", title: error.message === "unavailable" ? fill(m.busy, { unit: (u as Unit).short_code, what: "" }) : m.swapFailed };
+  if (!scanned) return { tone: "warn", result: "swapped", title: fill(m.swapped, { unit: (u as Unit).short_code }), detail: fill(m.swappedScan, { unit: (u as Unit).short_code }), itemId, unit: unitRef(u as Unit) };
   await save(db, {
     input: { raw: (u as Unit).short_code, method: "typed", clientId: crypto.randomUUID(), scannedAt: new Date().toISOString() },
     me,

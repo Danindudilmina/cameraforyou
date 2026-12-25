@@ -119,6 +119,7 @@ export function PickupWizard(p: PickupProps) {
   const [swap, setSwap] = useState<ScanReply["swap"] | null>(null);
   /** The booking a ticked item is still marked as out with. */
   const [stillOut, setStillOut] = useState<string | null>(null);
+  const [others, setOthers] = useState<NonNullable<ScanReply["others"]>>([]);
   // Gear added at pickup was added by scanning it, so it counts as scanned.
   const itemDone = (i: Item) => (i.unitId ? Boolean(s.scanned[i.id]) || Boolean(i.added) || (p.isOwner && (s.skips[i.id]?.trim().length ?? 0) >= 3) : Boolean(s.ticks[i.id]));
   const onReply = (r: ScanReply, key: string) => {
@@ -126,6 +127,9 @@ export function PickupWizard(p: PickupProps) {
     setShown({ tone: r.tone, title: r.title, detail: r.detail, key });
     setSwap(r.swap ?? null);
     setStillOut(r.itemId ? (r.bookingCode ?? null) : null);
+    setOthers(r.others ?? []);
+    // Changed for another one: that one is ticked when it is scanned.
+    if (r.itemId && r.result === "swapped") setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: false } }));
     if (r.itemId && (r.result === "ok" || r.result === "already")) setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: true } }));
   };
   const queue = useScanQueue(
@@ -157,13 +161,12 @@ export function PickupWizard(p: PickupProps) {
     signal("waiting");
     setShown({ tone: "waiting", title: sc.waiting, detail: raw, key });
   };
-  const applySwap = async () => {
-    if (!swap) return;
+  const applySwap = async (to: { itemId: string; unitId: string }, scanned: boolean) => {
     setBusy(true);
     try {
-      const r = await swapScannedUnit(p.code, swap.itemId, swap.unitId);
+      const r = await swapScannedUnit(p.code, to.itemId, to.unitId, scanned);
       onReply(r, newId());
-      if (r.result === "ok") router.refresh();
+      if (r.result === "ok" || r.result === "swapped") router.refresh();
     } catch {
       setError(c.offline);
     } finally {
@@ -318,10 +321,15 @@ export function PickupWizard(p: PickupProps) {
           <WaitingNote n={queue.pending} />
           <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose>
             {swap && (
-              <Button variant="secondary" className="self-start" loading={busy} onClick={() => void applySwap()}>
+              <Button variant="secondary" className="self-start" loading={busy} onClick={() => void applySwap(swap, true)}>
                 {fill(sc.useInstead, { unit: swap.shortCode })}
               </Button>
             )}
+            {others.map((o) => (
+              <Button key={o.unitId} variant="secondary" className="self-start" disabled={busy} onClick={() => void applySwap(o, false)}>
+                {fill(sc.useInstead, { unit: o.shortCode })}
+              </Button>
+            ))}
             {stillOut && shown?.tone === "warn" && (
               <ButtonLink href={`/admin/bookings/${stillOut}`} variant="secondary" className="self-start">
                 {fill(sc.stillOutOpen, { code: stillOut })}

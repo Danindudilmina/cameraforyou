@@ -65,12 +65,12 @@ export async function scanForBooking(code: string, purpose: "pickup" | "return",
   return bookingScan(me, read[0], purpose, p.data, read[1]);
 }
 
-export async function swapScannedUnit(code: string, itemId: string, unitId: string): Promise<ScanReply> {
+export async function swapScannedUnit(code: string, itemId: string, unitId: string, scanned = true): Promise<ScanReply> {
   const me = await requireStaff(["owner", "staff"]);
   const b = codeOk(code) ? await loadBooking(code) : null;
   if (!b || !z.uuid().safeParse(itemId).success || !z.uuid().safeParse(unitId).success) return bad(getMessages().admin.scan.swapFailed);
-  const r = await swapToScanned(me, b, itemId, unitId);
-  if (r.result === "ok") revalidatePath(`/admin/bookings/${code}`);
+  const r = await swapToScanned(me, b, itemId, unitId, scanned !== false);
+  if (r.result === "ok" || r.result === "swapped") revalidatePath(`/admin/bookings/${code}`);
   return r;
 }
 

@@ -158,6 +158,25 @@ describe("pickup by scanning", () => {
     read.found.unit.booking_items = [{ id: randomUUID(), item_status: "active", inspected_at: null, bookings: { code: "CFY-OTHR", status: "picked_up" } }];
     const r = await scan.bookingScan(me as never, await fresh(), "pickup", i, read);
     expect(r).toMatchObject({ tone: "warn", result: "ok", bookingCode: "CFY-OTHR", itemId: expect.any(String) });
+    // The other one of the same model is free: it can be given instead, and is only ticked once scanned.
+    const to = r.others!.find((x) => x.unitId === A2.id)!;
+    expect(to).toMatchObject({ itemId: r.itemId, shortCode: A2.short_code });
+    expect(await scan.swapToScanned(me as never, await fresh(), to.itemId, to.unitId, false)).toMatchObject({ result: "swapped", itemId: r.itemId });
+    const now = (await fresh()).items.find((x) => x.id === r.itemId)!;
+    expect(now.unitId).toBe(A2.id);
+    expect((await scan.confirmedScans({ code }, "pickup")).some((x) => x.booking_item_id === now.id && x.unit_id === A2.id)).toBe(false);
+    // Ticked, then another of the same model is scanned: offered as a change, not called a wrong model.
+    const j = input(url(A2));
+    expect((await scan.bookingScan(me as never, await fresh(), "pickup", j)).result).toBe("ok");
+    const k = input(url(A));
+    const offer = await scan.bookingScan(me as never, await fresh(), "pickup", k);
+    if (offer.result !== "with_customer") expect(offer).toMatchObject({ result: "swap_possible", swap: { unitId: A.id } });
+    // A unit reserved for someone else at that time is refused.
+    const { data: block } = await db.from("unit_reservations").insert({ unit_id: A.id, kind: "block", period: `[${(await fresh()).pickupAt},${(await fresh()).returnAt})`, reason: "test" }).select("id").single();
+    expect((await scan.swapToScanned(me as never, await fresh(), now.id, A.id, false)).result).toBe("swap_failed");
+    await db.from("unit_reservations").delete().eq("id", block!.id);
+    await db.from("scan_events").delete().in("client_id", [j, k].map((x) => (x as { clientId: string }).clientId));
+    expect((await db.rpc("swap_unit", { p_item: now.id, p_unit: A.id, p_by: me.userId })).error).toBeNull();
     // Sent again after a dropped connection: still ticked, still warned.
     expect(await scan.bookingScan(me as never, await fresh(), "pickup", i, read)).toMatchObject({ tone: "warn", result: "ok", bookingCode: "CFY-OTHR" });
     // Back, or only booked for later: no warning.
