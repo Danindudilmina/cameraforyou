@@ -316,14 +316,16 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
               )}
             </section>
 
-            <WaQueue
-              rows={waRows}
-              customerId={b.customer.id}
-              code={b.code}
-              optedIn={b.customer.whatsappOptIn}
-              phone={b.customer.phone}
-              waiting={!b.customer.isDemo && quickBlock === "notYet"}
-            />
+            <div id="whatsapp" className="scroll-mt-32">
+              <WaQueue
+                rows={waRows}
+                customerId={b.customer.id}
+                code={b.code}
+                optedIn={b.customer.whatsappOptIn}
+                phone={b.customer.phone}
+                waiting={!b.customer.isDemo && quickBlock === "notYet"}
+              />
+            </div>
 
         </div>
         <div className="flex min-w-0 flex-col gap-4 md:gap-5">
