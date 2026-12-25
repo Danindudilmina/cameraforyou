@@ -33,7 +33,7 @@ export type Job = {
 
 /**
  * Rows on admin Today. One stack from the left edge (owner, 25 Dec): what is needed and when, then who, then the gear.
- * Only the buttons are on the right.
+ * The buttons are on the right; on phones they are one row at the bottom of the card.
  */
 export function JobList({ jobs }: { jobs: Job[] }) {
   const a = getMessages().admin.today;
@@ -41,8 +41,8 @@ export function JobList({ jobs }: { jobs: Job[] }) {
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {jobs.map((j) => (
         // The name's link covers the whole row; the buttons sit above it.
-        <li key={j.key} className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-3 hover:bg-hover sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 sm:px-4">
-          <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
+        <li key={j.key} className="relative flex flex-col gap-1.5 px-3 py-3 hover:bg-hover sm:grid sm:items-center sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 sm:px-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {j.tag && (
               <StatusLabel tone={j.tag.tone} Icon={j.tag.Icon} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
                 {j.tag.text}
@@ -55,8 +55,7 @@ export function JobList({ jobs }: { jobs: Job[] }) {
               </StatusLabel>
             )}
           </div>
-          {/* On a phone with large text there is no room side by side: the buttons then drop under the words. */}
-          <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <Link href={`/admin/bookings/${j.code}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 outline-offset-[-2px] after:absolute after:inset-0">
               <span className="min-w-0 font-semibold break-words">{j.name}</span>
               <span className="text-sm text-muted">
@@ -80,13 +79,13 @@ export function JobList({ jobs }: { jobs: Job[] }) {
             ))}
             {j.warn && <span className="text-sm font-medium text-danger">{j.warn}</span>}
           </div>
-          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:col-start-2 sm:row-span-2 sm:row-start-1">
-            <ButtonLink href={j.href} variant="secondary" className="relative z-1 whitespace-nowrap sm:min-w-32">
+          <div className="flex flex-wrap items-center gap-2 max-sm:pt-1.5 sm:col-start-2 sm:flex-nowrap sm:row-span-2 sm:row-start-1">
+            <ButtonLink href={j.href} variant="secondary" className="relative z-1 whitespace-nowrap max-sm:flex-1 sm:min-w-32">
               {j.whatsapp && <WhatsAppIcon className="size-5" />}
               {j.button}
             </ButtonLink>
             {j.phone && (
-              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className="relative z-1 flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover sm:order-first">
+              <a href={`tel:${j.phone}`} aria-label={`${a.call} ${j.name}`} className="relative z-1 order-first flex min-h-11 items-center justify-center gap-2 rounded-card border border-line bg-surface px-3 font-medium hover:bg-hover max-sm:flex-1">
                 <Phone aria-hidden className="size-5" />
                 {a.call}
               </a>
