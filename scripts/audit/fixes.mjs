@@ -79,3 +79,8 @@ await problem(7, async () => {
   r = await paid(); await move(r, 1); b = await bk(r.code); const slip = b.pays.find((p) => p.kind === "advance").id; await st.act("rejectSlip", [r.code, slip, "Not in the bank app"], `/admin/bookings/${r.code}`); b = await bk(r.code);
   ok(7, "If the money never came, nothing goes back", 0, b.pays.filter((p) => p.kind === "refund" && p.status === "pending").length); ok(7, "…and 6,500 is due at pickup", true, (await r.v.get(`/booking/${r.code}?k=${r.k}`)).plain.includes("Rs 6,500"));
 });
+await problem(8, async () => {
+  const [was] = await sql("select value from settings where key='cancellation_by_customer'"); const r = await make({}, "now"); await S.slip(r.v, r.code, r.k); await S.setting("cancellation_by_customer", [{ min_hours_before: 0, refund_percent: 0 }]);
+  const pg = (await r.v.get(`/booking/${r.code}?k=${r.k}`)).text; await r.v.act("cancelBooking", [r.code, r.k], `/booking/${r.code}`); await S.setting("cancellation_by_customer", was.value); const b = await bk(r.code);
+  ok(8, "Rule changed to 'nothing back' after booking: this booking still gets everything back", `refund ${b.rental_fee} pending`, pays(b).split(", ")[1]); ok(8, "…and the page said so before cancelling", true, pg.includes(`Rs ${b.rental_fee.toLocaleString("en-US")}`) && !/will not be refunded/.test(pg));
+});

@@ -10,7 +10,7 @@ import { mineKey, readNumber } from "./mine";
 import { bankPayments, givenBack, notReceived } from "./counter";
 import { sendEmail, ownerEmail } from "@/lib/messages/send";
 import { customerEmails, ownerEmails, refundText, type BookingFacts } from "@/lib/messages/templates";
-import { displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
+import { NO_CANCELLATION_FEE, type CancellationTier, displayPhone, customerRefundPercent, hoursBefore, refundAmount, replyDeadline, windowDeadline } from "./rules";
 import { ownHeldIds } from "./own-hold";
 import { getBookingSettings, getCartLines, quoteCart, type BookingSettings, type Quote } from "./quote";
 import { splitKitTotal } from "@/lib/kits";
@@ -341,6 +341,7 @@ export async function holdGear(
     grace_hours: settings.graceHours,
     late_steps: settings.lateFeeOn ? settings.lateSteps : [],
     cancellation: settings.cancellation,
+    refund_by_us: settings.refundByUs,
   };
   const id = randomUUID();
   const holdUntil = new Date(now.getTime() + settings.checkoutHoldMinutes * 60_000);
@@ -546,16 +547,28 @@ export async function recordSlip(b: BookingView, path: string): Promise<{ ok: bo
 
 export const CUSTOMER_CANCELLABLE: BookingStatus[] = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed"];
 
+/**
+ * The cancellation rule agreed when the booking was made; a later change in Settings is for new
+ * bookings. The switch is different: while the fee is off, everybody gets everything back.
+ */
+export function agreedCancellation(b: Pick<BookingView, "priceSnapshot">, settings: Pick<BookingSettings, "cancellation" | "cancellationFeeOn">): CancellationTier[] {
+  if (settings.cancellationFeeOn === false) return NO_CANCELLATION_FEE;
+  const saved = b.priceSnapshot?.cancellation;
+  return Array.isArray(saved) && saved.length ? (saved as CancellationTier[]) : settings.cancellation;
+}
+
 export function refundIfCancelled(b: BookingView, settings: BookingSettings, now = new Date()) {
   const paid = paidAdvance(b);
-  const percent = settings.cancellationFeeOn === false ? 100 : customerRefundPercent(settings.cancellation, hoursBefore(now, new Date(b.pickupAt)));
+  const percent = customerRefundPercent(agreedCancellation(b, settings), hoursBefore(now, new Date(b.pickupAt)));
   return { paid, percent, amount: refundAmount(paid, percent), slip: Boolean(pendingSlip(b) ?? paidSlip(b)) };
 }
 
-/** What goes back when the shop cancels: the share in Settings, or everything while the cancellation fee is off. */
-export function refundIfWeCancel(b: BookingView, settings: Pick<BookingSettings, "refundByUs">) {
+/** What goes back when the shop cancels: the share agreed when the booking was made, or everything while the cancellation fee is off. */
+export function refundIfWeCancel(b: BookingView, settings: Pick<BookingSettings, "refundByUs"> & Partial<Pick<BookingSettings, "cancellationFeeOn">>) {
   const paid = paidAdvance(b);
-  return { paid, percent: settings.refundByUs, amount: refundAmount(paid, settings.refundByUs) };
+  const saved = b.priceSnapshot?.refund_by_us;
+  const percent = settings.cancellationFeeOn !== false && typeof saved === "number" ? saved : settings.refundByUs;
+  return { paid, percent, amount: refundAmount(paid, percent) };
 }
 
 /**

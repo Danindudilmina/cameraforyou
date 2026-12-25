@@ -18,7 +18,7 @@ import { bookingUrl, shareUrl, siteUrl } from "@/lib/booking/token";
 import { payhereConfig } from "@/lib/payments/payhere";
 import { FileText } from "lucide-react";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
+import { agreedCancellation, pendingSlip, CUSTOMER_CANCELLABLE, canViewBooking, itemLines, loadBooking, paidAdvance, refundIfCancelled, type BookingStatus } from "@/lib/booking/service";
 import { STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
@@ -105,7 +105,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
   const bankReady = Boolean(bank.account_number && bank.account_name && bank.bank);
   const canCancel = CUSTOMER_CANCELLABLE.includes(s) && who !== "staff";
   const refund = refundIfCancelled(b, settings);
-  const sortedTiers = [...settings.cancellation].sort((a, c) => a.min_hours_before - c.min_hours_before);
+  const sortedTiers = [...agreedCancellation(b, settings)].sort((a, c) => a.min_hours_before - c.min_hours_before);
   const noRefundHours = sortedTiers.find((x) => x.refund_percent > 0)?.min_hours_before ?? 0;
   const refundText =
     refund.paid === 0
