@@ -1,0 +1,11 @@
+import { createClient } from "@supabase/supabase-js";
+const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
+const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+const show = (n, r) => console.log(n, r.error ? `ERROR ${r.error.message}` : JSON.stringify(r.data).slice(0, 220));
+show("products+brand", await db.from("products").select("name, daily_price, brands(name), units(id, locations(slug))").eq("is_demo", true).limit(1));
+show("availability", await db.rpc("catalogue_availability", { p_from: "2027-01-10T03:30:00Z", p_to: "2027-01-12T03:30:00Z", p_location: "moratuwa" }));
+show("anon settings (must be empty or refused)", await anon.from("settings").select("key"));
+show("anon bookings", await anon.from("bookings").select("id"));
+show("anon products", await anon.from("products").select("name").limit(1));
+show("anon customers insert", await anon.from("customers").insert({ full_name: "x", phone: "+94700000001" }).select());
+show("storage link", await db.storage.from("slips").createSignedUploadUrl("t/a.pdf"));

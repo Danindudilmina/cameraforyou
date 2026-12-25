@@ -54,16 +54,23 @@ export function readTestEnv() {
   );
 }
 
+const STRAY = [".env", ".env.local", ".env.development", ".env.development.local", ".env.production", ".env.production.local", ".env.test", ".env.test.local"];
+/** Stops when the audit folder holds a keys file that Next.js would read by itself. */
+export function noStrayKeys() {
+  const stray = STRAY.find((f) => existsSync(fileURLToPath(new URL(`../../${f}`, import.meta.url))));
+  if (!stray) return;
+  console.error(`STOPPED: ${stray} must not be in the audit folder. Nothing was run.`);
+  process.exit(2);
+}
+
 /** The test keys, or the program stops here. */
 export function testEnv() {
   const env = readTestEnv();
   const problem = env ? problemWith(env) : "the test keys have not been entered yet.";
   // The audit folder must never hold the live keys, because Next.js would read them by itself.
-  const stray = [".env", ".env.local", ".env.development", ".env.development.local", ".env.production", ".env.production.local", ".env.test", ".env.test.local"].find((f) =>
-    existsSync(fileURLToPath(new URL(`../../${f}`, import.meta.url))),
-  );
-  if (problem || stray) {
-    console.error(`STOPPED: ${problem ?? `${stray} must not be in the audit folder.`} Nothing was run.`);
+  noStrayKeys();
+  if (problem) {
+    console.error(`STOPPED: ${problem} Nothing was run.`);
     process.exit(2);
   }
   return env;
