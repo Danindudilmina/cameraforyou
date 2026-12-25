@@ -2,6 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { business } from "@/config/business";
 import { formatDayTime, formatRs } from "@/lib/format";
+import { outline, scriptRuns } from "./script-font";
 
 /*
  * The rental agreement PDF signed at pickup (spec 11). Built on the server from the booking,
@@ -30,13 +31,34 @@ const INK = rgb(0x14 / 255, 0x14 / 255, 0x14 / 255);
 const MUTED = rgb(0x5c / 255, 0x56 / 255, 0x5a / 255);
 const DANGER = rgb(0xb3 / 255, 0x26 / 255, 0x1e / 255);
 
-/** Standard PDF fonts only know Western characters: replace anything else so nothing breaks. */
+/** Standard PDF fonts only know Western characters. Sinhala and Tamil are drawn on their own (script-font.ts); anything else is replaced so nothing breaks. */
 const safe = (s: string) =>
   s
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/→/g, "->")
-    .replace(/[^\x20-\x7E -ÿ–—•·×]/g, "?");
+    .replace(/[^\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2022\n\u0D80-\u0DFF\u0B80-\u0BFF\u200C\u200D]/g, "?");
+
+const latin = (s: string) => s.replace(/[\u200C\u200D]/g, "");
+
+/** Width of a line, whatever scripts are in it. */
+function widthOf(text: string, f: PDFFont, size: number): number {
+  return scriptRuns(text).reduce((n, r) => n + (r.script ? outline(r.text, r.script, size).width : f.widthOfTextAtSize(latin(r.text), size)), 0);
+}
+
+function draw(page: PDFPage, text: string, o: { x: number; y: number; size: number; font: PDFFont; color: ReturnType<typeof rgb> }) {
+  let x = o.x;
+  for (const r of scriptRuns(text)) {
+    if (!r.script) {
+      page.drawText(latin(r.text), { ...o, x });
+      x += o.font.widthOfTextAtSize(latin(r.text), o.size);
+      continue;
+    }
+    const w = outline(r.text, r.script, o.size);
+    for (const p of w.paths) page.drawSvgPath(p.d, { x: x + p.x, y: o.y + p.y, scale: w.scale, color: o.color });
+    x += w.width;
+  }
+}
 
 class Writer {
   page!: PDFPage;
@@ -61,7 +83,7 @@ class Writer {
       let line = "";
       for (const word of para.split(/\s+/)) {
         const next = line ? `${line} ${word}` : word;
-        if (f.widthOfTextAtSize(next, size) > width && line) {
+        if (widthOf(next, f, size) > width && line) {
           out.push(line);
           line = word;
         } else line = next;
@@ -75,7 +97,7 @@ class Writer {
     const f = o.bold ? this.bold : this.font;
     for (const l of this.wrap(text, size, o.width ?? 495, f)) {
       this.ensure(size + 4);
-      this.page.drawText(l, { x: o.x ?? 50, y: this.y, size, font: f, color: o.color ?? INK });
+      draw(this.page, l, { x: o.x ?? 50, y: this.y, size, font: f, color: o.color ?? INK });
       this.y -= size + 4;
     }
     this.y -= o.gap ?? 0;
@@ -83,9 +105,9 @@ class Writer {
   row(left: string, right: string, boldRow = false) {
     this.ensure(16);
     const f = boldRow ? this.bold : this.font;
-    this.page.drawText(safe(left), { x: 50, y: this.y, size: 10, font: f, color: INK });
+    draw(this.page, safe(left), { x: 50, y: this.y, size: 10, font: f, color: INK });
     const r = safe(right);
-    this.page.drawText(r, { x: 545 - f.widthOfTextAtSize(r, 10), y: this.y, size: 10, font: f, color: INK });
+    draw(this.page, r, { x: 545 - widthOf(r, f, 10), y: this.y, size: 10, font: f, color: INK });
     this.y -= 15;
   }
   rule() {
