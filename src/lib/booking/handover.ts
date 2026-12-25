@@ -16,6 +16,7 @@ import { agreedLateRule, lateFee, moneyState, settleDeposit, type Charge, type L
 import { buildAgreementPdf } from "./agreement";
 import { confirmedScans } from "@/lib/scan/service";
 import { freeAlertsSoon } from "@/lib/alerts";
+import { alreadyThere, stableId } from "@/lib/stable-id";
 
 /*
  * Pickup and return (spec 11). The browser sends what was ticked, photographed and signed;
@@ -77,6 +78,13 @@ export async function notGivenAtPickup(code: string): Promise<Record<string, str
 
 async function audit(actor: string, action: string, code: string, details: Record<string, unknown>) {
   await createAdminClient().from("audit_log").insert({ actor_id: actor, action, entity: "bookings", entity_id: code, details });
+}
+
+/** Marks a handover as completed. True for one caller only, however many finish it at the same moment. */
+async function claimHandover(id: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().from("handovers").update({ completed_at: new Date().toISOString() }).eq("id", id).is("completed_at", null).select("id");
+  // No answer from the database: better the agreement twice than never.
+  return Boolean(error) || Boolean(data?.length);
 }
 
 export async function completePickup(b: BookingView, me: StaffSession, raw: unknown): Promise<Done> {
@@ -141,12 +149,16 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     depositDue > 0 && { kind: "deposit_in", method: v.depositMethod, amount: depositDue, note: "Deposit at pickup" },
   ].filter(Boolean) as { kind: string; method: string; amount: number; note: string }[];
   if (lines.length) {
-    const { error } = await db.from("payments").insert(lines.map((l) => ({ ...l, slip_path: l.method === "bank_transfer" ? v.slipPath : null, booking_id: b.id, customer_id: b.customer.id, status: "confirmed", reference: b.code, recorded_by: me.userId })));
-    if (error) return { ok: false, error: error.message };
+    // Two staff finishing at the same moment work from the same payments, so they get the same ids:
+    // the database keeps the first and refuses the second.
+    const { error } = await db.from("payments").insert(lines.map((l) => ({ id: stableId(b.id, "pickup", l.kind, b.payments.length), ...l, slip_path: l.method === "bank_transfer" ? v.slipPath : null, booking_id: b.id, customer_id: b.customer.id, status: "confirmed", reference: b.code, recorded_by: me.userId })));
+    if (error && !alreadyThere(error)) return { ok: false, error: error.message };
   }
 
   const { error: me2 } = await db.rpc("move_booking", { p_booking: b.id, p_to: "picked_up", p_by: me.userId, p_reason: "Picked up" });
   if (me2) return { ok: false, error: me2.message };
+  // Only the one who completes the handover writes the agreement and sends the email.
+  if (!(await claimHandover(h.id))) return { ok: true };
   await audit(me.userId, "handover.pickup", b.code, { balance: due.balance, deposit: depositDue, photos: v.photos.length, skippedScans: skips, notGiven });
   // Staff saw the original NIC or passport: next time the shorter minimum notice applies.
   if (b.customer.verification !== "verified") await db.from("customers").update({ verification: "verified", verified_at: new Date().toISOString() }).eq("id", b.customer.id);
@@ -182,7 +194,7 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     });
     const path = `${b.id}/agreement.pdf`;
     await db.storage.from("agreements").upload(path, pdf, { contentType: "application/pdf", upsert: true });
-    await db.from("handovers").update({ agreement_pdf_path: path, completed_at: new Date().toISOString() }).eq("id", h.id);
+    await db.from("handovers").update({ agreement_pdf_path: path }).eq("id", h.id);
     await sendEmail({
       ...customerEmails.pickedUp(facts(b), { deposit: depositText(depositTarget) }),
       template: "picked_up",
@@ -193,7 +205,6 @@ export async function completePickup(b: BookingView, me: StaffSession, raw: unkn
     });
   } catch (e) {
     console.error("Agreement PDF failed:", e);
-    await db.from("handovers").update({ completed_at: new Date().toISOString() }).eq("id", h.id);
   }
   return { ok: true };
 }

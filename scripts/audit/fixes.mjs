@@ -42,3 +42,11 @@ await problem(3, async () => {
   const s = await paid(); await Promise.all([s.v.act("cancelBooking", [s.code, s.k], `/booking/${s.code}`), own.act("cancelByUs", [s.code, "The gear needs repair"], `/admin/bookings/${s.code}`)]); b = await bk(s.code);
   ok(3, "Customer and shop cancel at the same moment: one refund", `cancelled advance ${b.rental_fee} confirmed, refund ${b.rental_fee} pending`, `${b.status} ${pays(b)}`);
 });
+await problem(4, async () => {
+  const twice = async (r) => { await S.started(r.code); await S.scanAll(st, r.code, "pickup"); const [x, y] = [await S.pickupInput(st, r.code), await S.pickupInput(own, r.code)]; const p = `/admin/bookings/${r.code}/pickup`; return (await Promise.all([st.act("finishPickup", [r.code, x], p), own.act("finishPickup", [r.code, y], p), st.act("finishPickup", [r.code, x], p)])).map((z) => z.value?.ok); };
+  const r = await make({ whatsapp: true }), said = await twice(r); let b = await bk(r.code);
+  ok(4, "Two staff finish the same pickup at once: rental taken once", `picked_up balance ${b.rental_fee} confirmed`, `${b.status} ${pays(b)}`); ok(4, "Both are told it worked", "true,true,true", said);
+  ok(4, "The agreement is emailed once", 1, mails(b, "picked_up")); ok(4, "The agreement can be opened", "200", (await r.v.get(`/booking/${r.code}/agreement?k=${r.k}`)).status);
+  const s = await make({ whatsapp: true }, "now"); await S.slip(s.v, s.code, s.k); await twice(s); b = await bk(s.code);
+  ok(4, "The same when nothing is left to pay: one payment, one agreement email", `picked_up advance ${b.rental_fee} confirmed 1`, `${b.status} ${pays(b)} ${mails(b, "picked_up")}`);
+});
