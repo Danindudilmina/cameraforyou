@@ -1,5 +1,7 @@
 import "server-only";
+import { getMessages } from "@/i18n";
 import { one } from "@/lib/cn";
+import { lateBy } from "@/lib/late";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readMine, readNumber } from "./mine";
 import { getBookingSettings } from "./quote";
@@ -8,7 +10,7 @@ import { statusKind, type StatusKind } from "./status-look";
 import { tokenMatches } from "./token";
 
 /** `k` null: this device has no key for it; the number entered here opens it. */
-export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind };
+export type MyBooking = { code: string; k: string | null; status: BookingStatus; pickupAt: string; returnAt: string; place: string; rentalFee: number; items: string[]; kind: StatusKind; /** "3 hours late", only when overdue. */ late?: string };
 
 /** Nothing more will happen with these: listed under "Past bookings". */
 const PAST: BookingStatus[] = ["closed", "cancelled", "expired", "rejected", "no_show"];
@@ -42,6 +44,7 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
     .filter((b) => b.k || ofNumber.has(b.code))
     .filter((b) => b.status !== "expired" || (b.booking_events ?? []).some((e) => e.to_status !== "held" && e.to_status !== "expired"))
     .map((b) => {
+      const kind = statusKind(b.status as BookingStatus, b.return_at as string, graceHours, now);
       const counts = new Map<string, number>();
       for (const i of b.booking_items ?? []) {
         const name = one(i.products)?.name;
@@ -51,7 +54,8 @@ export async function myBookings(): Promise<{ current: MyBooking[]; past: MyBook
         code: b.code as string,
         k: b.k,
         status: b.status as BookingStatus,
-        kind: statusKind(b.status as BookingStatus, b.return_at as string, graceHours, now),
+        kind,
+        late: kind === "overdue" ? lateBy(new Date(b.return_at as string), now, getMessages().admin.today.late) : undefined,
         pickupAt: b.pickup_at as string,
         returnAt: b.return_at as string,
         place: one(b.locations)?.name ?? "",
