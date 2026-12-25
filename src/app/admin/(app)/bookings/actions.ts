@@ -8,7 +8,7 @@ import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { windowDeadline } from "@/lib/booking/rules";
 import { bankPayments, moneyState } from "@/lib/booking/counter";
-import { facts, loadBooking, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
+import { cancelAndRefund, facts, loadBooking, partText, refundIfWeCancel, pendingSlip } from "@/lib/booking/service";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails, refundText } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -186,22 +186,10 @@ export async function cancelByUs(code: string, why: string): Promise<Result> {
   const b = await loadBooking(code);
   if (!b || !["awaiting_review", "awaiting_payment", "payment_review", "confirmed"].includes(b.status)) return { ok: false, error: "This booking can't be cancelled now." };
   const { paid, percent, amount } = refundIfWeCancel(b, await getBookingSettings());
-  const { error } = await move(b.id, "cancelled", me.userId, r.data);
-  if (error) return { ok: false, error: error.message };
-  freeAlertsSoon(b.items.map((i) => i.productId));
-  if (amount > 0) {
-    await createAdminClient().from("payments").insert({
-      booking_id: b.id,
-      customer_id: b.customer.id,
-      kind: "refund",
-      method: "bank_transfer",
-      amount,
-      status: "pending",
-      reference: b.code,
-      note: percent === 100 ? "Cancelled by us: full refund" : `Cancelled by us: ${percent}% of ${formatRs(paid)}`,
-      recorded_by: me.userId,
-    });
-  }
+  const note = percent === 100 ? "Cancelled by us: full refund" : `Cancelled by us: ${percent}% of ${formatRs(paid)}`;
+  const { error, first } = await cancelAndRefund(b, { userId: me.userId, reason: r.data }, { amount, note, recordedBy: me.userId });
+  if (error) return { ok: false, error };
+  if (!first) return done(code);
   await audit(me.userId, "booking.cancel_by_us", code, { reason: r.data, refund: amount });
   await sendEmail({
     ...customerEmails.cancelled(facts(b), { refund: amount, refundText: `${/[.!?]$/.test(r.data) ? r.data : `${r.data}.`} ${refundText(amount ? formatRs(amount) : null)}` }),

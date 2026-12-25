@@ -555,26 +555,40 @@ export function refundIfWeCancel(b: BookingView, settings: Pick<BookingSettings,
   return { paid, percent: settings.refundByUs, amount: refundAmount(paid, settings.refundByUs) };
 }
 
+/**
+ * Cancels a booking and records what goes back, once: whoever cancels (two tabs, the customer and
+ * the shop at the same moment), the refund has the same id, so the database keeps one.
+ * `first` is false for the one whose refund was already there: they send no emails.
+ */
+export async function cancelAndRefund(b: BookingView, by: { userId: string | null; reason: string }, refund: { amount: number; note: string; recordedBy?: string }): Promise<{ error?: string; first: boolean }> {
+  const db = createAdminClient();
+  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "cancelled", p_by: by.userId, p_reason: by.reason });
+  if (error) return { error: error.message, first: false };
+  freeAlertsSoon(b.items.map((i) => i.productId));
+  if (refund.amount <= 0) return { first: true };
+  // Money owed back: a pending refund the owner confirms once it is sent.
+  const { error: re } = await db.from("payments").insert({
+    id: stableId(b.id, "refund", "cancelled"),
+    booking_id: b.id,
+    customer_id: b.customer.id,
+    kind: "refund",
+    method: "bank_transfer",
+    amount: refund.amount,
+    status: "pending",
+    reference: b.code,
+    note: refund.note,
+    recorded_by: refund.recordedBy ?? null,
+  });
+  if (re && !alreadyThere(re)) return { error: re.message, first: false };
+  return { first: !re };
+}
+
 export async function cancelByCustomer(b: BookingView, settings: BookingSettings): Promise<{ ok: boolean; refund: number }> {
   if (!CUSTOMER_CANCELLABLE.includes(b.status)) return { ok: false, refund: 0 };
   const r = refundIfCancelled(b, settings);
-  const db = createAdminClient();
-  const { error } = await db.rpc("move_booking", { p_booking: b.id, p_to: "cancelled", p_by: b.customer.authUserId, p_reason: "Cancelled by customer" });
-  if (error) return { ok: false, refund: 0 };
-  freeAlertsSoon(b.items.map((i) => i.productId));
-  if (r.amount > 0) {
-    // Money owed back: a pending refund the owner confirms once it is sent.
-    await db.from("payments").insert({
-      booking_id: b.id,
-      customer_id: b.customer.id,
-      kind: "refund",
-      method: "bank_transfer",
-      amount: r.amount,
-      status: "pending",
-      reference: b.code,
-      note: `Customer cancelled: ${r.percent}% of ${formatRs(r.paid)} advance`,
-    });
-  }
+  const done = await cancelAndRefund(b, { userId: b.customer.authUserId, reason: "Cancelled by customer" }, { amount: r.amount, note: `Customer cancelled: ${r.percent}% of ${formatRs(r.paid)} advance` });
+  if (done.error) return { ok: false, refund: 0 };
+  if (!done.first) return { ok: true, refund: r.amount };
   const f = facts(b);
   const refundStr = r.amount > 0 ? formatRs(r.amount) : null;
   await Promise.all([

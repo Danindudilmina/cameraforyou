@@ -35,3 +35,10 @@ await problem(2, async () => {
   ok(2, "Every tab is told it worked", "true,true,true", said); ok(2, "One 'booked' email", 1, mails(b, "slip_received"));
   ok(2, "Sent again a moment later from the other tab: still fine, still one payment", "true 1", `${await send(two)} ${(await bk(r.code)).pays.length}`);
 });
+await problem(3, async () => {
+  const paid = async () => { const r = await make({}, "now"); await S.slip(r.v, r.code, r.k); return r; };
+  const r = await paid(), go = () => r.v.act("cancelBooking", [r.code, r.k], `/booking/${r.code}`); await Promise.all([go(), go(), go()]); let b = await bk(r.code);
+  ok(3, "Cancelled three times at once: one refund", `cancelled advance ${b.rental_fee} confirmed, refund ${b.rental_fee} pending`, `${b.status} ${pays(b)}`); ok(3, "One 'cancelled' email", 1, mails(b, "cancelled"));
+  const s = await paid(); await Promise.all([s.v.act("cancelBooking", [s.code, s.k], `/booking/${s.code}`), own.act("cancelByUs", [s.code, "The gear needs repair"], `/admin/bookings/${s.code}`)]); b = await bk(s.code);
+  ok(3, "Customer and shop cancel at the same moment: one refund", `cancelled advance ${b.rental_fee} confirmed, refund ${b.rental_fee} pending`, `${b.status} ${pays(b)}`);
+});
