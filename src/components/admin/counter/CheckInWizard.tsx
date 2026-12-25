@@ -46,6 +46,8 @@ type State = {
   box: Record<string, boolean>;
   lost: Record<string, { on: boolean; reason: string }>;
   time: { on: boolean; at: string; reason: string };
+  /** The customer takes other gear instead: New booking opens after Finish return. */
+  another?: boolean;
 };
 
 const steps = (hasDeposit: boolean) => ["checkIn", "photos", "charges", hasDeposit ? "deposit" : "payment", "units"];
@@ -131,8 +133,9 @@ export function CheckInWizard(p: CheckInProps) {
       });
       if (!r.ok) return setError(r.error);
       clearState(key);
+      // Another gear: the customer is waiting for it, so that first; checking this gear stays on Today.
       // Everything back: go on to checking the gear. Part return: back to the booking.
-      router.replace(missing.length ? `/admin/bookings/${p.code}?done=part` : `/admin/bookings/${p.code}/return`);
+      router.replace(s.another && backNow.length ? `/admin/bookings/new?for=${p.code}` : missing.length ? `/admin/bookings/${p.code}?done=part` : `/admin/bookings/${p.code}/return`);
       router.refresh();
     } catch {
       setError(c.offline);
@@ -149,7 +152,7 @@ export function CheckInWizard(p: CheckInProps) {
       current={0}
       back={null}
       next={() => void finish()}
-      nextLabel={missing.length && missing.length < out.length ? fill(sc.finishPart, { n: missing.length }) : c.finishReturn}
+      nextLabel={missing.length && missing.length < out.length ? fill(sc.finishPart, { n: missing.length }) : s.another ? sc.finishAnother : c.finishReturn}
       busy={busy}
       error={error}
       note={fill(sc.backOf, { n: backCount, total: p.items.length })}
@@ -230,6 +233,11 @@ export function CheckInWizard(p: CheckInProps) {
               <ReasonField label={sc.timeReason} reasons={t.reasons.returnTime} value={s.time.reason} onChange={(reason) => set({ time: { ...s.time, reason } })} />
             </div>
           )}
+        </section>
+
+        <section className="flex flex-col rounded-card border border-line bg-surface p-4">
+          <Checkbox label={sc.another} checked={Boolean(s.another)} onChange={(e) => set({ another: e.currentTarget.checked })} />
+          <p className="text-sm text-muted">{sc.anotherHint}</p>
         </section>
       </div>
     </WizardFrame>
