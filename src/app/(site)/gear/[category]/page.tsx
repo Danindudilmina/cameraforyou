@@ -18,7 +18,13 @@ export async function generateMetadata({ params }: PageProps<"/gear/[category]">
 
 export default function CategoryPage({ params, searchParams }: PageProps<"/gear/[category]">) {
   return (
-    <Suspense fallback={<GearGridSkeleton count={4} />}>
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-content px-4 pt-4 pb-10 sm:px-6 md:pt-8">
+          <GearGridSkeleton count={4} />
+        </div>
+      }
+    >
       <Category params={params} searchParams={searchParams} />
     </Suspense>
   );

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, ChevronRight, RotateCcw } from "lucide-react";
 import { bookAgain } from "@/app/(site)/account/actions";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { business } from "@/config/business";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import type { MyBooking } from "@/lib/booking/my-bookings";
@@ -63,7 +64,7 @@ function Action({ b, wide }: { b: MyBooking; wide: boolean }) {
     </span>
   );
   if (b.kind === "overdue") return say(p.returnNow, [!!b.lateFee && fill(p.lateFee, { amount: formatRs(b.lateFee) }), !!b.toPay && fill(p.rentalToPay, { amount: formatRs(b.toPay) })]);
-  if (b.kind === "missed") return say(p.callUs, [p.newTime]);
+  if (b.kind === "missed") return say(fill(p.callUs, { phone: business.phoneDisplay }), [p.newTime]);
   if (!b.toPay || !when) {
     const paid = b.toPay === 0;
     return (

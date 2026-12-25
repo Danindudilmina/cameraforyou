@@ -12,7 +12,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { DateBar } from "@/components/site/DateBar";
-import { GearGridSkeleton, nextFreeLabel, productHref } from "@/components/site/GearGrid";
+import { nextFreeLabel, productHref } from "@/components/site/GearGrid";
 import { AddButton, CartQty, SwapButton } from "@/components/site/CartControls";
 import { ProductDatesButton } from "@/components/site/ProductDateActions";
 import { getFeatures } from "@/lib/features";
@@ -21,6 +21,7 @@ import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
 import { CouponBox } from "@/components/site/CouponBox";
 import { MyBookings } from "@/components/site/MyBookings";
+import { BookingsSkeleton } from "@/components/site/BookingsSkeleton";
 import { myBookings, type MyBooking } from "@/lib/booking/my-bookings";
 import { quoteBreakdown } from "@/lib/booking/breakdown";
 
@@ -28,7 +29,7 @@ export const metadata: Metadata = { title: getMessages().cart.title, robots: { i
 
 export default function CartPage() {
   return (
-    <Suspense fallback={<GearGridSkeleton count={2} />}>
+    <Suspense fallback={<BookingsSkeleton />}>
       <Cart />
     </Suspense>
   );
