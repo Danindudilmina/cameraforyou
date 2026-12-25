@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { loadBooking } from "@/lib/booking/service";
 import { givenInBox, notGivenAtPickup, returnQuote } from "@/lib/booking/handover";
+import { agreedLateHours } from "@/lib/booking/counter";
 import { handoverMoney } from "@/lib/booking/handover-money";
 import { formatDayTime } from "@/lib/format";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
@@ -40,7 +41,7 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
     return (
       <CheckInWizard
         code={b.code}
-        due={{ at: b.returnAt, graceHours: b.priceSnapshot.grace_hours ?? graceHours, daily: b.items.reduce((n, i) => n + i.dailyPrice, 0) }}
+        due={{ at: b.returnAt, graceHours: b.priceSnapshot.grace_hours ?? graceHours, lateHours: agreedLateHours(b.priceSnapshot), daily: b.items.reduce((n, i) => n + i.dailyPrice, 0) }}
         items={b.items.filter((i) => i.itemStatus !== "missing").map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: given[i.id] ?? i.inBox, backAt: i.itemStatus === "returned" ? i.returnedAt : null }))}
         scanned={b.items
           .filter((i) => i.itemStatus === "active")

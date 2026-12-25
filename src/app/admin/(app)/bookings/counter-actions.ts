@@ -11,6 +11,7 @@ import { facts, loadBooking } from "@/lib/booking/service";
 import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent, type UploadTarget } from "@/lib/booking/handover";
 import { clashFor, priceForDates } from "@/lib/booking/changes";
 import { moneyState } from "@/lib/booking/counter";
+import { staffDiscount } from "@/lib/booking/breakdown";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -22,6 +23,9 @@ import { addableGear, addGearBeforePickup, removePickupItem, type AddableResult 
  */
 
 export type Result = { ok: true } | { ok: false; error: string };
+
+/** While the price can still change: the same as on the booking page. */
+const DISCOUNT_STATUSES = ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"];
 
 const codeOk = (c: string) => /^CFY-[A-Z2-9]{4,6}$/.test(c);
 
@@ -167,6 +171,28 @@ export async function addDiscount(code: string, amount: number, why: string): Pr
     .eq("rental_fee", b.rentalFee);
   if (error) return { ok: false, error: error.message };
   await audit(me.userId, "booking.discount", code, { amount, reason: why.trim(), feeBefore: b.rentalFee });
+  refresh(code);
+  return { ok: true };
+}
+
+/** Takes off the discount staff added; a long-rental discount or coupon stays. */
+export async function removeDiscount(code: string): Promise<Result> {
+  const me = await requireStaff(["owner"]);
+  const b = codeOk(code) ? await loadBooking(code) : null;
+  if (!b) return { ok: false, error: "Booking not found." };
+  const amount = staffDiscount(b);
+  if (amount <= 0 || !DISCOUNT_STATUSES.includes(b.status)) return { ok: false, error: "There is no discount to remove." };
+  const left = b.discount - amount;
+  // Only if nothing changed meanwhile (two taps, or someone else editing).
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .update({ rental_fee: b.rentalFee + amount, discount_amount: left, discount_reason: left > 0 ? "Long-rental discount" : null })
+    .eq("id", b.id)
+    .eq("rental_fee", b.rentalFee)
+    .eq("discount_amount", b.discount)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: error?.message ?? "This booking just changed. Refresh and try again." };
+  await audit(me.userId, "booking.discount_remove", code, { amount, reason: b.discountReason, feeBefore: b.rentalFee });
   refresh(code);
   return { ok: true };
 }

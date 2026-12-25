@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { afterDialogClosed } from "@/components/ui/useModalDialog";
 import { useMessages } from "@/i18n/client";
 import { addDays, type DateKey } from "@/lib/dates";
 import { colomboDateKey } from "@/lib/format";
@@ -13,7 +14,7 @@ import { useChosenDates, useChosenPlaceSlug, writeChosenDates, writeChosenPlace 
 // The calendar is only loaded when the sheet is opened (speed budget, spec 3A).
 const DateSheet = dynamic(() => import("@/components/booking/DateSheet"), { ssr: false });
 
-type OpenOptions = { productName?: string; busyDays?: { day: string; reason: "booked" | "maintenance" }[] };
+type OpenOptions = { productName?: string; busyDays?: { day: string; reason: "booked" | "maintenance" }[]; /** The button shows the gear that is free on the dates (home page). */ thenGear?: boolean };
 
 type Ctx = {
   dates: ChosenDates | null;
@@ -72,10 +73,12 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
     startTransition(() => router.refresh());
   }, [router]);
 
-  const apply = (d: ChosenDates | null, placeSlug?: string) => {
+  const apply = (d: ChosenDates | null, placeSlug?: string, thenGear = false) => {
     if (placeSlug) writeChosenPlace(placeSlug);
     writeChosenDates(d);
-    startTransition(() => router.refresh());
+    // The closing sheet takes one step back in the history: going on before that would be undone.
+    if (thenGear) afterDialogClosed(() => startTransition(() => router.push("/gear")));
+    else startTransition(() => router.refresh());
   };
 
   const value: Ctx = {
@@ -86,8 +89,10 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
     graceHours,
     updating,
     openDates: (opts) => {
-      setSheet(opts ?? {});
-      setMounted(opts ?? {});
+      // On the home page the next step is always the gear list (owner, 25 Dec 2026).
+      const o = { thenGear: !opts?.productName && location.pathname === "/", ...opts };
+      setSheet(o);
+      setMounted(o);
     },
     clearDates: () => apply(null),
   };
@@ -102,7 +107,7 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
           onClose={() => setSheet(null)}
           onConfirm={(d, placeSlug) => {
             setSheet(null);
-            apply(d, placeSlug);
+            apply(d, placeSlug, mounted.thenGear);
           }}
           initial={dates ?? undefined}
           places={places}
@@ -112,6 +117,7 @@ export function DatesProvider({ rules: shopRules, rulesByPlace = {}, graceHours,
           hoursFor={hoursFor}
           unavailableDays={mounted.busyDays ? new Set(mounted.busyDays.map((b) => b.day)) : undefined}
           productName={mounted.productName}
+          confirmLabel={mounted.thenGear ? t.home.seeGear : undefined}
           graceHours={graceHours}
           validate={(d, slug) => {
             const problem = checkDates(d, rulesFor(slug));

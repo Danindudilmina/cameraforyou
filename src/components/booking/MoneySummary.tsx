@@ -15,6 +15,7 @@ function breakdownLines(b: Breakdown, total: boolean): PriceLine[] {
     amount: l.total,
   }));
   if (b.longRental > 0) lines.push({ label: t.cart.discount, amount: -b.longRental });
+  if (b.staff > 0) lines.push({ label: t.cart.staffDiscount, amount: -b.staff });
   if (b.coupon && b.coupon.amount > 0) lines.push({ label: fill(t.cart.coupon, { code: b.coupon.code }), amount: -b.coupon.amount });
   if (total && lines.length > 1) lines.push({ label: t.cart.total, amount: b.rentalFee, kind: "total" });
   return lines;
@@ -34,6 +35,7 @@ export function MoneySummary({
   days,
   rentalFee,
   discount,
+  staffDiscount = 0,
   advance,
   advancePercent,
   depositTotal,
@@ -47,6 +49,8 @@ export function MoneySummary({
   days: number;
   rentalFee: number;
   discount: number;
+  /** The part of `discount` staff added. */
+  staffDiscount?: number;
   advance: number;
   advancePercent: number;
   depositTotal: number;
@@ -98,7 +102,8 @@ export function MoneySummary({
   return (
     <div className={className}>
       <PriceLines lines={[...rentalLines, ...(tail.length && tail[0] !== "divider" ? ["divider" as const] : []), ...tail]} />
-      {discount > 0 && !breakdown && <p className="mt-2 text-sm text-muted">{t.cart.discount}: {formatRs(discount)} off</p>}
+      {discount - staffDiscount > 0 && !breakdown && <p className="mt-2 text-sm text-muted">{t.cart.discount}: {formatRs(discount - staffDiscount)} off</p>}
+      {staffDiscount > 0 && !breakdown && <p className="mt-2 text-sm text-muted">{t.cart.staffDiscount}: {formatRs(staffDiscount)} off</p>}
     </div>
   );
 }

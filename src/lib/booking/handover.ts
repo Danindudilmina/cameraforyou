@@ -12,7 +12,7 @@ import { getFeatures } from "@/lib/features";
 import { displayPhone } from "./rules";
 import { getBookingSettings } from "./quote";
 import { facts, type BookingView } from "./service";
-import { lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
+import { agreedLateHours, lateFee, moneyState, settleDeposit, type Charge, type LedgerLine } from "./counter";
 import { buildAgreementPdf } from "./agreement";
 import { confirmedScans } from "@/lib/scan/service";
 import { freeAlertsSoon } from "@/lib/alerts";
@@ -213,7 +213,7 @@ export async function returnQuote(b: BookingView, at = returnMoment(b)) {
   const settings = await getBookingSettings();
   const grace = typeof b.priceSnapshot.grace_hours === "number" ? b.priceSnapshot.grace_hours : settings.graceHours;
   const daily = b.items.reduce((n, i) => n + i.dailyPrice, 0);
-  const late = lateFee(new Date(b.returnAt), at, grace, daily);
+  const late = lateFee(new Date(b.returnAt), at, grace, daily, agreedLateHours(b.priceSnapshot));
   const m = moneyState(b.rentalFee, ledger(b));
   return { late, rentalOwed: m.rentalOwed, depositHeld: m.depositHeld, grace };
 }

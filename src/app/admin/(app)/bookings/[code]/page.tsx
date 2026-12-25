@@ -12,12 +12,12 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
+import { agreedLateHours, bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
 import { lateBy } from "@/lib/late";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
 import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
 import { loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
-import { bookingBreakdown } from "@/lib/booking/breakdown";
+import { bookingBreakdown, staffDiscount } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
 import { waChoices } from "@/lib/admin/whatsapp";
 import { stillNeeded, waCleanBody, waGuard, waLink } from "@/lib/messages/whatsapp";
@@ -32,6 +32,7 @@ import { BookingDecisions, CancelByUs } from "@/components/admin/BookingDecision
 import {
   DatesForm,
   DiscountForm,
+  RemoveDiscount,
   ExtensionDecision,
   MoneySentButton,
   NoShowButton,
@@ -150,6 +151,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
 
   const over = ["expired", "rejected", "cancelled", "no_show"].includes(b.status);
   const money = moneyState(b.rentalFee, b.payments);
+  const staffOff = staffDiscount(b);
   const owedBack = b.payments.filter((p) => p.status === "pending" && (p.kind === "refund" || p.kind === "deposit_out"));
   // Quick messages are staff replies: no sending-hours rule, but never to demo numbers or someone who hasn't written to us.
   const quickBlock = guard.block(b.customer.phone, { demo: b.customer.isDemo });
@@ -196,7 +198,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           : null;
   // Part return: some gear is back, some still with the customer.
   // Late gear: what the fee is by now, the same sum as at the return.
-  const late = b.status === "picked_up" ? lateFee(new Date(b.returnAt), now, b.priceSnapshot.grace_hours ?? settings.graceHours, b.items.reduce((n, i) => n + i.dailyPrice, 0)) : null;
+  const late = b.status === "picked_up" ? lateFee(new Date(b.returnAt), now, b.priceSnapshot.grace_hours ?? settings.graceHours, b.items.reduce((n, i) => n + i.dailyPrice, 0), agreedLateHours(b.priceSnapshot)) : null;
   const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (
@@ -328,6 +330,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                   {isOwner && money.rentalOwed > 0 && <DiscountForm code={b.code} />}
                 </div>
               )}
+              {isOwner && staffOff > 0 && [...BEFORE_PICKUP, "picked_up"].includes(b.status) && (
+                <RemoveDiscount code={b.code} amount={formatRs(staffOff)} reason={b.discountReason} from={formatRs(b.rentalFee)} to={formatRs(b.rentalFee + staffOff)} />
+              )}
             </section>
 
             <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
@@ -380,6 +385,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                 days={b.chargedDays}
                 rentalFee={b.rentalFee}
                 discount={b.discount}
+                staffDiscount={staffOff}
                 advance={b.advance}
                 advancePercent={settings.advance.percent}
                 depositTotal={b.depositTotal}

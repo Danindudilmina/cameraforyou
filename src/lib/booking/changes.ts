@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chargedDays } from "@/lib/rental-days";
 import { getBookingSettings } from "./quote";
 import { feeForDays } from "./counter";
+import { staffDiscount } from "./breakdown";
 import type { BookingView } from "./service";
 
 /*
@@ -15,7 +16,8 @@ export async function priceForDates(b: BookingView, pickup: Date, ret: Date) {
   const grace = typeof b.priceSnapshot.grace_hours === "number" ? b.priceSnapshot.grace_hours : s.graceHours;
   const tiers = Array.isArray(b.priceSnapshot.discounts) ? b.priceSnapshot.discounts : s.discounts;
   const days = chargedDays(pickup, ret, grace);
-  return { days, fee: feeForDays(b.items.map((i) => i.dailyPrice), days, tiers) };
+  // A discount staff gave stays when the dates change.
+  return { days, fee: Math.max(0, feeForDays(b.items.map((i) => i.dailyPrice), days, tiers) - staffDiscount(b)) };
 }
 
 /** Is every unit on the booking free for the new time? Returns the booking (or block) in the way. */

@@ -15,12 +15,15 @@ import { unitsNeeded } from "@/lib/kits";
 import { chooseDiscount, cleanCode, type Coupon, type CouponCheck } from "@/lib/coupons";
 
 export const COUPON_COOKIE = "cfy_coupon";
+import { DEFAULT_LATE_HOURS } from "./counter";
 import { advanceAmount, type AdvanceRule, type CancellationTier, type WindowRule } from "./rules";
 
 /** Booking rules, read fresh from Settings every time money is involved. */
 export type BookingSettings = {
   advance: AdvanceRule;
   graceHours: number;
+  /** A late return is charged one more day each time this many hours start. */
+  lateHours: number;
   discounts: DiscountTier[];
   checkoutHoldMinutes: number;
   reviewHold: WindowRule;
@@ -42,6 +45,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
   return {
     advance: (v.advance as AdvanceRule) ?? { percent: 30, round_up_to: 100 },
     graceHours: (v.late_grace_hours as number) ?? 2,
+    lateHours: (v.late_return as { per_started_hours?: number } | undefined)?.per_started_hours ?? DEFAULT_LATE_HOURS,
     discounts: (v.long_rental_discounts as DiscountTier[]) ?? [],
     checkoutHoldMinutes: (v.checkout_hold_minutes as number) ?? 20,
     reviewHold: (v.review_hold as WindowRule) ?? { hours: 24, until_hours_before_pickup: 3 },

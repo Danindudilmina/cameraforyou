@@ -34,7 +34,7 @@ type Item = { id: string; name: string; serial: string | null; shortCode: string
 export type CheckInProps = {
   code: string;
   /** When the gear was due, and what the late fee is worked out from. */
-  due: { at: string; graceHours: number; daily: number };
+  due: { at: string; graceHours: number; lateHours: number; daily: number };
   items: Item[];
   /** Items scanned back during this visit (saved on the server), with the first scan time. */
   scanned: { id: string; at: string }[];
@@ -101,7 +101,7 @@ export function CheckInWizard(p: CheckInProps) {
   // The late fee this return will give, shown before Finish: a changed time can add it or take it away.
   const typed = s.time.on && s.time.at ? new Date(`${s.time.at}:00+05:30`) : null;
   const earlier = p.items.flatMap((i) => (i.backAt ? [new Date(i.backAt).getTime()] : []));
-  const feeAt = (d: Date) => lateFee(new Date(p.due.at), new Date(Math.max(d.getTime(), ...earlier)), p.due.graceHours, p.due.daily);
+  const feeAt = (d: Date) => lateFee(new Date(p.due.at), new Date(Math.max(d.getTime(), ...earlier)), p.due.graceHours, p.due.daily, p.due.lateHours);
   const at = typed ?? firstScan ?? null;
   const fee = at ? feeAt(at) : null;
   const scanFee = typed && firstScan ? feeAt(firstScan) : null;

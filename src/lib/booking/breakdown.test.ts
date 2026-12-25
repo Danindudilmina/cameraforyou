@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bookingBreakdown, quoteBreakdown, type Breakdown } from "./breakdown";
+import { bookingBreakdown, quoteBreakdown, staffDiscount, type Breakdown } from "./breakdown";
 
 const item = (productId: string, dailyPrice: number, lineTotal: number, kitId: string | null = null) => ({ productId, name: productId, dailyPrice, lineTotal, kitId }) as never;
-const base = { priceSnapshot: {}, chargedDays: 2, coupon: null };
-const adds = (b: Breakdown) => b.lines.reduce((n, l) => n + l.total, 0) - b.longRental - (b.coupon?.amount ?? 0);
+const base = { priceSnapshot: {}, chargedDays: 2, coupon: null, discount: 0 };
+const adds = (b: Breakdown) => b.lines.reduce((n, l) => n + l.total, 0) - b.longRental - b.staff - (b.coupon?.amount ?? 0);
 
 describe("bookingBreakdown", () => {
   it("groups the same gear and multiplies by days", () => {
@@ -15,6 +15,14 @@ describe("bookingBreakdown", () => {
   it("shows the long-rental discount and a coupon, adding up to the fee", () => {
     const r = bookingBreakdown({ ...base, chargedDays: 10, items: [item("cam", 1000, 9000)], coupon: { code: "TEN", amount: 500 }, rentalFee: 8500 })!;
     expect(r.longRental).toBe(1000);
+    expect(adds(r)).toBe(8500);
+  });
+  it("tells a discount added by staff from the long-rental one", () => {
+    const priceSnapshot = { lines: [{ full_price: 10000, total: 9000, qty: 1 }] };
+    expect(staffDiscount({ discount: 1000, priceSnapshot })).toBe(0);
+    expect(staffDiscount({ discount: 1500, priceSnapshot })).toBe(500);
+    const r = bookingBreakdown({ ...base, chargedDays: 10, priceSnapshot, discount: 1500, items: [item("cam", 1000, 9000)], rentalFee: 8500 })!;
+    expect([r.longRental, r.staff]).toEqual([1000, 500]);
     expect(adds(r)).toBe(8500);
   });
   it("shows a kit as one line at the kit's price", () => {

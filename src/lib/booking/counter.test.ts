@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
+import { agreedLateHours, feeForDays, lateFee, moneyState, settleDeposit, shownPayments, bankPayments, type LedgerLine } from "./counter";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, 4, 30) + h * 3_600_000);
 
@@ -7,6 +7,16 @@ describe("lateFee", () => {
   it("is free inside the grace period", () => {
     expect(lateFee(at(0), at(2), 2, 8000).fee).toBe(0);
     expect(lateFee(at(0), at(-5), 2, 8000).fee).toBe(0);
+  });
+  it("charges a day each time the hours in Settings start", () => {
+    expect(lateFee(at(0), at(2), 2, 8000, 6).fee).toBe(0);
+    expect(lateFee(at(0), at(8), 2, 8000, 6)).toMatchObject({ days: 1, fee: 8000 });
+    expect(lateFee(at(0), at(8.5), 2, 8000, 6)).toMatchObject({ days: 2, fee: 16000 });
+  });
+  it("keeps the hours a booking was made with, 24 for older ones", () => {
+    expect(agreedLateHours({ late_hours: 6 })).toBe(6);
+    expect(agreedLateHours({})).toBe(24);
+    expect(agreedLateHours(null)).toBe(24);
   });
   it("charges one day for each started 24 hours after the grace", () => {
     expect(lateFee(at(0), at(2.1), 2, 8000)).toMatchObject({ days: 1, fee: 8000 });

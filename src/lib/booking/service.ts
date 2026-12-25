@@ -30,7 +30,9 @@ export type BookingView = {
   returnAt: string;
   chargedDays: number;
   rentalFee: number;
+  /** Long-rental discount plus any a staff member added (`staffDiscount` tells them apart). */
   discount: number;
+  discountReason: string | null;
   /** Coupon taken off the rental fee (rentalFee is after it). */
   coupon: { code: string; amount: number } | null;
   advance: number;
@@ -49,7 +51,7 @@ export type BookingView = {
   payments: { id: string; kind: string; method: string; amount: number; status: string; slipPath: string | null; createdAt: string; note: string | null; corrects: string | null }[];
 };
 
-const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, coupon_discount, advance_amount,
+const SELECT = `id, code, status, status_reason, pickup_at, return_at, charged_days, rental_fee, discount_amount, discount_reason, coupon_discount, advance_amount,
   deposit_total, hold_expires_at, payment_due_at, created_at, access_token_hash, is_demo, private_notes, price_snapshot,
   locations (name, slug, map_url),
   customers (id, full_name, phone, email, whatsapp_opt_in, verification, flag, auth_user_id, is_demo),
@@ -85,6 +87,7 @@ export async function loadBooking(code: string): Promise<BookingView | null> {
     chargedDays: b.charged_days,
     rentalFee: b.rental_fee,
     discount: b.discount_amount,
+    discountReason: b.discount_reason,
     coupon:
       b.coupon_discount > 0
         ? { code: String(((b.price_snapshot ?? {}) as { coupon?: { code?: string } }).coupon?.code ?? ""), amount: b.coupon_discount }
@@ -327,6 +330,7 @@ export async function holdGear(
     advance_rule: settings.advance,
     discounts: settings.discounts,
     grace_hours: settings.graceHours,
+    late_hours: settings.lateHours,
     cancellation: settings.cancellation,
   };
   const id = randomUUID();

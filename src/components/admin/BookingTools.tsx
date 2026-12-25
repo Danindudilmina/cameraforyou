@@ -11,6 +11,7 @@ import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import {
   addDiscount,
+  removeDiscount,
   changeDates,
   decideExtension,
   markNoShow,
@@ -204,6 +205,42 @@ export function DiscountForm({ code }: { code: string }) {
       <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), () => setOpen(false))}>
         {x.saveDiscount}
       </Button>
+      {err}
+    </div>
+  );
+}
+
+/** The discount staff added, with a way to take it off. Asks once, because the price goes up. */
+export function RemoveDiscount({ code, amount, reason, from, to }: { code: string; amount: string; reason: string | null; from: string; to: string }) {
+  const { extra: x, counter: c } = useMessages().admin;
+  const { pending, run, err } = useRun();
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="flex w-full flex-col gap-2 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex flex-col">
+          <span className="font-medium tabular">{fill(x.discountNow, { amount })}</span>
+          {reason && <span className="text-sm text-muted">{reason}</span>}
+        </span>
+        {!asking && (
+          <Button variant="secondary" onClick={() => setAsking(true)}>
+            {x.removeDiscount}
+          </Button>
+        )}
+      </div>
+      {asking && (
+        <>
+          <p className="tabular">{fill(x.removeDiscountAsk, { from, to })}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" loading={pending} onClick={() => run(() => removeDiscount(code), () => setAsking(false))}>
+              {x.removeDiscountYes}
+            </Button>
+            <Button variant="secondary" disabled={pending} onClick={() => setAsking(false)}>
+              {c.back}
+            </Button>
+          </div>
+        </>
+      )}
       {err}
     </div>
   );

@@ -23,7 +23,7 @@ import { STATUS_LOOK, TONE_TEXT, statusKind } from "@/lib/booking/status-look";
 import { EventTimeline } from "@/components/booking/EventTimeline";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { PaymentList } from "@/components/booking/PaymentList";
-import { bookingBreakdown } from "@/lib/booking/breakdown";
+import { bookingBreakdown, staffDiscount } from "@/lib/booking/breakdown";
 import { moneyState } from "@/lib/booking/counter";
 import { returnQuote } from "@/lib/booking/handover";
 import { ConfirmedLens } from "@/components/booking/LensRing";
@@ -321,6 +321,7 @@ async function Booking({ params, searchParams }: PageProps<"/booking/[code]">) {
           days={b.chargedDays}
           rentalFee={b.rentalFee}
           discount={b.discount}
+          staffDiscount={staffDiscount(b)}
           advance={b.advance}
           advancePercent={settings.advance.percent}
           depositTotal={over ? 0 : b.depositTotal}

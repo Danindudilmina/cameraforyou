@@ -35,6 +35,8 @@ type Props = {
   hoursFor?: (placeSlug?: string) => { opensAt: number; closesAt: number; closedDays: ReadonlySet<DateKey> };
   unavailableDays?: ReadonlySet<DateKey>;
   productName?: string;
+  /** Words on the main button, when it does more than keep the dates. */
+  confirmLabel?: string;
   graceHours?: number;
   /** Extra check on the server rules (e.g. a pickup time that has already passed). Returns a message or null. */
   validate?: (dates: BookingDates, placeSlug?: string) => string | null;
@@ -80,6 +82,7 @@ export default function DateSheet({
   hoursFor,
   unavailableDays,
   productName,
+  confirmLabel,
   graceHours = 2,
   validate,
   places = [],
@@ -168,7 +171,7 @@ export default function DateSheet({
               onConfirm({ start: range.start, end: range.end, pickupMinutes: pickupMin, returnMinutes: returnMin }, placeSlug);
             }}
           >
-            {tc.useDates}
+            {confirmLabel ?? tc.useDates}
             {days !== null && <span className="font-normal"> · {plural(t.common.days, days)}</span>}
           </Button>
         </div>

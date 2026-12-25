@@ -589,6 +589,10 @@ export const en = {
       discountAmount: "Discount (Rs)",
       discountReason: "Reason",
       saveDiscount: "Save discount",
+      discountNow: "Discount you added: {amount}",
+      removeDiscount: "Remove discount",
+      removeDiscountAsk: "The rental goes back from {from} to {to}.",
+      removeDiscountYes: "Yes, remove it",
       messages: "Messages",
       resend: "Resend",
       sentOk: "Sent",
@@ -1554,7 +1558,8 @@ export const en = {
         hours: "Hours",
         untilHoursBefore: "Or until this many hours before pickup, if sooner",
         minHoursBefore: "Cancelled at least this many hours before pickup",
-        refundPercent: "Advance refunded %",
+        refundPercent: "Paid money refunded %",
+        lateBlock: "Charge one more day for every",
         bank: "Bank",
         branch: "Branch",
         accountName: "Account name",
@@ -1598,12 +1603,12 @@ export const en = {
         payment_window: { label: "Payment window after approval", help: "How long an approved customer has to pay the advance." },
         cancellation_by_customer: {
           label: "Cancellation by customer",
-          help: "Refund of the advance, by how early the customer cancels.",
+          help: "How much of what the customer paid goes back, by how early they cancel. Nothing paid yet: nothing to refund.",
         },
-        cancellation_by_us: { label: "Cancellation by us", help: "Refund when we cancel." },
+        cancellation_by_us: { label: "Cancellation by us", help: "How much of what the customer paid goes back when we cancel. Nothing paid yet: nothing to refund." },
         late_return: {
           label: "Late return",
-          help: "One extra day at the normal daily rate for each started 24 hours after the grace period.",
+          help: "One extra day at the normal daily rate, again each time this many hours start after the grace period (set under Rental times and notice). New bookings only: earlier ones keep the hours they were booked with.",
         },
         id_image_retention_days: {
           label: "ID image deletion",
@@ -1899,6 +1904,7 @@ export const en = {
     summary: "Price summary",
     rental: "Rental, {days}",
     discount: "Long-rental discount",
+    staffDiscount: "Discount",
     deposit: "Refundable deposit",
     payNow: "Pay now ({percent}%)",
     payNowAll: "Pay now",
@@ -2335,7 +2341,7 @@ export const en = {
     },
     overdue: {
       subject: "Your gear is overdue: {code}",
-      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. A late fee of one extra day applies for each started 24 hours late after a short grace period.",
+      body: "Hi {name},\n\nYour gear was due back at {return}. Please bring it to {place} as soon as you can, or message us on WhatsApp. A late fee of one extra day applies for every {lateEvery} late, or part of that, after a short grace period.",
     },
     extensionApproved: {
       subject: "More time approved: {code}",
@@ -2350,6 +2356,7 @@ export const en = {
     settlementNone: "Your full deposit of {back} is given back ({method}).",
     settlementChargesOnly: "You paid charges of {charged}.",
     chargeLine: "{what}: {amount}",
+    lateEvery: { one: "hour", other: "{n} hours" },
     refundLine: "We'll send {amount} back to you within 3 working days.",
     noRefundLine: "No refund is due.",
     owner: {
