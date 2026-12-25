@@ -14,7 +14,7 @@ import { moneyState } from "@/lib/booking/counter";
 import { sendEmail } from "@/lib/messages/send";
 import { customerEmails } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
-import { removePickupItem } from "@/lib/booking/pickup-changes";
+import { addableGear, addGearBeforePickup, removePickupItem, type AddableResult } from "@/lib/booking/pickup-changes";
 
 /*
  * Counter actions: each checks the role on the server, loads the booking fresh, and records who
@@ -223,6 +223,25 @@ export async function resendMessage(code: string, logId: string): Promise<Result
   const r = await sendEmail({ template: m.template, to: m.recipient === "(no email)" ? null : m.recipient, subject: m.subject ?? "", text: m.body, bookingId: m.booking_id, customerId: m.customer_id, resendOf: m.id });
   refresh(code);
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "Not sent." };
+}
+
+/** Gear that can still go on this booking, for its own dates. */
+export async function gearToAdd(code: string): Promise<AddableResult | null> {
+  await requireStaff(["owner", "staff"]);
+  const b = codeOk(code) ? await loadBooking(code) : null;
+  return b ? addableGear(b) : null;
+}
+
+export async function addGear(code: string, productId: string): Promise<{ ok: true; name: string; line: number } | { ok: false; error: string }> {
+  const me = await requireStaff(["owner", "staff"]);
+  const e = getMessages().admin.addGear.errors;
+  const b = codeOk(code) && z.uuid().safeParse(productId).success ? await loadBooking(code) : null;
+  if (!b) return { ok: false, error: e.failed };
+  const r = await addGearBeforePickup(b, me, productId);
+  if (!r.ok) return { ok: false, error: r.error === "past" ? e.past : r.error === "not_ready" ? e.not_ready : r.error === "unavailable" ? e.unavailable : e.failed };
+  refresh(code);
+  revalidatePath(`/admin/bookings/${code}/pickup`);
+  return { ok: true, name: r.name, line: r.line };
 }
 
 export async function removePickupGear(code: string, itemId: string): Promise<Result> {

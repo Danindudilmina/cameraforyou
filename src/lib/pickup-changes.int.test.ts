@@ -8,14 +8,15 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ cacheTag: () => {}, cacheLife: () => {} }));
 vi.mock("@/lib/messages/send", () => ({ sendEmail: async () => ({ ok: true }), ownerEmail: () => "owner@example.invalid", emailConfigured: () => false }));
 // Deposits on here, so the added item's deposit is checked too. The real reader needs the running site.
 vi.mock("@/lib/features", () => ({ getFeatures: async () => ({ reports: false, kits: false, coupons: false, free_alerts: false, gear_finder: false, reviews: false, deposits: true }) }));
 vi.mock("@/lib/booking/quote", () => ({ getBookingSettings: async () => ({ prepGapHours: 2, graceHours: 1, discounts: [] }) }));
 const { createAdminClient } = await import("@/lib/supabase/admin");
 const { loadBooking } = await import("@/lib/booking/service");
-const { addByScan } = await import("@/lib/scan/service");
-const { removePickupItem } = await import("@/lib/booking/pickup-changes");
+const { addByScan, bookingScan, confirmedScans } = await import("@/lib/scan/service");
+const { addableGear, addGearBeforePickup, removePickupItem } = await import("@/lib/booking/pickup-changes");
 const { addDays } = await import("@/lib/dates");
 const { colomboDateKey } = await import("@/lib/format");
 
@@ -69,6 +70,8 @@ describe("add gear at pickup by scanning", () => {
     const { data: b0 } = await db.from("bookings").select("code").eq("id", bookingId).single();
     const fresh = async () => (await loadBooking(b0!.code))!;
 
+    const b0Item = (await fresh()).items[0].id;
+
     // Scan the extra item: added, with its rental and deposit.
     const first = input(extra.short_code);
     const r = await addByScan(me, await fresh(), first);
@@ -120,5 +123,38 @@ describe("add gear at pickup by scanning", () => {
     expect(b.items).toHaveLength(1);
     expect(b.rentalFee).toBe(fee);
     expect(b.depositTotal).toBe(mp.deposit);
+
+    // Added on the booking page, before pickup: the listed price, reserved at once, but not counted as scanned.
+    const list = await addableGear(b);
+    if (!list.ok) throw new Error(list.error);
+    const row = list.gear.find((g) => g.id === extra.product_id)!;
+    expect(row.line).toBe(ep.daily_price * 2);
+    const r2 = await addGearBeforePickup(b, me, extra.product_id);
+    expect(r2).toMatchObject({ ok: true, line: row.line });
+    b = await fresh();
+    expect(b.rentalFee).toBe(fee + row.line);
+    const more = b.items.find((i) => i.id !== b0Item)!;
+    const scanned = async () => (await confirmedScans({ id: bookingId }, "pickup")).some((x) => x.booking_item_id === more.id);
+    expect(await scanned()).toBe(false);
+    const after = await addableGear(b);
+    expect(after.ok && (after.gear.find((g) => g.id === extra.product_id)?.free ?? 0)).toBe(row.free - 1);
+    // It comes off again until it is scanned; after the scan it stays.
+    expect((await removePickupItem(b, me, more.id)).ok).toBe(true);
+    expect((await fresh()).rentalFee).toBe(fee);
+    // By scanning at the counter instead: counts as scanned straight away.
+    expect((await addByScan(me, await fresh(), input(extra.short_code))).result).toBe("added");
+    b = await fresh();
+    const byScan = b.items.find((i) => i.id !== b0Item)!;
+    expect((await confirmedScans({ id: bookingId }, "pickup")).some((x) => x.booking_item_id === byScan.id && x.added)).toBe(true);
+    expect((await bookingScan(me, b, "pickup", input(extra.short_code))).result).toBe("already");
+    expect((await removePickupItem(b, me, byScan.id)).ok).toBe(true);
+    // And one added on the page is then scanned like any other item.
+    expect((await addGearBeforePickup(await fresh(), me, extra.product_id)).ok).toBe(true);
+    b = await fresh();
+    const last = b.items.find((i) => i.id !== b0Item)!;
+    expect((await bookingScan(me, b, "pickup", input(last.shortCode!))).result).toBe("ok");
+    expect(await removePickupItem(await fresh(), me, last.id)).toEqual({ ok: false, error: "scanned" });
+    // Dates that have passed: change them first.
+    expect(await addableGear({ ...b, returnAt: "2026-12-01T03:30:00Z" })).toEqual({ ok: false, error: "past" });
   });
 });

@@ -491,6 +491,17 @@ export const en = {
       sentBy: "Sent by",
       reference: "Reference (optional)",
     },
+    addGear: {
+      intro: "Free for this booking's dates. It joins this booking and is reserved at once.",
+      none: "Nothing else is free for these dates.",
+      added: "Added {name}: +{price} rental.",
+      errors: {
+        past: "This booking's dates have passed. Change the dates first, then add gear.",
+        not_ready: "Gear can only be added while the booking is confirmed and not collected yet.",
+        unavailable: "That was just booked by someone else. Choose another one.",
+        failed: "That didn't work. Check the connection and try again.",
+      },
+    },
     newBooking: {
       button: "New booking",
       title: "New booking",
@@ -550,6 +561,7 @@ export const en = {
       },
     },
     extra: {
+      lateSoFar: "{late}. Late fee so far {fee}, added when the gear is returned.",
       units: "Units",
       swap: "Swap unit",
       swapTo: "Change to",
@@ -847,6 +859,8 @@ export const en = {
       finishPart: "Finish part return ({n} missing)",
       returnTime: "Returned at",
       returnTimeHint: "Taken from the first scan.",
+      lateFeeNow: "{late}: late fee {fee}.",
+      lateFeeLost: "Scanned {when}: that is a late fee of {fee}. Change the time only if the gear really came back earlier. To forgive it, lower the fee at Charges instead.",
       changeTime: "Change the time",
       timeReason: "What happened?",
       timeWrong: "The return time can't be in the future or before the pickup.",

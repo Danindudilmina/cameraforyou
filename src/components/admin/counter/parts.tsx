@@ -65,8 +65,11 @@ export function PhotoTaker({
   label,
   shots,
   onChange,
+  countBeside = false,
 }: {
   code: string;
+  /** The photo count right after the label, where the label heads a column. */
+  countBeside?: boolean;
   kind: "pickup" | "return";
   itemId: string | null;
   label: string;
@@ -94,7 +97,7 @@ export function PhotoTaker({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className={cn("flex items-baseline gap-2", !countBeside && "justify-between")}>
         <span className="font-semibold">{label}</span>
         <span className="text-sm text-muted">{plural(c.photoCount, mine.length).replace("{n}", String(mine.length))}</span>
       </div>

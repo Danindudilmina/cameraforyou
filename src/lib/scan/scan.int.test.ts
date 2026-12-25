@@ -63,7 +63,12 @@ beforeAll(async () => {
   [A, A2] = two;
   const others = usable.filter((u) => u.product_id !== A.product_id);
   B = others[0];
-  Other = others.find((u) => u.product_id !== B.product_id) ?? others[1];
+  // Moved to another place later on, which is refused for gear with a booking still to come.
+  const { data: ahead } = await db.from("unit_reservations").select("unit_id").eq("active", true).in("kind", ["rental", "hold"]).overlaps("period", `[${new Date().toISOString()},)`);
+  const booked = new Set((ahead ?? []).map((x) => x.unit_id));
+  const { data: unchecked } = await db.from("booking_items").select("unit_id").eq("item_status", "returned").is("inspected_at", null);
+  for (const x of unchecked ?? []) booked.add(x.unit_id);
+  Other = others.find((u) => u.product_id !== B.product_id && !booked.has(u.id))!;
   if (!B || !Other) throw new Error("Needs three demo models.");
 
   const { data: products } = await db.from("products").select("id, daily_price, deposit").in("id", [A.product_id, B.product_id]);

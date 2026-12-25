@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banknote, ChevronDown, CircleCheck, FileText, Phone } from "lucide-react";
+import { Banknote, ChevronDown, CircleAlert, CircleCheck, FileText, Phone } from "lucide-react";
 import { cn, one } from "@/lib/cn";
 import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
@@ -11,7 +11,10 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
-import { moneyState, shownPayments } from "@/lib/booking/counter";
+import { lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
+import { lateBy } from "@/lib/late";
+import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
+import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
 import { loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingBreakdown } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
@@ -173,6 +176,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
           ? { href: `/admin/bookings/${b.code}/return`, label: t.admin.scan.inspectTitle }
           : null;
   // Part return: some gear is back, some still with the customer.
+  // Late gear: what the fee is by now, the same sum as at the return.
+  const late = b.status === "picked_up" ? lateFee(new Date(b.returnAt), now, b.priceSnapshot.grace_hours ?? settings.graceHours, b.items.reduce((n, i) => n + i.dailyPrice, 0)) : null;
   const stillOut = b.status === "picked_up" && b.items.some((i) => i.itemStatus === "returned") ? b.items.filter((i) => i.itemStatus === "active") : [];
 
   return (
@@ -210,6 +215,12 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
       {stillOut.length > 0 && (
         <p role="status" className="rounded-card border border-danger/30 bg-danger-tint p-3 font-semibold text-danger">
           {fill(t.admin.scan.partOpen, { list: stillOut.map((i) => `${i.name}${i.shortCode ? ` ${i.shortCode}` : ""}`).join(", ") })}
+        </p>
+      )}
+      {late && late.fee > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded-card border border-danger/30 bg-danger-tint p-3 font-semibold text-danger">
+          <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+          {fill(x.lateSoFar, { late: lateBy(new Date(b.returnAt), now, t.admin.today.late), fee: formatRs(late.fee) })}
         </p>
       )}
       {b.status === "returned" && main && <p className="text-muted">{t.admin.scan.inspectLater}</p>}
@@ -283,13 +294,15 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                       {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
                     </span>
                     {swaps.has(i.id) && <SwapUnit code={b.code} itemId={i.id} options={swaps.get(i.id)!} />}
+                    {b.status === "confirmed" && i.addedAtPickup && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
                   </div>
                 ))}
               </div>
-              {isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "confirmed", "picked_up"].includes(b.status) && (
+              {(b.status === "confirmed" || (isOwner && ["awaiting_review", "awaiting_payment", "payment_review", "picked_up"].includes(b.status))) && (
                 <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                  <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />
-                  {money.rentalOwed > 0 && <DiscountForm code={b.code} />}
+                  {b.status === "confirmed" && <AddGearForm load={gearToAdd.bind(null, b.code)} add={addGear.bind(null, b.code)} />}
+                  {isOwner && <DatesForm code={b.code} pickup={colomboLocalInput(new Date(b.pickupAt))} ret={colomboLocalInput(new Date(b.returnAt))} pickupLocked={b.status === "picked_up"} />}
+                  {isOwner && money.rentalOwed > 0 && <DiscountForm code={b.code} />}
                 </div>
               )}
             </section>

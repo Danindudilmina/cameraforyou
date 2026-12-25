@@ -165,7 +165,7 @@ export function ReturnWizard(p: ReturnProps) {
                 </span>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="flex flex-col gap-2">
-                    <span className="text-sm text-muted">{c.atPickup}</span>
+                    <span className="font-semibold">{c.atPickup}</span>
                     {i.pickupPhotos.length ? (
                       <div className="flex flex-wrap gap-2">
                         {i.pickupPhotos.map((u) => (
@@ -176,10 +176,10 @@ export function ReturnWizard(p: ReturnProps) {
                         ))}
                       </div>
                     ) : (
-                      <p className="text-sm text-muted">{c.noPickupPhotos}</p>
+                      <p className="flex min-h-11 items-center text-muted md:min-h-24">{c.noPickupPhotos}</p>
                     )}
                   </div>
-                  <PhotoTaker code={p.code} kind="return" itemId={i.id} label={c.now} shots={s.shots} onChange={setShots} />
+                  <PhotoTaker code={p.code} kind="return" itemId={i.id} label={c.now} countBeside shots={s.shots} onChange={setShots} />
                 </div>
               </section>
             ))}

@@ -257,17 +257,23 @@ export async function lookupScan(me: StaffSession, input: ScanInput, read?: Awai
   return { tone: "good", result: "ok", title: `${unitName(u)} · ${u.short_code}`, unit: unitRef(u), next, bookHref, open: canOpen ? openForUnit(next, u.short_code) : undefined };
 }
 
-/** Which pickup scans are already saved for this booking (to restore ticks and to check Finish). */
+/**
+ * Which pickup scans are already saved for this booking (to restore ticks and to check Finish).
+ * An item added by scanning it at the counter counts as scanned; gear added on the booking page does not.
+ */
 export async function confirmedScans(booking: { id: string } | { code: string }, purpose: "pickup" | "return" | "prepare") {
   const { data } = await createAdminClient()
     .from("scan_events")
-    .select("booking_item_id, unit_id, scanned_at, bookings!inner (code)")
+    .select("booking_item_id, unit_id, scanned_at, result, detail, bookings!inner (code)")
     .eq("id" in booking ? "booking_id" : "bookings.code", "id" in booking ? booking.id : booking.code)
     .eq("purpose", purpose)
-    .eq("result", "ok")
-    .not("booking_item_id", "is", null)
+    .in("result", ["ok", "added"])
     .order("scanned_at");
-  return (data ?? []) as { booking_item_id: string; unit_id: string; scanned_at: string }[];
+  return (data ?? []).flatMap((x) => {
+    const added = x.result === "added";
+    const item = (added ? (x.detail as { addedItem?: string } | null)?.addedItem : x.booking_item_id) as string | null | undefined;
+    return item ? [{ booking_item_id: item, unit_id: x.unit_id as string, scanned_at: x.scanned_at as string, added }] : [];
+  });
 }
 
 /**
@@ -351,7 +357,7 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
   if (purpose === "pickup") {
     if (b.status !== "confirmed") return reply({ tone: "bad", result: "not_ready", title: m.notReadyPickup });
     if (item) {
-      if (item.addedAtPickup || done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id }, null);
+      if (done.some((d) => d.booking_item_id === item.id && d.unit_id === u.id)) return reply({ tone: "warn", result: "already", title: fill(m.already, { unit: u.short_code }), itemId: item.id }, null);
       return reply({ tone: "good", result: "ok", title: `${ref.name} · ${u.short_code}`, itemId: item.id }, item.id);
     }
     // Not this booking's unit. Same model and free for the whole booking: offer a swap.

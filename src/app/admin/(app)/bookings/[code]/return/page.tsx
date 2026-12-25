@@ -10,6 +10,7 @@ import { handoverMoney } from "@/lib/booking/handover-money";
 import { formatDayTime } from "@/lib/format";
 import { ReturnWizard } from "@/components/admin/counter/ReturnWizard";
 import { CheckInWizard } from "@/components/admin/counter/CheckInWizard";
+import { getBookingSettings } from "@/lib/booking/quote";
 import { confirmedScans } from "@/lib/scan/service";
 
 export const instant = false;
@@ -36,9 +37,11 @@ export default async function ReturnPage({ params, searchParams }: PageProps<"/a
   if (b.status === "picked_up") {
     // Step 1: items back by scanning.
     const scan = (await searchParams).scan;
+    const { graceHours } = await getBookingSettings();
     return (
       <CheckInWizard
         code={b.code}
+        due={{ at: b.returnAt, graceHours: b.priceSnapshot.grace_hours ?? graceHours, daily: b.items.reduce((n, i) => n + i.dailyPrice, 0) }}
         items={b.items.filter((i) => i.itemStatus !== "missing").map((i) => ({ id: i.id, name: i.name, serial: i.serial, shortCode: i.shortCode, unitId: i.unitId, inBox: given[i.id] ?? i.inBox, backAt: i.itemStatus === "returned" ? i.returnedAt : null }))}
         scanned={b.items
           .filter((i) => i.itemStatus === "active")

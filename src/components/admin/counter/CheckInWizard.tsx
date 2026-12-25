@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, ScanLine } from "lucide-react";
+import { CircleAlert, CircleCheck, ScanLine, TriangleAlert } from "lucide-react";
 import { Checkbox } from "@/components/ui/Field";
 import { DateTimeField } from "@/components/ui/DatePickers";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
-import { formatDayTime } from "@/lib/format";
+import { formatDayTime, formatRs } from "@/lib/format";
+import { lateFee } from "@/lib/booking/counter";
+import { lateBy } from "@/lib/late";
 import { clearState, savedState, saveState } from "@/lib/client/photo-store";
 import { finishCheckIn } from "@/app/admin/(app)/bookings/counter-actions";
 import { scanForBooking } from "@/app/admin/(app)/scan/actions";
@@ -30,6 +32,8 @@ type Item = { id: string; name: string; serial: string | null; shortCode: string
 
 export type CheckInProps = {
   code: string;
+  /** When the gear was due, and what the late fee is worked out from. */
+  due: { at: string; graceHours: number; daily: number };
   items: Item[];
   /** Items scanned back during this visit (saved on the server), with the first scan time. */
   scanned: { id: string; at: string }[];
@@ -92,6 +96,14 @@ export function CheckInWizard(p: CheckInProps) {
   const firstScan = Object.values(s.scanned)
     .map((x) => new Date(x))
     .sort((a, b) => a.getTime() - b.getTime())[0];
+
+  // The late fee this return will give, shown before Finish: a changed time can add it or take it away.
+  const typed = s.time.on && s.time.at ? new Date(`${s.time.at}:00+05:30`) : null;
+  const earlier = p.items.flatMap((i) => (i.backAt ? [new Date(i.backAt).getTime()] : []));
+  const feeAt = (d: Date) => lateFee(new Date(p.due.at), new Date(Math.max(d.getTime(), ...earlier)), p.due.graceHours, p.due.daily);
+  const at = typed ?? firstScan ?? null;
+  const fee = at ? feeAt(at) : null;
+  const scanFee = typed && firstScan ? feeAt(firstScan) : null;
 
   const onReply = (r: ScanReply, k: string) => {
     signal(r.tone);
@@ -220,14 +232,26 @@ export function CheckInWizard(p: CheckInProps) {
 
         <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
           <p>
-            <span className="font-semibold">{sc.returnTime}:</span> {firstScan ? formatDayTime(firstScan) : "—"}
+            <span className="font-semibold">{sc.returnTime}:</span> {at ? formatDayTime(at) : "—"}
           </p>
-          <p className="text-sm text-muted">{sc.returnTimeHint}</p>
+          {!typed && <p className="text-sm text-muted">{sc.returnTimeHint}</p>}
+          {at && fee && (
+            <p role="status" className={cn("flex items-start gap-2 font-medium", fee.fee > 0 ? "text-danger" : "text-success")}>
+              {fee.fee > 0 ? <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" /> : <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />}
+              {fee.fee > 0 ? fill(sc.lateFeeNow, { late: lateBy(new Date(p.due.at), new Date(Math.max(at.getTime(), ...earlier)), t.today.late), fee: formatRs(fee.fee) }) : c.notLate}
+            </p>
+          )}
           <Checkbox label={sc.changeTime} checked={s.time.on} onChange={(e) => set({ time: { ...s.time, on: e.currentTarget.checked, at: s.time.at || localValue(firstScan ?? new Date()) } })} />
           {s.time.on && (
             <div className="flex flex-col gap-3">
               <DateTimeField label={sc.returnTime} value={s.time.at} onChange={(at) => set({ time: { ...s.time, at } })} />
               <ReasonField label={sc.timeReason} reasons={t.reasons.returnTime} value={s.time.reason} onChange={(reason) => set({ time: { ...s.time, reason } })} />
+              {fee && scanFee && scanFee.fee > fee.fee && (
+                <p role="status" className="flex items-start gap-2 rounded-card bg-warning-tint p-3 font-medium text-warning">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+                  {fill(sc.lateFeeLost, { when: formatDayTime(firstScan), fee: formatRs(scanFee.fee) })}
+                </p>
+              )}
             </div>
           )}
         </section>
