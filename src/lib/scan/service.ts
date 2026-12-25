@@ -98,7 +98,24 @@ function scanTime(input: ScanInput, now = new Date()): Date {
 type Found = { kind: "unit"; unit: Unit; labelId: string | null } | { kind: "booking"; code: string } | { kind: "replaced" } | { kind: "unknown" };
 
 /** What the scan needs to know about where the unit is, read together with the unit itself. */
-const WHERE_SELECT = `${UNIT_SELECT}, booking_items (id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name)))`;
+const ON_BOOKINGS = "id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name), handovers (kind, completed_at))";
+const WHERE_SELECT = `${UNIT_SELECT}, booking_items (${ON_BOOKINGS})`;
+
+type OnBooking = { code: string; status: string; pickup_at: string; return_at: string; customers: unknown; handovers?: { kind: string; completed_at: string | null }[] | null };
+
+/**
+ * The bookings a unit is out on. Two or more when an earlier return was never finished: whoever
+ * collected it last has it, so that booking comes first (owner, 25 Dec 2026).
+ */
+function outOn(items: UnitBooking[]): OnBooking[] {
+  const taken = (b: OnBooking) => (b.handovers ?? []).find((h) => h.kind === "pickup")?.completed_at ?? "";
+  return items
+    .flatMap((i) => {
+      const b = one(i.bookings as OnBooking | OnBooking[] | null);
+      return b?.status === "picked_up" && i.item_status === "active" ? [b] : [];
+    })
+    .sort((x, y) => new Date(taken(y) || 0).getTime() - new Date(taken(x) || 0).getTime());
+}
 
 async function find(db: Db, raw: string, where = false): Promise<Found> {
   const select = where ? WHERE_SELECT : UNIT_SELECT;
@@ -174,14 +191,14 @@ export async function unitNow(db: Db, u: Unit, now = new Date(), settings?: Prom
     (
       await db
         .from("booking_items")
-        .select("id, item_status, inspected_at, bookings!inner (code, status, pickup_at, return_at, customers (full_name))")
+        .select(ON_BOOKINGS)
         .eq("unit_id", u.id)
         .in("bookings.status", ["confirmed", "picked_up", "returned"])
     ).data ??
     [];
   const rows = items.map((i) => ({ ...i, b: one(i.bookings as unknown as { code: string; status: string; pickup_at: string; return_at: string; customers: unknown }) }));
-  const out = rows.find((r) => r.b?.status === "picked_up" && r.item_status === "active");
-  if (out?.b) return { kind: "return", code: out.b.code, customer: one(out.b.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.b.return_at)), overdue: statusKind({ status: "picked_up", pickupAt: out.b.pickup_at, returnAt: out.b.return_at }, (await (settings ?? getBookingSettings())).graceHours, now) === "overdue" };
+  const out = outOn(items)[0];
+  if (out) return { kind: "return", code: out.code, customer: one(out.customers as { full_name: string } | null)?.full_name ?? "", when: formatDayTime(new Date(out.return_at)), overdue: statusKind({ status: "picked_up", pickupAt: out.pickup_at, returnAt: out.return_at }, (await (settings ?? getBookingSettings())).graceHours, now) === "overdue" };
   const back = rows.find((r) => r.b && ["picked_up", "returned"].includes(r.b.status) && r.item_status === "returned" && !r.inspected_at);
   if (back?.b) return { kind: "inspect", code: back.b.code };
   const endOfToday = colomboDateTime(colomboDateKey(new Date(now.getTime() + 86_400_000)), 0);
@@ -349,11 +366,7 @@ async function freeForBooking(db: Db, u: Unit, b: BookingView) {
 
 /** The booking a unit is still out with, read with the unit itself (so the scan is not slower). */
 function outWith(u: Unit): string | null {
-  for (const i of u.booking_items ?? []) {
-    const b = one(i.bookings as { code: string; status: string } | { code: string; status: string }[] | null);
-    if (b?.status === "picked_up" && i.item_status === "active") return b.code;
-  }
-  return null;
+  return outOn(u.booking_items ?? [])[0]?.code ?? null;
 }
 
 /** The unit scanned and what is already ticked, read together (while the booking loads). Reads only. */
@@ -427,7 +440,7 @@ export async function bookingScan(me: StaffSession, b: BookingView, purpose: "pi
     return reply({ tone: "good", result: "ok", title: `${ref.name} · ${u.short_code}`, itemId: item.id }, item.id);
   }
   const now = await unitNow(db, u);
-  if (now.kind === "return" || now.kind === "pickup") return reply({ tone: "bad", result: "other_booking", title: fill(m.otherBooking, { unit: u.short_code, code: now.code }), detail: m.neverMix });
+  if (now.kind === "return" || now.kind === "pickup") return reply({ tone: "bad", result: "other_booking", title: fill(m.otherBooking, { unit: u.short_code, code: now.code }), detail: m.neverMix, bookingCode: now.kind === "return" ? now.code : undefined });
   return reply({ tone: "bad", result: "not_on_booking", title: fill(m.notOnBooking, { unit: u.short_code, code: b.code }) });
 }
 

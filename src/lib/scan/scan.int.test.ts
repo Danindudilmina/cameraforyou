@@ -39,7 +39,11 @@ let code = "";
 let customerId = "";
 let A: Unit, A2: Unit, B: Unit, Other: Unit;
 
-const input = (raw: string, method: "camera" | "typed" = "camera", clientId: string = randomUUID()) => ({ raw, method, clientId, scannedAt: new Date().toISOString() });
+const made = new Set<string>();
+const input = (raw: string, method: "camera" | "typed" = "camera", clientId: string = randomUUID()) => {
+  made.add(clientId);
+  return { raw, method, clientId, scannedAt: new Date().toISOString() };
+};
 const url = (u: Unit) => `https://cameraforyou-test.vercel.app/q/${u.unit_labels.find((l) => l.active)!.code}`;
 const fresh = async () => (await loadBooking(code))!;
 
@@ -64,13 +68,17 @@ beforeAll(async () => {
   if (!two) throw new Error("Needs demo gear with two units of one model (npm run demo:add).");
   [A, A2] = two;
   const others = usable.filter((u) => u.product_id !== A.product_id);
-  B = others[0];
-  // Moved to another place later on, which is refused for gear with a booking still to come.
+  // Moved to another place later on, which is refused for gear with a booking still to come or in maintenance.
   const { data: ahead } = await db.from("unit_reservations").select("unit_id").eq("active", true).in("kind", ["rental", "hold"]).overlaps("period", `[${new Date().toISOString()},)`);
-  const booked = new Set((ahead ?? []).map((x) => x.unit_id));
+  // A move blocks the unit for 30 days, so nothing at all may be in the way that long.
+  const { data: blocked } = await db.from("unit_reservations").select("unit_id").eq("active", true).overlaps("period", `[${new Date().toISOString()},${new Date(Date.now() + 31 * DAY).toISOString()})`);
+  const booked = new Set([...(ahead ?? []), ...(blocked ?? [])].map((x) => x.unit_id));
   const { data: unchecked } = await db.from("booking_items").select("unit_id").eq("item_status", "returned").is("inspected_at", null);
   for (const x of unchecked ?? []) booked.add(x.unit_id);
-  Other = others.find((u) => u.product_id !== B.product_id && !booked.has(u.id))!;
+  Other = others.find((u) => !booked.has(u.id))!;
+  // A model with one unit only, so the database has to pick this one; not in maintenance today.
+  const { data: shut } = await db.from("unit_reservations").select("unit_id").eq("active", true).eq("kind", "maintenance").overlaps("period", `[${new Date().toISOString()},${new Date(Date.now() + 60_000).toISOString()})`);
+  B = others.find((u) => u.product_id !== Other?.product_id && (units ?? []).filter((x) => x.product_id === u.product_id).length === 1 && !(shut ?? []).some((x) => x.unit_id === u.id))!;
   if (!B || !Other) throw new Error("Needs three demo models.");
 
   const { data: products } = await db.from("products").select("id, daily_price, deposit").in("id", [A.product_id, B.product_id]);
@@ -127,8 +135,10 @@ afterAll(async () => {
     await db.from("bookings").delete().eq("id", bookingId);
     await db.from("audit_log").delete().eq("entity_id", code);
   }
-  // Look-up scans of demo units made by this test.
-  await db.from("scan_events").delete().in("unit_id", [A?.id, A2?.id, B?.id, Other?.id].filter(Boolean)).eq("purpose", "lookup").gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
+  // Only the scans made by this test, never the owner's own.
+  // An old label's scan has no unit: the database keeps it for good, and would refuse the whole delete.
+  const { error: kept } = await db.from("scan_events").delete().in("client_id", [...made]).not("unit_id", "is", null);
+  expect(kept).toBeNull();
   if (customerId) await db.from("customers").delete().eq("id", customerId);
 });
 
@@ -254,6 +264,17 @@ describe("return by scanning", () => {
   it("an item or booking QR opens the booking while the gear is out", async () => {
     expect((await scan.lookupScan(me as never, input(url(A)))).open).toBe(`/admin/bookings/${code}?scan=${A.short_code}`);
     expect((await scan.lookupScan(me as never, input(code, "typed"))).open).toBe(`/admin/bookings/${code}`);
+    // Out on two bookings (an earlier return never finished): the one collected last opens.
+    const out = (c: string, at: string) => ({ id: randomUUID(), item_status: "active", inspected_at: null, bookings: { code: c, status: "picked_up", pickup_at: at, return_at: at, customers: { full_name: "X" }, handovers: [{ kind: "pickup", completed_at: at }] } });
+    const q = input(url(A));
+    const read = await scan.readLookup(q);
+    if (read.found.kind !== "unit") throw new Error("unit not found");
+    expect(JSON.stringify(read.found.unit.booking_items)).toContain("completed_at");
+    const [old, last] = [out("CFY-OLDX", "2026-12-20T05:00:00+00:00"), out("CFY-LAST", "2026-12-25T05:00:00+00:00")];
+    for (const list of [[old, last], [last, old]]) {
+      read.found.unit.booking_items = list;
+      expect((await scan.lookupScan(me as never, q, read)).open).toBe(`/admin/bookings/CFY-LAST?scan=${A.short_code}`);
+    }
     // Answered first, saved right after: the scan is still saved, once, even if sent twice.
     const j = input(url(A));
     const work: (() => Promise<void>)[] = [];
@@ -277,6 +298,16 @@ describe("return by scanning", () => {
   it("refuses a unit from outside the booking", async () => {
     const r = await scan.bookingScan(me as never, await fresh(), "return", input(url(A2)));
     expect(r.result).toBe("not_on_booking");
+  });
+
+  it("names the booking an item from another customer belongs to", async (t) => {
+    const { data: out } = await db.from("booking_items").select("units!inner (short_code, archived_at), bookings!inner (code, status)").eq("bookings.status", "picked_up").eq("item_status", "active").neq("bookings.code", code).is("units.archived_at", null);
+    const theirs = (out ?? []) as unknown as { units: { short_code: string }; bookings: { code: string } }[];
+    if (!theirs.length) return t.skip();
+    const r = await scan.bookingScan(me as never, await fresh(), "return", input(theirs[0].units.short_code, "typed"));
+    expect(r.result).toBe("other_booking");
+    expect(theirs.filter((x) => x.units.short_code === theirs[0].units.short_code).map((x) => x.bookings.code)).toContain(r.bookingCode);
+    expect((await fresh()).status).toBe("picked_up");
   });
 
   it("keeps the booking open after a part return and names what is missing", async () => {
@@ -344,9 +375,14 @@ describe("other scans", () => {
 
   it("an old label stops working after Replace label", async () => {
     const old = url(B);
-    const { error } = await db.rpc("replace_unit_label", { p_unit: B.id, p_by: me.userId, p_reason: "scan test" });
+    const { data: before } = await db.from("unit_labels").select("id").eq("unit_id", B.id).eq("active", true).single();
+    const { data: newCode, error } = await db.rpc("replace_unit_label", { p_unit: B.id, p_by: me.userId, p_reason: "scan test" });
     expect(error).toBeNull();
     const r = await scan.lookupScan(me as never, input(old));
+    // Back to the label it had, so a printed test label keeps working.
+    await db.from("unit_labels").delete().eq("unit_id", B.id).eq("code", newCode as string);
+    expect((await db.from("unit_labels").update({ active: true, retired_at: null, retired_by: null, retire_reason: null }).eq("id", before!.id)).error).toBeNull();
+    expect((await scan.readLookup(input(old))).found.kind).toBe("unit");
     expect(r.result).toBe("replaced");
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, CircleCheck, ScanLine, TriangleAlert } from "lucide-react";
+import { ButtonLink } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Field";
 import { DateTimeField } from "@/components/ui/DatePickers";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
@@ -105,9 +106,12 @@ export function CheckInWizard(p: CheckInProps) {
   const fee = at ? feeAt(at) : null;
   const scanFee = typed && firstScan ? feeAt(firstScan) : null;
 
+  /** The booking a wrongly scanned item belongs to. */
+  const [belongsTo, setBelongsTo] = useState<string | null>(null);
   const onReply = (r: ScanReply, k: string) => {
     signal(r.tone);
     setShown({ tone: r.tone, title: r.title, detail: r.detail, key: k });
+    setBelongsTo(r.bookingCode ?? null);
     if (r.itemId && (r.result === "ok" || r.result === "already")) setS((prev) => ({ ...prev, scanned: { ...prev.scanned, [r.itemId!]: prev.scanned[r.itemId!] ?? new Date().toISOString() } }));
   };
   const queue = useScanQueue(`cfy_return_scans_${p.code}`, (x) => scanForBooking(p.code, "return", x), (r, x) => onReply(r, x.clientId));
@@ -175,7 +179,13 @@ export function CheckInWizard(p: CheckInProps) {
         </p>
         <Scanner onCode={onCode} paused={Boolean(shown) && shown?.tone !== "good"} goodKey={shown?.tone === "good" ? shown.key : null} />
         <WaitingNote n={queue.pending} />
-        <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose />
+        <ScanSheet shown={shown} onClose={() => setShown(null)} autoClose>
+          {belongsTo && shown?.tone === "bad" && (
+            <ButtonLink href={`/admin/bookings/${belongsTo}`} variant="secondary" className="self-start">
+              {fill(sc.stillOutOpen, { code: belongsTo })}
+            </ButtonLink>
+          )}
+        </ScanSheet>
         {missing.length > 0 && (
           <p className="flex items-start gap-2 text-muted">
             <ScanLine aria-hidden className="mt-0.5 size-5 shrink-0" />
