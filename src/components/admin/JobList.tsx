@@ -35,13 +35,13 @@ export type Job = {
 };
 
 /** One row: the words stacked on the left (JobText), then one more cell for the right side, which drops to the bottom on phones. */
-export const jobRow = "relative flex flex-col gap-1.5 px-3 py-3 hover:bg-hover sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4 sm:gap-y-1 sm:px-4";
+const jobRow = "relative flex flex-col gap-1.5 px-3 py-3 hover:bg-hover sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4 sm:gap-y-1 sm:px-4";
 
 /**
- * The words of a booking card in admin (Today and Bookings). One stack from the left edge (owner, 25 Dec), in the order
+ * The words of a card on Today. One stack from the left edge (owner, 25 Dec), in the order
  * staff ask: what is needed, how late, when and where; then who (the largest words); then which gear.
  */
-export function JobText({ j }: { j: Omit<Job, "button" | "key"> }) {
+function JobText({ j }: { j: Omit<Job, "button" | "key"> }) {
   const a = getMessages().admin.today;
   return (
     <>
