@@ -400,6 +400,7 @@ export const en = {
       idPhotoPassport: "Passport photo page",
       idPhotoTake: "Take photo",
       idPhotoRetake: "Take again",
+      photoRemove: "Remove photo",
       idPhotoSave: "Save ID photos",
       idPhotoSaved: "ID photos saved privately.",
       idPhotoMissing: "Take every photo first.",

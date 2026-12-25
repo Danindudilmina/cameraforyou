@@ -29,7 +29,19 @@ export async function uploadKept(code: string, kind: "pickup" | "return", target
   }
 }
 
+/** The small cross on the corner of a photo. The parent is `relative`. */
+export function RemoveCross({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className="absolute top-0 right-0 flex size-11 items-start justify-end p-1">
+      <span className="flex size-6 items-center justify-center rounded-full bg-black/70 text-white">
+        <X aria-hidden className="size-4" />
+      </span>
+    </button>
+  );
+}
+
 function Thumb({ k, onRemove, pending }: { k: string; onRemove: () => void; pending: boolean }) {
+  const c = useMessages().admin.counter;
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let u: string | null = null;
@@ -48,11 +60,7 @@ function Thumb({ k, onRemove, pending }: { k: string; onRemove: () => void; pend
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt="" className="size-full object-cover" />}
       {pending && <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 text-center text-xs text-white">…</span>}
-      <button type="button" onClick={onRemove} aria-label="Remove photo" className="absolute top-0 right-0 flex size-11 items-start justify-end p-1">
-        <span className="flex size-6 items-center justify-center rounded-full bg-black/70 text-white">
-          <X aria-hidden className="size-4" />
-        </span>
-      </button>
+      <RemoveCross label={c.photoRemove} onClick={onRemove} />
     </div>
   );
 }
