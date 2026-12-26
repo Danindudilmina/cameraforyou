@@ -42,7 +42,7 @@ The full specification is `docs/spec.md`. Read it before starting any phase. If 
 - Never use: gradients, neon glows, glass effects, viewfinder corner brackets, hearts (use a bookmark), emoji as icons, auto-playing carousels, pop-ups, countdowns, fake reviews or invented numbers.
 
 ## Phone rules
-- Touch targets at least 44 × 44px with 8px gaps. Main action at the bottom, full width, 52px high, one per screen.
+- Touch targets at least 44 × 44px with 8px gaps. Main action at the bottom, full width, 52px high, one per screen. In checkout (owner, 26 Dec): on Details it is fixed to the bottom of the phone screen; on Review it is **not** fixed, it comes after the price, terms and payment choice, so they are read first. Booking, checkout and booking pages use the small footer (WhatsApp, call, policies).
 - Only one bar at the bottom at a time. Filters, sort, dates and price details open as bottom sheets; the back button closes the sheet first.
 - Nothing depends on hover. Swiping is optional, with a visible button too.
 - Safe-area insets and dynamic viewport height (`dvh`).

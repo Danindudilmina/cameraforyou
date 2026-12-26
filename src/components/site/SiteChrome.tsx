@@ -21,6 +21,8 @@ import { WhatsAppIcon } from "@/components/layout/icons";
 
 /** Checkout is a focused form, so it never has the bottom nav. */
 const FOCUSED = /^\/checkout/;
+/** Booking, checkout and a placed booking show the small footer (owner, 26 Dec 2026). */
+const SMALL_FOOTER = /^\/(cart|checkout|booking)(\/|$)/;
 /** Product and kit pages always end in an action bar: the nav stays away while they load. */
 const OWN_ACTION_BAR = /^\/gear\/[^/]+\/[^/]+$|^\/kits\/[^/]+$/;
 /** No floating button over the checkout fields, or on a booking page (it has its own WhatsApp button). WhatsApp stays in the menu and footer. */
@@ -62,7 +64,7 @@ export function SiteChrome({
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div data-focused={FOCUSED.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", FOCUSED.test(pathname) ? "pb-[var(--safe-bottom)] max-sm:has-[[data-fixed-bar]]:pb-[calc(61px+max(8px,var(--safe-bottom)))] md:pb-0" : navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
+      <div data-focused={SMALL_FOOTER.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", FOCUSED.test(pathname) ? "pb-[var(--safe-bottom)] max-sm:has-[[data-fixed-bar]]:pb-[calc(61px+max(8px,var(--safe-bottom)))] md:pb-0" : navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
       {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar" || NO_WA_ON_PHONE.test(pathname)} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
