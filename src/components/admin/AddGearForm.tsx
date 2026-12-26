@@ -33,6 +33,8 @@ export function AddGearForm({ load, add }: Props) {
   const [all, setAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  // Something went on the booking since the box was opened: only then is there anything to finish.
+  const [any, setAny] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const message = useRef<HTMLDivElement>(null);
@@ -53,6 +55,7 @@ export function AddGearForm({ load, add }: Props) {
     setAll(false);
     setError(null);
     setAdded(null);
+    setAny(false);
     start(async () => {
       await reload().catch(() => setError(g.errors.failed));
     });
@@ -64,8 +67,10 @@ export function AddGearForm({ load, add }: Props) {
     start(async () => {
       try {
         const r = await add(id);
-        if (r.ok) setAdded(fill(g.added, { name: r.name, price: formatRs(r.line) }));
-        else setError(r.error);
+        if (r.ok) {
+          setAdded(fill(g.added, { name: r.name, price: formatRs(r.line) }));
+          setAny(true);
+        } else setError(r.error);
         router.refresh();
         await reload();
       } catch {
@@ -145,9 +150,16 @@ export function AddGearForm({ load, add }: Props) {
           )}
         </>
       )}
-      <Button variant={list ? "primary" : "secondary"} className="self-start" disabled={adding !== null} onClick={() => setOpen(false)}>
-        {list ? t.admin.counter.addingDone : t.admin.counter.back}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {list && (
+          <Button disabled={!any || adding !== null} onClick={() => setOpen(false)}>
+            {t.admin.counter.addingDone}
+          </Button>
+        )}
+        <Button variant="secondary" disabled={adding !== null} onClick={() => setOpen(false)}>
+          {t.admin.counter.back}
+        </Button>
+      </div>
     </div>
   );
 }
