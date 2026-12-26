@@ -54,7 +54,7 @@ async function readExtras(code: string) {
   const { data } = await createAdminClient()
     .from("bookings")
     .select(
-      "purpose, customer_note, extension_requests (id, new_return_at, extra_days, extra_fee, customer_note), message_log (id, channel, template, recipient, subject, status, error, created_at, body), handovers (agreement_pdf_path)",
+      "purpose, customer_note, extension_requests (id, new_return_at, extra_days, extra_fee, customer_note), scan_events (booking_item_id), message_log (id, channel, template, recipient, subject, status, error, created_at, body), handovers (agreement_pdf_path)",
     )
     .eq("code", code)
     .eq("extension_requests.status", "pending")
@@ -151,6 +151,9 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     }
   }
 
+  // Gear staff added is removed and added again, never changed (owner, 26 Dec 2026). Once scanned it can't be removed, so then it can be changed.
+  const scannedItems = new Set((extra?.scan_events ?? []).map((e) => e.booking_item_id));
+  const removable = (i: (typeof b.items)[number]) => i.addedAtPickup && !scannedItems.has(i.id);
   const over = ["expired", "rejected", "cancelled", "no_show"].includes(b.status);
   const money = moneyState(b.rentalFee, b.payments);
   const staffOff = staffDiscount(b);
@@ -327,8 +330,8 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                         </Suspense>
                       )}
                       {/* A new key after a change: the form closes and starts fresh on the new gear. */}
-                      {b.status === "confirmed" && <ChangeItemForm key={i.unitId} code={b.code} name={i.name} load={gearToChange.bind(null, b.code, i.id)} change={changeGear.bind(null, b.code, i.id)} />}
-                      {b.status === "confirmed" && i.addedAtPickup && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
+                      {b.status === "confirmed" && !removable(i) && <ChangeItemForm key={i.unitId} code={b.code} name={i.name} load={gearToChange.bind(null, b.code, i.id)} change={changeGear.bind(null, b.code, i.id)} />}
+                      {b.status === "confirmed" && removable(i) && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
                     </div>
                   </div>
                 ))}

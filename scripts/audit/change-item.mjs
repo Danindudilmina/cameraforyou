@@ -52,6 +52,13 @@ await group("at once", async () => {
   ok("Two staff change the same item at once: one wins, price and unit match", `1 ${won.daily_price} ${won.daily_price} true`, `${both.filter((s) => s.ok).length} ${b.rental_fee} ${b.items[0].line} ${(await unitOn(z.code))[0].same}`);
   const d = await make([[cam.id, 1]]), j = (await bk(d.code)).items[0].id, tap = await Promise.all([1, 2, 3].map(() => change(d.code, j, nik.id, "asked", nik.daily_price))); ok("Tapped three times: changed once", `1 ${nik.daily_price}`, `${tap.filter((s) => s.ok).length} ${(await bk(d.code)).rental_fee}`);
 });
+await group("added", async () => {
+  // Added gear is taken off and added again; only when scanned (it can't be removed then) can it be changed.
+  const r = await make([[cam.id, 1]]); await st.act("addGear", [r.code, nik.id], page(r.code));
+  const added = (await bk(r.code)).items.find((i) => i.product === nik.id), links = async () => { const g = await st.get(page(r.code)), h = (g.html ?? g.text).replace(/<script[^]*?<\/script>/g, ""), has = (w, n) => h.includes(`aria-label="${w} ${n}`); return `${has("Change", cam.name)} ${has("Change", nik.name)} ${has("Remove", nik.name)}`; };
+  ok("Added gear: Remove only; booked gear keeps Change item", "true false true", await links());
+  await S.scanAll(st, r.code, "pickup", [added.id]); ok("Added gear already scanned: Change item, no Remove", "true true false", await links());
+});
 await group("safe", async () => {
   const r = await make([[cam.id, 1]]), i = (await bk(r.code)).items[0].id, out = new S.Visitor("nobody");
   const x = await out.act("changeGear", [r.code, i, nik.id, "asked", nik.daily_price], "/admin/today"); ok("Someone not signed in can't", `undefined ${cam.id}`, `${x.value?.ok} ${(await bk(r.code)).items[0].product}`);
