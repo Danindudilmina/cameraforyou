@@ -78,7 +78,8 @@ export function ReviewSubmit({ code, rental, deposit, review, advance, part }: {
         {error?.field === "terms" && <Problem text={error.text} />}
         <Checkbox label={t.terms} checked={agreed} onChange={(e) => (setAgreed(e.target.checked), setError(null))} aria-invalid={error?.field === "terms" || undefined} />
       </div>
-      <div data-fixed-bar className="border-line bg-surface max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(8px,var(--safe-bottom))] sm:bg-transparent">
+      {/* 8px past the screen edge: some phone previews draw a stray magenta line along the bottom edge of this bar. */}
+      <div data-fixed-bar className="border-line bg-surface max-sm:fixed max-sm:inset-x-0 max-sm:-bottom-2 max-sm:z-30 max-sm:border-t max-sm:px-4 max-sm:pt-2 max-sm:pb-[calc(8px+max(8px,var(--safe-bottom)))] sm:bg-transparent">
         {error && !error.field && (
           <div className="pb-2">
             <Problem text={error.text} />

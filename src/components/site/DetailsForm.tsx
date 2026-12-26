@@ -175,7 +175,8 @@ export function DetailsForm() {
         </p>
       )}
 
-      <div data-fixed-bar className="border-line bg-surface max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(8px,var(--safe-bottom))] sm:bg-transparent">
+      {/* 8px past the screen edge: some phone previews draw a stray magenta line along the bottom edge of this bar. */}
+      <div data-fixed-bar className="border-line bg-surface max-sm:fixed max-sm:inset-x-0 max-sm:-bottom-2 max-sm:z-30 max-sm:border-t max-sm:px-4 max-sm:pt-2 max-sm:pb-[calc(8px+max(8px,var(--safe-bottom)))] sm:bg-transparent">
         <Button type="submit" size="lg" loading={pending}>
           {d.continue}
         </Button>
