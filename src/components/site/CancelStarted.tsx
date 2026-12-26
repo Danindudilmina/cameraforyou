@@ -14,7 +14,7 @@ import { clearCart } from "./cart-store";
  * Stops a booking that is not sent yet (owner, 26 Dec 2026): the selected gear goes and anything held for it is free at
  * once. Dates stay, bookings already placed are not touched. On the Booking page, Details and Review.
  */
-export function CancelStarted({ others = false, button = false }: { /** This device has placed bookings too: say they stay. */ others?: boolean; /** A button beside another one, not a link. */ button?: boolean }) {
+export function CancelStarted({ others = false }: { /** This device has placed bookings too: say they stay. */ others?: boolean }) {
   const t = useMessages().cart.stop;
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -33,18 +33,11 @@ export function CancelStarted({ others = false, button = false }: { /** This dev
         router.refresh();
       });
     });
-  const ask = () => (setFailed(false), setOpen(true));
   return (
     <>
-      {button ? (
-        <Button variant="danger" className="max-sm:px-2" onClick={ask}>
-          {t.openShort}
-        </Button>
-      ) : (
-        <button type="button" onClick={ask} className="flex min-h-11 items-center self-center font-medium text-danger underline underline-offset-4 sm:self-start">
-          {t.open}
-        </button>
-      )}
+      <button type="button" onClick={() => (setFailed(false), setOpen(true))} className="flex min-h-11 items-center justify-center self-center font-medium text-danger underline underline-offset-4 sm:self-start">
+        {t.open}
+      </button>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

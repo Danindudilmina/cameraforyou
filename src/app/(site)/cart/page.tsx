@@ -302,7 +302,7 @@ function AddMore({ others }: { others: boolean }) {
         <Plus aria-hidden className="size-5" />
         {getMessages().cart.addMore}
       </ButtonLink>
-      <CancelStarted others={others} button />
+      <CancelStarted others={others} />
     </div>
   );
 }
