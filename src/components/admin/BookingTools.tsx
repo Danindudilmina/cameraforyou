@@ -95,7 +95,7 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
   const { pending, run, err } = useRun();
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(options[0]?.id ?? "");
-  if (!options.length) return <p className="text-sm text-muted">{x.noOtherUnit}</p>;
+  if (!options.length) return <p className="flex min-h-11 items-center text-sm text-muted">{x.noOtherUnit}</p>;
   // Closed until asked for, so nobody swaps a unit by accident.
   if (!open)
     return (
@@ -104,7 +104,7 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
       </button>
     );
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+    <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-end">
       {/* The list takes the spare width and cuts long names short; the button keeps its one line. */}
       <div className="min-w-0 flex-1">
         <SelectField label={x.swapTo} value={to} onChange={(e) => setTo(e.currentTarget.value)}>

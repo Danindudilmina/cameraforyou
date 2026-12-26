@@ -30,7 +30,11 @@
 - known problems from 14 to 23 (two booking emails after a double tap, a discount on a cancelled booking, a fake photo accepted as a slip, an impossible date in Settings, repeated reminders while email is down, the first late price never charged);
 - one database test (`wa-first-hello`) that needs a demo booking which exists only in the live data.
 
-**Your answers:** 4 free late hours stay. The first late price is Rs 500. Cancelling exactly 24 hours before pickup gives half back. The Rs 500 is not set in Settings yet: with 4 free hours it needs to cover later hours, for example up to 6.
+**Your answers:** 4 free late hours stay. The first late price is Rs 500. Cancelling exactly 24 hours before pickup gives half back. The Rs 500 covers later than 4 and up to 6 hours (owner: option B); it still has to be entered in the live Settings.
+
+**Added on request:** "Change item" on the booking page: different free gear in place of one item, until pickup. 27 checks in `scripts/audit/change-item.mjs` and unit tests, all pass.
+
+**Found by the owner while testing, not fixed yet:** in "Change dates" on the booking page, the calendar opens a year back, past days can be chosen and saved, and the year is not shown. Two test bookings went to January 2026 instead of 2027. The live site has the same calendar.
 
 ## 1. Verdict (before the fixes)
 

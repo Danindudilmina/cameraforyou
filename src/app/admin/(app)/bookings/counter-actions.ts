@@ -16,6 +16,8 @@ import { sendEmail } from "@/lib/messages/send";
 import { customerEmails } from "@/lib/messages/templates";
 import { freeAlertsSoon } from "@/lib/alerts";
 import { addableGear, addGearBeforePickup, removePickupItem, type AddableResult } from "@/lib/booking/pickup-changes";
+import { changeItem, itemChoices, type ChoicesResult } from "@/lib/booking/change-item";
+import { CHANGE_REASONS } from "@/lib/booking/change-price";
 
 /*
  * Counter actions: each checks the role on the server, loads the booking fresh, and records who
@@ -250,6 +252,25 @@ export async function addGear(code: string, productId: string): Promise<{ ok: tr
   refresh(code);
   revalidatePath(`/admin/bookings/${code}/pickup`);
   return { ok: true, name: r.name, line: r.line };
+}
+
+/** Gear that can take the place of one item, with the new total for each. */
+export async function gearToChange(code: string, itemId: string): Promise<ChoicesResult | null> {
+  await requireStaff(["owner", "staff"]);
+  const b = codeOk(code) ? await loadBooking(code) : null;
+  return b ? itemChoices(b, itemId) : null;
+}
+
+export async function changeGear(code: string, itemId: string, productId: string, reason: string, expected: number): Promise<{ ok: true; name: string; fee: number } | { ok: false; error: string }> {
+  const me = await requireStaff(["owner", "staff"]);
+  const e = getMessages().admin.changeItem.errors;
+  const why = z.enum(CHANGE_REASONS).safeParse(reason);
+  if (!codeOk(code) || !z.uuid().safeParse(itemId).success || !z.uuid().safeParse(productId).success || !why.success || !Number.isInteger(expected)) return { ok: false, error: e.failed };
+  const r = await changeItem(code, me, itemId, productId, why.data, expected);
+  if (!r.ok) return { ok: false, error: e[r.error] };
+  refresh(code);
+  revalidatePath(`/admin/bookings/${code}/pickup`);
+  return { ok: true, name: r.name, fee: r.fee };
 }
 
 export async function removePickupGear(code: string, itemId: string): Promise<Result> {

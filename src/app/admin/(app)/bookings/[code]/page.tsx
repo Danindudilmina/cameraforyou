@@ -14,8 +14,9 @@ import { displayPhone } from "@/lib/booking/rules";
 import { getBookingSettings } from "@/lib/booking/quote";
 import { agreedLateRule, bankPayments, lateFee, moneyState, shownPayments } from "@/lib/booking/counter";
 import { lateBy } from "@/lib/late";
+import { ChangeItemForm } from "@/components/admin/ChangeItemForm";
 import { AddGearForm, RemoveGearButton } from "@/components/admin/AddGearForm";
-import { addGear, gearToAdd, removePickupGear } from "../counter-actions";
+import { addGear, changeGear, gearToAdd, gearToChange, removePickupGear } from "../counter-actions";
 import { slipNeedsStaff, refundIfWeCancel, loadBooking, paidSlip, pendingSlip } from "@/lib/booking/service";
 import { bookingBreakdown, staffDiscount } from "@/lib/booking/breakdown";
 import { bookingUrl } from "@/lib/booking/token";
@@ -185,6 +186,7 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
     cancelled: a.doneCancelled,
     extended: a.doneExtended,
     notextended: a.doneNotExtended,
+    itemchanged: t.admin.changeItem.done,
   };
   const done = typeof sp.done === "string" ? DONE[sp.done] : undefined;
 
@@ -317,12 +319,16 @@ export default async function AdminBookingPage({ params, searchParams }: PagePro
                       {i.serial ?? t.admin.today.unitNotSet}
                       {i.itemStatus !== "active" && <span className="text-muted"> ({i.itemStatus})</span>}
                     </span>
-                    {BEFORE_PICKUP.includes(b.status) && (
-                      <Suspense fallback={<span aria-hidden className="block h-11" />}>
-                        <Swaps code={b.code} itemId={i.id} swaps={swaps} />
-                      </Suspense>
-                    )}
-                    {b.status === "confirmed" && i.addedAtPickup && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
+                    <div className="flex flex-wrap items-center gap-x-4 empty:hidden">
+                      {BEFORE_PICKUP.includes(b.status) && (
+                        <Suspense fallback={<span aria-hidden className="block h-11" />}>
+                          <Swaps code={b.code} itemId={i.id} swaps={swaps} />
+                        </Suspense>
+                      )}
+                      {/* A new key after a change: the form closes and starts fresh on the new gear. */}
+                      {b.status === "confirmed" && <ChangeItemForm key={i.unitId} code={b.code} name={i.name} load={gearToChange.bind(null, b.code, i.id)} change={changeGear.bind(null, b.code, i.id)} />}
+                      {b.status === "confirmed" && i.addedAtPickup && <RemoveGearButton name={i.name} remove={removePickupGear.bind(null, b.code, i.id)} />}
+                    </div>
                   </div>
                 ))}
               </div>

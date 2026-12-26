@@ -47,7 +47,8 @@ export type Repriced = {
 export function reprice(b: Pick<BookingView, "items" | "priceSnapshot">, days: number, r: RepriceRules): Repriced {
   const lines = savedLines(b);
   const saved = savedCoupon(b);
-  const lineOf = new Map(lines.map((l) => [l.product_id, l]));
+  // The same gear can be there at two prices, when one replaced a cheaper item (change-price.ts).
+  const lineOf = (i: { productId: string; dailyPrice: number }) => lines.find((l) => l.product_id === i.productId && l.daily_price === i.dailyPrice) ?? lines.find((l) => l.product_id === i.productId);
   const ownTiers = (id: string, was?: { tiers?: DiscountTier[] | null }) => (was && "tiers" in was ? was.tiers : r.own.get(id)) ?? r.shop;
 
   // A kit counts as a kit only while all its items are marked as part of it.
@@ -63,7 +64,7 @@ export function reprice(b: Pick<BookingView, "items" | "priceSnapshot">, days: n
     const t = (tiers: DiscountTier[]) => (longRental ? tiers : []);
     const items = new Map<string, number>();
     // Gear added later never had the coupon, so it keeps its long-rental discount either way.
-    for (const i of single) items.set(i.id, rentalPrice(i.dailyPrice, days, i.addedAtPickup ? ownTiers(i.productId) : t(ownTiers(i.productId, lineOf.get(i.productId)))).total);
+    for (const i of single) items.set(i.id, rentalPrice(i.dailyPrice, days, i.addedAtPickup ? ownTiers(i.productId) : t(ownTiers(i.productId, lineOf(i)))).total);
     for (const { k, items: parts, whole } of kits) {
       if (!whole) continue;
       const total = rentalPrice(k.daily_price!, days, t(ownTiers(k.kit_id, k))).total * k.qty;

@@ -61,7 +61,7 @@ export type AddableGear = { id: string; name: string; words: string; line: numbe
 export type AddableResult = { ok: true; days: number; gear: AddableGear[] } | { ok: false; error: "not_ready" | "past" };
 
 /** Units at the booking's place that are free for all of its days (and the prep time after). */
-async function freeUnits(b: BookingView, productId?: string) {
+export async function freeUnits(b: BookingView, productId?: string) {
   const db = createAdminClient();
   const { prepGapHours } = await getBookingSettings();
   const end = new Date(new Date(b.returnAt).getTime() + prepGapHours * 3_600_000).toISOString();
@@ -84,7 +84,7 @@ async function freeUnits(b: BookingView, productId?: string) {
   return (data ?? []).filter((u) => !taken.has(u.id));
 }
 
-const cantAdd = (b: BookingView) => (b.status !== "confirmed" ? "not_ready" : new Date(b.returnAt) <= new Date() ? "past" : null);
+export const cantAdd = (b: BookingView) => (b.status !== "confirmed" ? "not_ready" : new Date(b.returnAt) <= new Date() ? "past" : null);
 
 export async function addableGear(b: BookingView): Promise<AddableResult> {
   const no = cantAdd(b);
