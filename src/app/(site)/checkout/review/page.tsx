@@ -155,7 +155,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
           )}
 
           <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} advance={settings.advanceOn} part={partText(b)} />
-          <CancelStarted className="self-center" />
+          <CancelStarted />
           </div>
         </div>
       )}

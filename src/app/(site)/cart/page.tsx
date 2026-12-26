@@ -298,11 +298,11 @@ function SeePlaced({ count }: { count: number }) {
 function AddMore({ others }: { others: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ButtonLink href="/gear" variant="secondary">
+      <ButtonLink href="/gear" variant="secondary" className="max-sm:w-full">
         <Plus aria-hidden className="size-5" />
         {getMessages().cart.addMore}
       </ButtonLink>
-      <CancelStarted others={others} />
+      <CancelStarted others={others} className="max-sm:w-full max-sm:justify-center" />
     </div>
   );
 }
