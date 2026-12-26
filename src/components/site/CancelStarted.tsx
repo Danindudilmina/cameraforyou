@@ -13,7 +13,7 @@ import { clearCart } from "./cart-store";
 
 /**
  * Stops a booking that is not sent yet (owner, 26 Dec 2026): the selected gear goes and anything held for it is free at
- * once. Dates stay, bookings already placed are not touched. On the Booking page and on Review.
+ * once. Dates stay, bookings already placed are not touched. On the Booking page, Details and Review.
  */
 export function CancelStarted({ others = false, className }: { /** This device has placed bookings too: say they stay. */ others?: boolean; className?: string }) {
   const t = useMessages().cart.stop;

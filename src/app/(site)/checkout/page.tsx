@@ -11,6 +11,7 @@ import { getBookingSettings, getCartLines, quoteCart } from "@/lib/booking/quote
 import { quoteBreakdown } from "@/lib/booking/breakdown";
 import { pickupAt, returnAt } from "@/lib/catalogue/dates";
 import { MoneySummary } from "@/components/booking/MoneySummary";
+import { CancelStarted } from "@/components/site/CancelStarted";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { DetailsForm } from "@/components/site/DetailsForm";
 import { PageLoading } from "@/components/site/PageLoading";
@@ -51,6 +52,7 @@ async function Details() {
         </p>
       </div>
       <DetailsForm />
+      <CancelStarted className="self-center" />
       </div>
       {/* Phones have the one-line version above. */}
       <aside className="sticky top-20 hidden flex-col gap-4 rounded-card border border-line bg-surface p-4 min-[768px]:flex">
