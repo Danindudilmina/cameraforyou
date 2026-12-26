@@ -1953,6 +1953,7 @@ export const en = {
     /** Before it is sent: only the selected gear goes, nothing was booked. */
     stop: {
       open: "Cancel this booking",
+      openShort: "Cancel booking",
       title: "Cancel this booking?",
       body: "All the gear you selected is removed. This booking was not sent, so there is nothing to pay.",
       others: "Your other bookings stay as they are.",
