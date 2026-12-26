@@ -33,15 +33,17 @@ async function Details() {
   const quote = await quoteCart(cart, dates, settings);
   if (!quote.allFree) redirect("/cart");
 
+  // Phones (owner, 26 Dec 2026): the page fills the screen under the header, so Continue sits at the bottom edge and the
+  // footer only comes when scrolling.
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-10 sm:px-6 min-[768px]:max-w-[1000px] md:gap-6 md:pt-6">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-10 max-sm:min-h-[calc(100dvh-56px)] max-sm:pb-0 sm:px-6 min-[768px]:max-w-[1000px] md:gap-6 md:pt-6">
       <Link href="/cart" className="-ml-2 flex min-h-11 items-center gap-2 self-start rounded-card px-2 font-medium hover:bg-hover">
         <ArrowLeft aria-hidden className="size-5" />
         {t.cart.title}
       </Link>
       <CheckoutSteps current="details" />
-      <div className="grid items-start gap-x-8 gap-y-4 min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+      <div className="grid items-start gap-x-8 gap-y-4 max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:items-stretch min-[768px]:grid-cols-[minmax(0,1fr)_320px] md:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="flex min-w-0 flex-col gap-4 max-sm:flex-1 md:gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold">{t.checkout.details.title}</h1>
         <p className="text-sm text-muted tabular min-[768px]:hidden">

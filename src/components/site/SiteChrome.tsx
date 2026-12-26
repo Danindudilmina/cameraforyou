@@ -62,7 +62,7 @@ export function SiteChrome({
         showLanguage={false}
         desktopExtras={<HeaderDates />}
       />
-      <div data-focused={FOCUSED.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
+      <div data-focused={FOCUSED.test(pathname) || undefined} className={cn("group/site flex min-h-[calc(100dvh-56px)] flex-col", FOCUSED.test(pathname) ? "pb-[var(--safe-bottom)] md:pb-0" : navHidden ? "pb-[calc(96px+var(--safe-bottom))] md:pb-0" : "pb-[calc(56px+var(--safe-bottom))] md:pb-0")}>{children}</div>
       {!navHidden && <BottomNav withBooking bookingCount={count} />}
       {!NO_WA_BUTTON.test(pathname) && <WhatsAppButton raised={navHidden} besideBar={bar === "bar" || NO_WA_ON_PHONE.test(pathname)} />}
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
