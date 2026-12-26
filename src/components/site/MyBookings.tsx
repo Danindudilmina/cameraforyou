@@ -10,15 +10,15 @@ import { STATUS_LOOK, TONE_TEXT } from "@/lib/booking/status-look";
 import { formatDayTime, formatRs } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-/** Bookings of this phone and of the number entered on it (Booking tab): current ones open, past ones folded away. `wide`: the payment moves to the right side on tablets and computers. */
-export function MyBookings({ current, past, byNumber, wide = false }: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean; wide?: boolean }) {
+/** Bookings of this phone and of the number entered on it (Booking tab): current ones open, past ones folded away. The payment sits in the middle of the right side wherever the list itself is 512px or wider (owner, 26 Dec: also in the fold). */
+export function MyBookings({ current, past, byNumber }: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean }) {
   const t = getMessages().cart.placed;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       {current.length > 0 && (
         <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {current.map((b) => (
-            <Row key={b.code} b={b} wide={wide} />
+            <Row key={b.code} b={b} />
           ))}
         </ul>
       )}
@@ -27,7 +27,7 @@ export function MyBookings({ current, past, byNumber, wide = false }: { current:
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">{fill(t.past, { n: past.length })}</summary>
           <ul className="divide-y divide-line border-t border-line">
             {past.map((b) => (
-              <Row key={b.code} b={b} again wide={wide} />
+              <Row key={b.code} b={b} again />
             ))}
           </ul>
         </details>
@@ -51,7 +51,7 @@ function nextUp(list: MyBooking[]) {
  * While a new booking is being put together (owner, 26 Dec): the bookings already placed fold into one line, so the new one
  * gets the attention. Late gear and a missed pickup are never hidden: they stay above it.
  */
-export function FoldedBookings({ current, past, byNumber, wide = false }: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean; wide?: boolean }) {
+export function FoldedBookings({ current, past, byNumber }: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean }) {
   const t = getMessages().cart.placed;
   const urgent = current.filter((b) => b.kind === "overdue" || b.kind === "missed");
   const rest = current.filter((b) => !urgent.includes(b));
@@ -61,7 +61,7 @@ export function FoldedBookings({ current, past, byNumber, wide = false }: { curr
       {urgent.length > 0 && (
         <>
           <h2 className="text-xl font-bold">{t.title}</h2>
-          <MyBookings current={urgent} past={[]} byNumber wide={wide} />
+          <MyBookings current={urgent} past={[]} byNumber />
         </>
       )}
       {(rest.length > 0 || past.length > 0) && (
@@ -76,7 +76,7 @@ export function FoldedBookings({ current, past, byNumber, wide = false }: { curr
             <ChevronDown aria-hidden className="size-5 shrink-0 max-sm:hidden text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
           <div className="pt-3">
-            <MyBookings current={rest} past={past} byNumber={byNumber} wide={wide} />
+            <MyBookings current={rest} past={past} byNumber={byNumber} />
           </div>
         </details>
       )}
@@ -98,13 +98,13 @@ const PAY_WHEN: Partial<Record<MyBooking["status"], "pickup" | "transfer" | "now
  * once paid it is a quiet "Paid Rs 9,500". Late gear and a missed pickup come before any payment.
  * Never a second coloured status: the row has one, the booking's.
  */
-function Action({ b, wide }: { b: MyBooking; wide: boolean }) {
+function Action({ b }: { b: MyBooking }) {
   const p = getMessages().cart.placed;
   const when = PAY_WHEN[b.status];
-  const place = cn("justify-self-end text-right tabular", wide && "min-[768px]:col-start-2 min-[768px]:row-span-4 min-[768px]:row-start-1");
+  const place = "justify-self-end text-right tabular @lg:col-start-2 @lg:row-span-4 @lg:row-start-1";
   const say = (big: string, small: (string | false)[]) => (
-    <span className={cn(place, "flex flex-col items-end self-baseline", wide && "min-[768px]:self-center")}>
-      <span className={cn("font-semibold whitespace-nowrap", wide && "min-[768px]:text-xl min-[768px]:leading-7 min-[768px]:font-bold")}>{big}</span>
+    <span className={cn(place, "flex flex-col items-end self-baseline @lg:self-center")}>
+      <span className="font-semibold whitespace-nowrap @lg:text-xl @lg:leading-7 @lg:font-bold">{big}</span>
       {small.filter(Boolean).map((line) => (
         <span key={line as string} className="text-sm whitespace-nowrap text-muted">{line}</span>
       ))}
@@ -122,11 +122,11 @@ function Action({ b, wide }: { b: MyBooking; wide: boolean }) {
     );
   }
   return (
-    <span className={cn(place, "flex flex-col items-end self-baseline", wide && "min-[768px]:self-center")}>
-      <span className={cn("font-semibold whitespace-nowrap", wide && "min-[768px]:text-xl min-[768px]:leading-7 min-[768px]:font-bold")}>{fill(p.pay, { amount: formatRs(b.toPay) })}</span>
+    <span className={cn(place, "flex flex-col items-end self-baseline @lg:self-center")}>
+      <span className="font-semibold whitespace-nowrap @lg:text-xl @lg:leading-7 @lg:font-bold">{fill(p.pay, { amount: formatRs(b.toPay) })}</span>
       <span className="text-sm whitespace-nowrap text-muted">
         {p.when[when]}
-        {wide && b.toPay < b.rentalFee && <span className="hidden min-[768px]:inline"> · {fill(p.partPaid, { amount: formatRs(b.rentalFee - b.toPay) })}</span>}
+        {b.toPay < b.rentalFee && <span className="hidden @lg:inline"> · {fill(p.partPaid, { amount: formatRs(b.rentalFee - b.toPay) })}</span>}
       </span>
     </span>
   );
@@ -152,10 +152,10 @@ function Dates({ b }: { b: MyBooking }) {
 
 /**
  * One order on every width (owner, 25 Dec): status, gear (the largest words), dates, place. What to do is on the right:
- * beside the place on phones, in the middle of the right side with `wide` from 768px.
+ * beside the place on phones, in the middle of the right side when the list is 512px or wider.
  * The status is the same tag the shop sees (status-look). The full gear list and booking number are on the booking's own page.
  */
-function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean; wide?: boolean }) {
+function Row({ b, again = false }: { b: MyBooking; again?: boolean }) {
   const t = getMessages();
   const p = t.cart.placed;
   const [first = "", ...others] = b.items;
@@ -163,20 +163,17 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
     <li>
       <Link
         href={`/booking/${b.code}${b.k ? `?k=${b.k}` : ""}`}
-        className={cn(
-          "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-3 outline-offset-[-2px] hover:bg-hover",
-          wide && "min-[768px]:grid-cols-[minmax(0,1fr)_auto_auto] min-[768px]:gap-x-4 min-[768px]:px-4",
-        )}
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-3 outline-offset-[-2px] hover:bg-hover @lg:grid-cols-[minmax(0,1fr)_auto_auto] @lg:gap-x-4 @lg:px-4"
       >
-        <span className={cn("col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1", wide && "min-[768px]:col-span-1")}>
+        <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 @lg:col-span-1">
           <StatusLabel {...STATUS_LOOK[b.kind]} className="whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-xs">
             {b.kind === "missed" ? t.booking.missed : t.booking.statusTag[b.kind === "overdue" ? "overdue" : b.status]}
           </StatusLabel>
           {b.late && <span className={cn("text-sm font-semibold whitespace-nowrap tabular", TONE_TEXT[STATUS_LOOK[b.kind].tone])}>{b.late}</span>}
-          <ChevronRight aria-hidden className={cn("ml-auto size-4 shrink-0 text-muted", wide && "min-[768px]:hidden")} />
+          <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-muted @lg:hidden" />
         </span>
-        {wide && <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-muted min-[768px]:col-start-3 min-[768px]:row-span-4 min-[768px]:row-start-1 min-[768px]:block" />}
-        <span className={cn("col-span-2 min-w-0 text-lg leading-6 font-semibold break-words", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1")}>
+        <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-muted @lg:col-start-3 @lg:row-span-4 @lg:row-start-1 @lg:block" />
+        <span className="col-span-2 min-w-0 text-lg leading-6 font-semibold break-words @lg:col-span-1 @lg:col-start-1">
           {first}
           {others.length > 0 && (
             <>
@@ -185,14 +182,14 @@ function Row({ b, again = false, wide = false }: { b: MyBooking; again?: boolean
             </>
           )}
         </span>
-        <span className={cn("col-span-2 text-sm text-muted tabular", wide && "min-[768px]:col-span-1 min-[768px]:col-start-1")}>
+        <span className="col-span-2 text-sm text-muted tabular @lg:col-span-1 @lg:col-start-1">
           <Dates b={b} />
         </span>
-        <span className={cn("self-baseline text-sm text-muted", wide && "min-[768px]:col-start-1")}>{b.place}</span>
-        <Action b={b} wide={wide} />
+        <span className="self-baseline text-sm text-muted @lg:col-start-1">{b.place}</span>
+        <Action b={b} />
       </Link>
       {(again || b.status === "returned") && (
-        <form action={bookAgain.bind(null, b.code)} className={cn("px-3 pb-1", wide && "min-[768px]:px-4")}>
+        <form action={bookAgain.bind(null, b.code)} className="px-3 pb-1 @lg:px-4">
           <button type="submit" aria-label={`${t.booking.bookAgain}: ${b.items.join(", ")}`} className="flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
             <RotateCcw aria-hidden className="size-4 shrink-0" />
             {t.booking.bookAgain}
