@@ -1986,6 +1986,7 @@ export const en = {
       see: { one: "See your 1 placed booking", other: "See your {n} placed bookings" },
       past: "Past bookings ({n})",
       paid: "Paid {amount}",
+      paidShort: "Paid",
       pay: "Pay {amount}",
       when: { pickup: "at pickup", transfer: "by bank transfer", now: "now" },
       partPaid: "{amount} paid",

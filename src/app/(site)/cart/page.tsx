@@ -113,7 +113,7 @@ async function Cart() {
         <ActionBar>
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </ActionBar>
-        <Placed placed={placed} wide />
+        <Placed placed={placed} />
       </div>
     );
   }
@@ -274,12 +274,12 @@ async function Cart() {
 }
 
 /** Bookings already sent, below the gear still being chosen. */
-function Placed({ placed, wide = false }: { placed: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean }; wide?: boolean }) {
+function Placed({ placed }: { placed: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean } }) {
   if (!placed.current.length && !placed.past.length) return null;
   return (
     <section id="placed" className="flex min-w-0 scroll-mt-32 flex-col gap-3 border-t border-line pt-6">
       <h2 className="text-xl font-bold">{getMessages().cart.placed.title}</h2>
-      <MyBookings {...placed} wide={wide} />
+      <MyBookings {...placed} compact />
     </section>
   );
 }
