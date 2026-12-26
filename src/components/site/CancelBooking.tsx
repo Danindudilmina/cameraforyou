@@ -17,7 +17,7 @@ export function CancelBooking({ code, k, refundText }: { code: string; k: string
   const [pending, start] = useTransition();
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-center font-medium text-danger underline underline-offset-4">
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center self-center font-medium text-danger sm:self-start underline underline-offset-4">
         {t.cancel}
       </button>
       <Sheet

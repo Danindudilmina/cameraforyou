@@ -297,12 +297,12 @@ function SeePlaced({ count }: { count: number }) {
 /** Add more gear, or stop altogether. */
 function AddMore({ others }: { others: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ButtonLink href="/gear" variant="secondary" className="max-sm:w-full">
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 sm:justify-start sm:gap-x-4">
+      <ButtonLink href="/gear" variant="secondary" className="max-sm:grow max-sm:px-3">
         <Plus aria-hidden className="size-5" />
         {getMessages().cart.addMore}
       </ButtonLink>
-      <CancelStarted others={others} className="max-sm:w-full max-sm:justify-center" />
+      <CancelStarted others={others} />
     </div>
   );
 }

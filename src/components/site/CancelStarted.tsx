@@ -8,14 +8,13 @@ import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { afterDialogClosed } from "@/components/ui/useModalDialog";
 import { useMessages } from "@/i18n/client";
-import { cn } from "@/lib/cn";
 import { clearCart } from "./cart-store";
 
 /**
  * Stops a booking that is not sent yet (owner, 26 Dec 2026): the selected gear goes and anything held for it is free at
  * once. Dates stay, bookings already placed are not touched. On the Booking page, Details and Review.
  */
-export function CancelStarted({ others = false, className }: { /** This device has placed bookings too: say they stay. */ others?: boolean; className?: string }) {
+export function CancelStarted({ others = false }: { /** This device has placed bookings too: say they stay. */ others?: boolean }) {
   const t = useMessages().cart.stop;
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -36,7 +35,7 @@ export function CancelStarted({ others = false, className }: { /** This device h
     });
   return (
     <>
-      <button type="button" onClick={() => (setFailed(false), setOpen(true))} className={cn("flex min-h-11 items-center self-center font-medium text-danger underline underline-offset-4", className)}>
+      <button type="button" onClick={() => (setFailed(false), setOpen(true))} className="flex min-h-11 items-center self-center font-medium text-danger sm:self-start underline underline-offset-4">
         {t.open}
       </button>
       <Sheet
