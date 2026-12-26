@@ -20,7 +20,7 @@ import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
 import { CouponBox } from "@/components/site/CouponBox";
-import { MyBookings } from "@/components/site/MyBookings";
+import { FoldedBookings, MyBookings } from "@/components/site/MyBookings";
 import { BookingsSkeleton } from "@/components/site/BookingsSkeleton";
 import { myBookings, type MyBooking } from "@/lib/booking/my-bookings";
 import { quoteBreakdown } from "@/lib/booking/breakdown";
@@ -113,7 +113,7 @@ async function Cart() {
         <ActionBar>
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </ActionBar>
-        <Placed placed={placed} />
+        <Placed placed={placed} wide />
       </div>
     );
   }
@@ -273,13 +273,12 @@ async function Cart() {
   );
 }
 
-/** Bookings already sent, below the gear still being chosen. */
-function Placed({ placed }: { placed: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean } }) {
+/** Bookings already sent, folded below the gear still being chosen. */
+function Placed({ placed, wide = false }: { placed: { current: MyBooking[]; past: MyBooking[]; byNumber: boolean }; wide?: boolean }) {
   if (!placed.current.length && !placed.past.length) return null;
   return (
-    <section id="placed" className="flex min-w-0 scroll-mt-32 flex-col gap-3 border-t border-line pt-6">
-      <h2 className="text-xl font-bold">{getMessages().cart.placed.title}</h2>
-      <MyBookings {...placed} compact />
+    <section id="placed" aria-label={getMessages().cart.placed.title} className="min-w-0 scroll-mt-32 border-t border-line pt-6">
+      <FoldedBookings {...placed} wide={wide} />
     </section>
   );
 }
