@@ -36,7 +36,7 @@ export function CancelStarted({ others = false, className }: { /** This device h
     });
   return (
     <>
-      <button type="button" onClick={() => (setFailed(false), setOpen(true))} className={cn("flex min-h-11 items-center self-start font-medium text-danger underline underline-offset-4", className)}>
+      <button type="button" onClick={() => (setFailed(false), setOpen(true))} className={cn("flex min-h-11 items-center font-medium text-danger underline underline-offset-4", className ?? "self-start")}>
         {t.open}
       </button>
       <Sheet
