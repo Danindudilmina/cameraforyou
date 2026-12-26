@@ -98,7 +98,7 @@ export function DetailsForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 max-sm:flex-1">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <p className="text-muted">{stage === "phone" ? d.phoneFirst : d.newHere}</p>
 
       <TextField
@@ -175,7 +175,7 @@ export function DetailsForm() {
         </p>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-line bg-surface px-4 pt-2 pb-[max(8px,var(--safe-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+      <div data-fixed-bar className="border-line bg-surface max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(8px,var(--safe-bottom))] sm:bg-transparent">
         <Button type="submit" size="lg" loading={pending}>
           {d.continue}
         </Button>
