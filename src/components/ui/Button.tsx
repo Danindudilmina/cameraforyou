@@ -10,7 +10,7 @@ const base =
   "disabled:cursor-not-allowed aria-disabled:cursor-not-allowed touch-manipulation";
 
 const variants: Record<Variant, string> = {
-  // The one solid magenta button per view.
+  // The one solid magenta button per view, and Save in a small form opened inside a page.
   primary:
     "bg-magenta text-white hover:bg-magenta-dark active:bg-magenta-dark disabled:bg-line disabled:text-muted aria-disabled:bg-line aria-disabled:text-muted",
   secondary:

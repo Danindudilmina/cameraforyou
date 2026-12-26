@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, inputClass } from "@/components/ui/Field";
 import { ReasonField } from "@/components/admin/ReasonField";
+import { useOneOpen } from "@/components/admin/useOneOpen";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -53,7 +54,7 @@ export function BookingDecisions({ code, status, isOwner, id, idVerified, slips,
 
   const reasonBox = (label: string, list: readonly string[], confirm: string, onConfirm: () => void, extra?: React.ReactNode) => (
     <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
-      <ReasonField multiline label={label} reasons={list} value={why} onChange={setWhy} />
+      <ReasonField multiline label={label} reasons={list} value={why} onChange={(v) => { setWhy(v); setError(null); }} />
       {extra}
       <div className="flex flex-wrap gap-2">
         <Button variant="danger" loading={pending} onClick={onConfirm}>
@@ -161,7 +162,7 @@ export function CancelByUs({ code, paid, refund }: { code: string; paid: boolean
   const a = useMessages().admin.bookings;
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   // A ready reason, or "other" with the staff member's own words.
   const [pick, setPick] = useState<string | null>(null);
   const [why, setWhy] = useState("");
@@ -182,7 +183,7 @@ export function CancelByUs({ code, paid, refund }: { code: string; paid: boolean
     });
   };
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-danger bg-surface p-4">
+    <div ref={box} className="flex scroll-my-36 flex-col gap-3 rounded-card border border-danger bg-surface p-4">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-medium">{a.cancelUsReason}</legend>
         <div className="flex flex-wrap gap-2">
@@ -213,7 +214,7 @@ export function CancelByUs({ code, paid, refund }: { code: string; paid: boolean
       {pick === "other" && (
         <label className="flex flex-col gap-1">
           <span className="font-medium">{a.cancelUsWrite}</span>
-          <textarea rows={3} autoFocus className={cn(inputClass, "py-2")} value={why} onChange={(e) => setWhy(e.target.value)} />
+          <textarea rows={3} autoFocus className={cn(inputClass, "py-2")} value={why} onChange={(e) => { setWhy(e.target.value); setError(null); }} />
         </label>
       )}
       {error && (

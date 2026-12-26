@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectField, TextField, inputClass } from "@/components/ui/Field";
 import { DateTimeField, DateTimeRangeField } from "@/components/ui/DatePickers";
 import { ReasonField } from "@/components/admin/ReasonField";
+import { useOneOpen } from "@/components/admin/useOneOpen";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -42,7 +43,7 @@ function useRun() {
       {error}
     </p>
   );
-  /** Closing a form also clears its message, so it isn't there when the form opens again. */
+  /** The message goes when something in the form is changed, and when the form is closed. */
   const clear = () => setError(null);
   return { pending, run, err, clear };
 }
@@ -61,7 +62,7 @@ export function MoneySentButton({ code, paymentId, label }: { code: string; paym
 
 export function ExtensionDecision({ code, requestId }: { code: string; requestId: string }) {
   const { extra: x, reasons } = useMessages().admin;
-  const { pending, run, err } = useRun();
+  const { pending, run, err, clear } = useRun();
   const [declining, setDeclining] = useState(false);
   const [why, setWhy] = useState("");
   const router = useRouter();
@@ -79,7 +80,7 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
       </div>
       {declining && (
         <div className="flex flex-col gap-2">
-          <ReasonField label={x.declineReason} reasons={reasons.noExtension} value={why} onChange={setWhy} />
+          <ReasonField label={x.declineReason} reasons={reasons.noExtension} value={why} onChange={(v) => { setWhy(v); clear(); }} />
           <Button variant="danger" className="self-start" loading={pending} onClick={() => run(() => decideExtension(code, requestId, false, why), () => told("notextended"))}>
             {x.decline}
           </Button>
@@ -94,7 +95,7 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
   const x = useMessages().admin.extra;
   const back = useMessages().admin.counter.back;
   const { pending, run, err } = useRun();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [to, setTo] = useState(options[0]?.id ?? "");
   if (!options.length) return <p className="flex min-h-11 items-center text-sm text-muted">{x.noOtherUnit}</p>;
   // Closed until asked for, so nobody swaps a unit by accident.
@@ -105,7 +106,7 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
       </button>
     );
   return (
-    <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-end">
+    <div ref={box} className="flex w-full scroll-my-36 flex-col gap-2 sm:flex-row sm:items-end">
       {/* The list takes the spare width and cuts long names short; the button keeps its one line. */}
       <div className="min-w-0 flex-1">
         <SelectField label={x.swapTo} value={to} onChange={(e) => setTo(e.currentTarget.value)}>
@@ -117,10 +118,10 @@ export function SwapUnit({ code, itemId, options }: { code: string; itemId: stri
         </SelectField>
       </div>
       <div className="flex gap-2">
-        <Button variant="secondary" className="shrink-0 whitespace-nowrap" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to), () => setOpen(false))}>
+        <Button className="shrink-0 whitespace-nowrap" loading={pending} onClick={() => run(() => swapUnit(code, itemId, to), () => setOpen(false))}>
           {x.swap}
         </Button>
-        <Button variant="ghost" onClick={() => setOpen(false)}>
+        <Button variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
           {back}
         </Button>
       </div>
@@ -152,12 +153,13 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
   const t = useMessages().admin;
   const x = t.extra;
   const { pending, run, err, clear } = useRun();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [p, setP] = useState(pickup);
   const [r, setR] = useState(ret);
   const [why, setWhy] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const check = async (np: string, nr: string) => {
+    clear();
     const res = await previewDates(code, np, nr);
     setPreview(res.ok ? `${fill(x.newFee, { fee: res.fee })}${res.clash ? ` · ${fill(t.calendar.clash, { what: res.clash })}` : ""}` : res.error);
   };
@@ -168,16 +170,16 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
       </Button>
     );
   return (
-    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
+    <div ref={box} className="flex w-full scroll-my-36 flex-col gap-3 rounded-card border border-ink p-3">
       {pickupLocked ? (
         <DateTimeField label={x.newReturn} value={r} min={p.slice(0, 10)} onChange={(v) => { setR(v); check(p, v); }} />
       ) : (
         <DateTimeRangeField label={x.changeDates} from={p} to={r} min={colomboLocalInput(new Date()).slice(0, 10)} fromTimeLabel={x.newPickup} untilTimeLabel={x.newReturn} onChange={(np, nr) => { setP(np); setR(nr); check(np, nr); }} />
       )}
       {preview && <p className="font-medium">{preview}</p>}
-      <ReasonField label={x.discountReason} reasons={t.reasons.changeDates} value={why} onChange={setWhy} />
+      <ReasonField label={x.discountReason} reasons={t.reasons.changeDates} value={why} onChange={(v) => { setWhy(v); clear(); }} />
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
+        <Button loading={pending} onClick={() => run(() => changeDates(code, p, r, why), () => setOpen(false))}>
           {x.saveDates}
         </Button>
         <Button
@@ -199,7 +201,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
 export function DiscountForm({ code }: { code: string }) {
   const { extra: x, reasons, counter: c } = useMessages().admin;
   const { pending, run, err, clear } = useRun();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [amount, setAmount] = useState("");
   const [why, setWhy] = useState("");
   const close = () => {
@@ -215,11 +217,11 @@ export function DiscountForm({ code }: { code: string }) {
       </Button>
     );
   return (
-    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3">
-      <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.currentTarget.value.replace(/\D/g, ""))} />
-      <ReasonField label={x.discountReason} reasons={reasons.discount} value={why} onChange={setWhy} />
+    <div ref={box} className="flex w-full scroll-my-36 flex-col gap-3 rounded-card border border-ink p-3">
+      <TextField label={x.discountAmount} inputMode="numeric" value={amount} onChange={(e) => { setAmount(e.currentTarget.value.replace(/\D/g, "")); clear(); }} />
+      <ReasonField label={x.discountReason} reasons={reasons.discount} value={why} onChange={(v) => { setWhy(v); clear(); }} />
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), close)}>
+        <Button loading={pending} onClick={() => run(() => addDiscount(code, Number(amount), why), close)}>
           {x.saveDiscount}
         </Button>
         <Button variant="secondary" disabled={pending} onClick={close}>
@@ -235,7 +237,7 @@ export function DiscountForm({ code }: { code: string }) {
 export function RemoveDiscount({ code, amount, reason, from, to }: { code: string; amount: string; reason: string | null; from: string; to: string }) {
   const { extra: x, counter: c } = useMessages().admin;
   const { pending, run, err } = useRun();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useOneOpen();
   return (
     <div className="flex w-full flex-col gap-2 border-t border-line pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -270,7 +272,7 @@ export function RemoveDiscount({ code, amount, reason, from, to }: { code: strin
 export function NoShowButton({ code }: { code: string }) {
   const { counter: c, reasons } = useMessages().admin;
   const { pending, run, err, clear } = useRun();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [why, setWhy] = useState("");
   const close = () => {
     setOpen(false);
@@ -284,8 +286,8 @@ export function NoShowButton({ code }: { code: string }) {
       </button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-card border border-ink p-3">
-      <ReasonField label={c.lowerReason} reasons={reasons.noShow} value={why} onChange={setWhy} />
+    <div ref={box} className="flex scroll-my-36 flex-col gap-2 rounded-card border border-ink p-3">
+      <ReasonField label={c.lowerReason} reasons={reasons.noShow} value={why} onChange={(v) => { setWhy(v); clear(); }} />
       <div className="flex flex-wrap gap-2">
         <Button variant="danger" loading={pending} onClick={() => run(() => markNoShow(code, why))}>
           {c.noShowConfirm}

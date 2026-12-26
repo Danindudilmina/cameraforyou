@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/Field";
 import { LensSpinner } from "@/components/ui/LensSpinner";
 import { inputClass } from "@/components/ui/styles";
+import { useOneOpen } from "@/components/admin/useOneOpen";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -33,7 +34,7 @@ export function ChangeItemForm({ code, name, load, change }: Props) {
   const c = t.admin.changeItem;
   const n = t.admin.newBooking;
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [list, setList] = useState<Extract<ChoicesResult, { ok: true }> | null>(null);
   const [reason, setReason] = useState<ChangeReason | "">("");
   const [q, setQ] = useState("");
@@ -102,7 +103,7 @@ export function ChangeItemForm({ code, name, load, change }: Props) {
   const ready = list && reason && !(asked && list.inKit);
 
   return (
-    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3" aria-busy={busy}>
+    <div ref={box} className="flex w-full scroll-my-36 flex-col gap-3 rounded-card border border-ink p-3" aria-busy={busy}>
       <div className="flex flex-col gap-1">
         <h3 className="font-semibold break-words">{fill(c.title, { name })}</h3>
         {list && <p className="text-sm text-muted tabular">{fill(c.now, { price: formatRs(list.now) })}</p>}

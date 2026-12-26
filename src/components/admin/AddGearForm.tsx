@@ -7,6 +7,7 @@ import type { AddableResult } from "@/lib/booking/pickup-changes";
 import { Button } from "@/components/ui/Button";
 import { LensSpinner } from "@/components/ui/LensSpinner";
 import { inputClass } from "@/components/ui/styles";
+import { useOneOpen } from "@/components/admin/useOneOpen";
 import { useMessages } from "@/i18n/client";
 import { fill, plural } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
@@ -26,7 +27,7 @@ export function AddGearForm({ load, add }: Props) {
   const g = t.admin.addGear;
   const n = t.admin.newBooking;
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, box] = useOneOpen();
   const [list, setList] = useState<Extract<AddableResult, { ok: true }> | null>(null);
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
@@ -87,7 +88,7 @@ export function AddGearForm({ load, add }: Props) {
   const found = (list?.gear ?? []).filter((r) => words.every((w) => compact(`${r.name} ${r.words}`).includes(compact(w))));
   const shown = all || words.length ? found : found.slice(0, FIRST);
   return (
-    <div className="flex w-full flex-col gap-3 rounded-card border border-ink p-3" aria-busy={busy}>
+    <div ref={box} className="flex w-full scroll-my-36 flex-col gap-3 rounded-card border border-ink p-3" aria-busy={busy}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 className="font-semibold">{t.admin.counter.extraAdd}</h3>
         {list && <p className="text-sm text-muted">{plural(n.days, list.days)}</p>}
