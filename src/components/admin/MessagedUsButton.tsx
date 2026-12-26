@@ -26,7 +26,7 @@ export function MessagedUsButton({ phone, busy, onConfirm }: { phone: string; bu
     <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
       <p className="font-medium">{fill(q.messagedUsCheck, { phone: displayPhone(phone) })}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" loading={busy} onClick={onConfirm}>
+        <Button loading={busy} onClick={onConfirm}>
           <Check aria-hidden className="size-5" />
           {q.messagedUsYes}
         </Button>

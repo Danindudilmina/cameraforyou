@@ -115,7 +115,7 @@ export type Shown = {
  * `autoClose` (counting items at pickup, return, prepare and stock check); problems stay until
  * "Scan next" or the X is tapped. Escape closes it on a keyboard.
  */
-export function ScanSheet({ shown, onClose, autoClose = false, children }: { shown: Shown | null; onClose: () => void; autoClose?: boolean; children?: React.ReactNode }) {
+export function ScanSheet({ shown, onClose, autoClose = false, formOpen = false, children }: { shown: Shown | null; onClose: () => void; autoClose?: boolean; /** A small form is open inside: its Save is the magenta button, not "Scan next". */ formOpen?: boolean; children?: React.ReactNode }) {
   const m = useMessages().admin.scan;
   const common = useMessages().common;
   const closeRef = useRef(onClose);
@@ -159,7 +159,7 @@ export function ScanSheet({ shown, onClose, autoClose = false, children }: { sho
           <ScanResult shown={shown}>{children}</ScanResult>
         </div>
         <div className="px-4 pt-3 pb-[max(12px,var(--safe-bottom))]">
-          <Button size="lg" className="w-full" onClick={onClose}>
+          <Button variant={formOpen ? "secondary" : "primary"} size="lg" className="w-full" onClick={onClose}>
             {m.scanNext}
           </Button>
         </div>

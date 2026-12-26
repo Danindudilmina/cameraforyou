@@ -306,7 +306,7 @@ export function PickupWizard(p: PickupProps) {
           {adding ? (
             <div className="flex flex-col gap-2 rounded-card border-2 border-info bg-info-tint p-3 text-info sm:flex-row sm:items-center">
               <p className="flex-1 font-semibold">{c.addingIntro}</p>
-              <Button variant="secondary" onClick={() => setAdding(false)}>
+              <Button onClick={() => setAdding(false)}>
                 {c.addingDone}
               </Button>
             </div>

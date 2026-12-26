@@ -79,9 +79,9 @@ export function UnitLabelTools({ unitId, shortCode, isOwner, lost }: { unitId: s
       {open && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted">{open === "replace" ? t.labels.replaceHint : t.lost.hint}</p>
-          <ReasonField key={open} label={open === "replace" ? t.labels.replaceReason : t.lost.reason} reasons={open === "replace" ? t.reasons.newLabel : t.reasons.lost} value={why} onChange={setWhy} />
+          <ReasonField key={open} label={open === "replace" ? t.labels.replaceReason : t.lost.reason} reasons={open === "replace" ? t.reasons.newLabel : t.reasons.lost} value={why} onChange={(v) => { setWhy(v); setError(null); }} />
           <Button
-            variant={open === "lost" ? "danger" : "secondary"}
+            variant={open === "lost" ? "danger" : "primary"}
             className="self-start"
             loading={busy}
             onClick={() => void run(() => (open === "replace" ? replaceLabel(unitId, why) : reportLost(unitId, why)), open === "replace" ? t.labels.replaced : t.lost.report)}

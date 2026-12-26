@@ -145,7 +145,7 @@ export function AddGearForm({ load, add }: Props) {
           )}
         </>
       )}
-      <Button variant="secondary" className="self-start" disabled={adding !== null} onClick={() => setOpen(false)}>
+      <Button variant={list ? "primary" : "secondary"} className="self-start" disabled={adding !== null} onClick={() => setOpen(false)}>
         {list ? t.admin.counter.addingDone : t.admin.counter.back}
       </Button>
     </div>

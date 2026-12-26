@@ -256,7 +256,7 @@ export function Scanner({ onCode, autoStart = true, paused = false, goodKey = nu
             spellCheck={false}
             enterKeyHint="go"
           />
-          <Button type="submit" variant="secondary" className="self-start" loading={busy} loadingLabel={m.checking}>
+          <Button type="submit" className="self-start" loading={busy} loadingLabel={m.checking}>
             {m.typeSubmit}
           </Button>
         </form>

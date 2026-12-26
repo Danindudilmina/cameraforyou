@@ -70,8 +70,8 @@ export function ExtensionDecision({ code, requestId }: { code: string; requestId
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {/* Outlined: the page's one magenta button is the main action at the top. */}
-        <Button variant="secondary" loading={pending && !declining} onClick={() => run(() => decideExtension(code, requestId, true, ""), () => told("extended"))}>
+        {/* Outlined once Decline is open, so only the answer being given stands out. */}
+        <Button variant={declining ? "secondary" : "primary"} loading={pending && !declining} onClick={() => run(() => decideExtension(code, requestId, true, ""), () => told("extended"))}>
           {x.approve}
         </Button>
         <Button variant="secondary" onClick={() => setDeclining(!declining)}>
@@ -141,7 +141,7 @@ export function NotesForm({ code, notes }: { code: string; notes: string }) {
         <span className="text-sm text-muted">{x.notesHint}</span>
         <textarea rows={3} className={cn(inputClass, "py-2")} value={v} onChange={(e) => setV(e.currentTarget.value)} />
       </label>
-      <Button variant="secondary" className="self-start" loading={pending} onClick={() => run(() => saveNotes(code, v))}>
+      <Button className="self-start" disabled={v === notes} loading={pending} onClick={() => run(() => saveNotes(code, v))}>
         {x.saveNotes}
       </Button>
       {err}

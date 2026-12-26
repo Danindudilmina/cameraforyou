@@ -123,7 +123,7 @@ export function PickupIdPhotos({ code, onSaved }: { code: string; onSaved: () =>
           {error}
         </p>
       )}
-      <Button variant="secondary" onClick={save} loading={pending} className="self-start">
+      <Button onClick={save} disabled={parts.some((x) => !files[x])} loading={pending} className="self-start">
         {c.idPhotoSave}
       </Button>
     </section>

@@ -41,7 +41,6 @@ export function PolicyEditor(p: { kind: string; title: string; path: string; ver
       <Checkbox label={a.lawyerBox} checked={checked} onChange={(e) => setChecked(e.currentTarget.checked)} />
       {changed && <p className="text-sm">{fill(a.willPublish, { version: p.version + 1 })}</p>}
       <Button
-        variant="secondary"
         className="self-start"
         disabled={!changed}
         loading={pending}

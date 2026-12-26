@@ -32,6 +32,7 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
   const [session, setSession] = useState<string>(() => (typeof crypto !== "undefined" ? newId() : ""));
   const [stock, setStock] = useState<Awaited<ReturnType<typeof stockSummary>>>(null);
   const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const soundRef = useRef(sound);
   useEffect(() => {
@@ -159,8 +160,8 @@ export function ScanScreen({ initialMode, initialCode, canPrepare, places = [] }
       <WaitingNote n={queue.pending} />
       <Checkbox label={m.sound} checked={sound} onChange={(e) => setSound(e.currentTarget.checked)} />
 
-      <ScanSheet shown={lost ? null : shown} onClose={() => setShown(null)} autoClose={mode !== "lookup"}>
-        {mode === "lookup" && reply && <LookupActions r={reply} onDone={(text) => setShown({ tone: "good", title: text, key: newId() })} />}
+      <ScanSheet shown={lost ? null : shown} onClose={() => setShown(null)} autoClose={mode !== "lookup"} formOpen={formOpen}>
+        {mode === "lookup" && reply && <LookupActions r={reply} onForm={setFormOpen} onDone={(text) => setShown({ tone: "good", title: text, key: newId() })} />}
       </ScanSheet>
 
       {mode === "stock" && (
@@ -244,9 +245,13 @@ function StockList({ title, rows, tone }: { title: string; rows: StockRow[]; ton
 }
 
 /** What a look-up scan offers next (docs/addon-qr-whatsapp.md, "What a scan offers"). */
-function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => void }) {
+function LookupActions({ r, onForm, onDone }: { r: ScanReply; onForm: (open: boolean) => void; onDone: (text: string) => void }) {
   const { scan: m, reasons } = useMessages().admin;
   const [form, setForm] = useState<"maint" | "ready" | null>(null);
+  useEffect(() => {
+    onForm(form !== null);
+    return () => onForm(false);
+  }, [form, onForm]);
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("3");
   const [error, setError] = useState<string | null>(null);
@@ -314,9 +319,9 @@ function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => 
           )}
           {form === "maint" ? (
             <div className="flex flex-col gap-3">
-              <ReasonField label={m.maintReason} reasons={reasons.maintenance} value={reason} onChange={setReason} />
+              <ReasonField label={m.maintReason} reasons={reasons.maintenance} value={reason} onChange={(v) => { setReason(v); setError(null); }} />
               <TextField label={m.maintDays} inputMode="numeric" value={days} onChange={(e) => setDays(e.currentTarget.value.replace(/\D/g, "").slice(0, 2))} />
-              <Button variant="secondary" loading={busy} onClick={() => void run(() => sendToMaintenance({ unitId: r.unit!.id, reason, days: Number(days || 0) }))}>
+              <Button loading={busy} onClick={() => void run(() => sendToMaintenance({ unitId: r.unit!.id, reason, days: Number(days || 0) }))}>
                 {m.toMaintenance}
               </Button>
             </div>
@@ -333,8 +338,8 @@ function LookupActions({ r, onDone }: { r: ScanReply; onDone: (text: string) => 
           {n.reason && <p className="text-muted">{n.reason}</p>}
           {form === "ready" ? (
             <div className="flex flex-col gap-3">
-              <ReasonField label={m.readyNote} optional none={reasons.noNote} reasons={reasons.ready} value={reason} onChange={setReason} />
-              <Button variant="secondary" loading={busy} onClick={() => void run(() => markReady(n.reservationId, reason))}>
+              <ReasonField label={m.readyNote} optional none={reasons.noNote} reasons={reasons.ready} value={reason} onChange={(v) => { setReason(v); setError(null); }} />
+              <Button loading={busy} onClick={() => void run(() => markReady(n.reservationId, reason))}>
                 {m.markReady}
               </Button>
             </div>
