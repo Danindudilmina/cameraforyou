@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
-import { formatDayTime, formatRs } from "@/lib/format";
+import { colomboDateKey, formatDayTime, formatRs } from "@/lib/format";
 import { facts, loadBooking } from "@/lib/booking/service";
 import { completeCheckIn, completePickup, completeReturn, handoverUploadLink, markMoneySent, type UploadTarget } from "@/lib/booking/handover";
 import { applyDates, clashFor, priceForDates } from "@/lib/booking/changes";
@@ -123,6 +123,9 @@ export async function saveNotes(code: string, notes: string): Promise<Result> {
 const local = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 const colombo = (v: string) => new Date(`${v}:00+05:30`);
 
+/** A pickup can stay on the day it has, but never move to a day that is over. */
+const pastPickup = (was: string, now: Date) => colomboDateKey(now) < colomboDateKey(new Date()) && colomboDateKey(now) !== colomboDateKey(new Date(was));
+
 /** New dates and the fee they would cost (shown before saving). */
 export async function previewDates(code: string, pickup: string, ret: string): Promise<{ ok: true; fee: string; days: number; clash: string | null } | { ok: false; error: string }> {
   await requireStaff(["owner"]);
@@ -131,6 +134,7 @@ export async function previewDates(code: string, pickup: string, ret: string): P
   const p = colombo(pickup);
   const r = colombo(ret);
   if (r <= p) return { ok: false, error: getMessages().admin.calendar.badDates };
+  if (pastPickup(b.pickupAt, p)) return { ok: false, error: getMessages().admin.calendar.pastPickup };
   const price = await priceForDates(b, p, r);
   return { ok: true, fee: formatRs(price.fee), days: price.days, clash: await clashFor(b, p, r) };
 }
@@ -143,6 +147,7 @@ export async function changeDates(code: string, pickup: string, ret: string, why
   const p = b.status === "picked_up" ? new Date(b.pickupAt) : colombo(pickup);
   const r = colombo(ret);
   if (r <= p) return { ok: false, error: getMessages().admin.calendar.badDates };
+  if (pastPickup(b.pickupAt, p)) return { ok: false, error: getMessages().admin.calendar.pastPickup };
   const price = await applyDates(b, p, r, { userId: me.userId, reason: why.trim().slice(0, 300) });
   if (!price.ok) return { ok: false, error: price.clash !== undefined ? fill(getMessages().admin.calendar.clash, { what: price.clash }) : price.error };
   await audit(me.userId, "booking.change_dates", code, { from: { pickup: b.pickupAt, return: b.returnAt, fee: b.rentalFee }, to: { pickup: p, return: r, fee: price.fee }, reason: why.trim() });

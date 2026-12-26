@@ -7,7 +7,8 @@ import { BookingStatusLabel } from "@/components/admin/BookingStatusLabel";
 import { BackBar } from "@/components/admin/BackBar";
 import { requireStaffAnd } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { colomboLocalInput, formatDay, formatDayTime, formatRs } from "@/lib/format";
+import { dayLabelWithYear } from "@/lib/dates";
+import { colomboDateKey, colomboLocalInput, formatDay, formatDayTime, formatRs } from "@/lib/format";
 import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { displayPhone } from "@/lib/booking/rules";
@@ -524,9 +525,10 @@ function Fold({ title, count, open = false, children }: { title: string; count?:
 /** Phones: the day, then the time under it, so pickup and return always line up. Wider: one line. */
 function When({ at }: { at: string }) {
   const day = formatDay(new Date(at));
+  const key = colomboDateKey(new Date(at));
   return (
     <span className="flex flex-wrap gap-x-1.5 max-sm:flex-col">
-      <span className="whitespace-nowrap">{day}</span>
+      <span className="whitespace-nowrap">{dayLabelWithYear(key, colomboDateKey(new Date()))}</span>
       <span>{formatDayTime(new Date(at)).slice(day.length + 1)}</span>
     </span>
   );

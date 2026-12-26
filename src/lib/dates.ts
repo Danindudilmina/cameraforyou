@@ -76,6 +76,11 @@ export function shortDayLabel(key: DateKey): string {
   return `${shortDays[weekdayMonFirst(key)]} ${Number(key.slice(8, 10))} ${shortMonths[Number(key.slice(5, 7)) - 1]}`;
 }
 
+/** "Sat 19 Dec", or "Sun 3 Jan 2027" when it is not this year: staff can move a booking far, so a wrong year must show. */
+export function dayLabelWithYear(key: DateKey, today: DateKey): string {
+  return key.slice(0, 4) === today.slice(0, 4) ? shortDayLabel(key) : `${shortDayLabel(key)} ${key.slice(0, 4)}`;
+}
+
 /** "Saturday 19 December 2026" for screen readers. */
 export function longDayLabel(key: DateKey): string {
   const long = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

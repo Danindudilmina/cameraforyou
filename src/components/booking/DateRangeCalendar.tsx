@@ -78,12 +78,21 @@ export function DateRangeCalendar({ today, maxDay, value, onChange, closedDays, 
   const isOutOfRange = (d: DateKey) => compareKeys(d, first) < 0 || compareKeys(d, maxDay) > 0;
 
   // When earlier months are shown, open at the chosen month. Scroll only the list the calendar sits in.
+  // The sheet around it opens a moment after this runs, and nothing can scroll before that: wait until the list has a size.
   useEffect(() => {
     if (!minDay) return;
     const section = rootRef.current?.querySelector(`button[data-day="${value.start ?? today}"]`)?.closest("section");
     let box = rootRef.current?.parentElement ?? null;
     while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-    if (section && box) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+    if (!section || !box) return;
+    const list = box;
+    const watch = new ResizeObserver(() => {
+      if (!list.clientHeight) return;
+      watch.disconnect();
+      list.scrollTop += section.getBoundingClientRect().top - list.getBoundingClientRect().top - parseFloat(getComputedStyle(list).paddingTop);
+    });
+    watch.observe(list);
+    return () => watch.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the calendar opens
   }, []);
   const isClosed = (d: DateKey) => closedDays?.has(d) ?? false;

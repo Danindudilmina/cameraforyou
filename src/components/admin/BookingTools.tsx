@@ -9,6 +9,7 @@ import { ReasonField } from "@/components/admin/ReasonField";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
+import { colomboLocalInput } from "@/lib/format";
 import {
   addDiscount,
   removeDiscount,
@@ -171,7 +172,7 @@ export function DatesForm({ code, pickup, ret, pickupLocked }: { code: string; p
       {pickupLocked ? (
         <DateTimeField label={x.newReturn} value={r} min={p.slice(0, 10)} onChange={(v) => { setR(v); check(p, v); }} />
       ) : (
-        <DateTimeRangeField label={x.changeDates} from={p} to={r} fromTimeLabel={x.newPickup} untilTimeLabel={x.newReturn} onChange={(np, nr) => { setP(np); setR(nr); check(np, nr); }} />
+        <DateTimeRangeField label={x.changeDates} from={p} to={r} min={colomboLocalInput(new Date()).slice(0, 10)} fromTimeLabel={x.newPickup} untilTimeLabel={x.newReturn} onChange={(np, nr) => { setP(np); setR(nr); check(np, nr); }} />
       )}
       {preview && <p className="font-medium">{preview}</p>}
       <ReasonField label={x.discountReason} reasons={t.reasons.changeDates} value={why} onChange={setWhy} />

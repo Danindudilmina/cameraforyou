@@ -34,7 +34,7 @@
 
 **Added on request:** "Change item" on the booking page: different free gear in place of one item, until pickup. 27 checks in `scripts/audit/change-item.mjs` and unit tests, all pass.
 
-**Found by the owner while testing, not fixed yet:** in "Change dates" on the booking page, the calendar opens a year back, past days can be chosen and saved, and the year is not shown. Two test bookings went to January 2026 instead of 2027. The live site has the same calendar.
+**Found by the owner while testing, now fixed on this branch:** in "Change dates" on the booking page, the calendar opened a year back, past days could be saved, and the year was not shown. Two test bookings went to January 2026 instead of 2027. Now it opens at the booking's own month, a pickup can't move to a day that has passed (checked on the server too), and the year shows when it is not this year. 9 checks in `scripts/audit/change-dates.mjs` (on fresh data): 4 failed before, all pass now. The live site still has the old calendar.
 
 ## 1. Verdict (before the fixes)
 

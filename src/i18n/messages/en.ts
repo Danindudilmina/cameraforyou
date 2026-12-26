@@ -346,6 +346,7 @@ export const en = {
       save: "Save block",
       clash: "That time isn't free: {what} is in the way.",
       badDates: "The end must be after the start.",
+      pastPickup: "That pickup day has passed. Check the month and the year.",
       blocks: "Blocks now and coming",
       noBlocks: "No blocks.",
       endBlock: "Back in service",

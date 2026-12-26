@@ -11,7 +11,7 @@ import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
 import { cn } from "@/lib/cn";
 import { colomboDateKey } from "@/lib/format";
-import { addDays, daysBetween, shortDayLabel, type DateKey } from "@/lib/dates";
+import { addDays, dayLabelWithYear, daysBetween, shortDayLabel, type DateKey } from "@/lib/dates";
 import { Select } from "@/components/ui/Select";
 
 /*
@@ -178,12 +178,13 @@ export function DateTimeRangeField({
   const tb = to.slice(11, 16) || "19:00";
   const [draft, setDraft] = useState<DateRange>({ start: a || null, end: b || null });
   const n = draft.start && draft.end ? daysBetween(draft.start, draft.end) + 1 : 0;
-  const shown = a && b ? (a === b ? shortDayLabel(a) : `${shortDayLabel(a)} – ${shortDayLabel(b)}`) : p.notSet;
+  const day = (d: DateKey) => dayLabelWithYear(d, today);
+  const shown = a && b ? (a === b ? day(a) : `${day(a)} – ${day(b)}`) : p.notSet;
   const summary =
     draft.start && draft.end
       ? n === 1
-        ? fill(p.oneDay, { day: shortDayLabel(draft.start) })
-        : fill(p.days, { from: shortDayLabel(draft.start), to: shortDayLabel(draft.end), n })
+        ? fill(p.oneDay, { day: day(draft.start) })
+        : fill(p.days, { from: day(draft.start), to: day(draft.end), n })
       : draft.start
         ? p.tapLast
         : p.tapFirst;
