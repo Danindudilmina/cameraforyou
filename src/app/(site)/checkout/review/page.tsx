@@ -13,6 +13,7 @@ import { agreedLateRule, lateStepPrice } from "@/lib/booking/counter";
 import type { CancellationTier } from "@/lib/booking/rules";
 import { MoneySummary } from "@/components/booking/MoneySummary";
 import { bookingBreakdown } from "@/lib/booking/breakdown";
+import { CancelStarted } from "@/components/site/CancelStarted";
 import { CheckoutSteps } from "@/components/site/CheckoutSteps";
 import { HoldNotice } from "@/components/site/HoldNotice";
 import { PageLoading } from "@/components/site/PageLoading";
@@ -154,6 +155,7 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
           )}
 
           <ReviewSubmit code={b.code} rental={formatRs(b.advance)} deposit={depositText(b.depositTotal)} review={review} advance={settings.advanceOn} part={partText(b)} />
+          <CancelStarted className="self-center" />
           </div>
         </div>
       )}

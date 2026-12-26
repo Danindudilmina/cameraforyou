@@ -54,3 +54,15 @@ export async function unitsHeldOnlyBy(bookingIds: string[], dates: ChosenDates, 
   for (const p of products.values()) free.set(p, (free.get(p) ?? 0) + 1);
   return free;
 }
+
+/**
+ * "Cancel this booking" before it is sent (owner, 26 Dec 2026): gear held by a checkout on this device is free for
+ * others at once, not after the hold time. Only unfinished checkouts: a booking already sent is never touched, and the
+ * database refuses it too. False when something could not be freed.
+ */
+export async function releaseOwnHolds(): Promise<boolean> {
+  const db = createAdminClient();
+  const done = await Promise.all((await ownHeldIds()).map((id) => db.rpc("move_booking", { p_booking: id, p_to: "expired", p_reason: "Cancelled by the customer before sending" })));
+  for (const { error } of done) if (error) console.error("releaseOwnHolds failed:", error.message);
+  return done.every((r) => !r.error);
+}

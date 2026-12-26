@@ -19,6 +19,7 @@ import { getFeatures } from "@/lib/features";
 import { getKits, type Kit } from "@/lib/catalogue/kits";
 import { isKitLine, kitLineId } from "@/lib/booking/cart";
 import { kitContents, kitHref } from "@/components/site/KitParts";
+import { CancelStarted } from "@/components/site/CancelStarted";
 import { CouponBox } from "@/components/site/CouponBox";
 import { FoldedBookings, MyBookings } from "@/components/site/MyBookings";
 import { BookingsSkeleton } from "@/components/site/BookingsSkeleton";
@@ -106,7 +107,7 @@ async function Cart() {
             );
           })}
         </ul>
-        <AddMore />
+        <AddMore others={placedCount > 0} />
         <div className="hidden max-w-80 md:block">
           <ProductDatesButton productName="" busyDays={[]} label={t.product.chooseDates} variant="primary" size="lg" />
         </div>
@@ -202,7 +203,7 @@ async function Cart() {
               </li>
             ))}
           </ul>
-          <AddMore />
+          <AddMore others={placedCount > 0} />
           {suggestions.length > 0 && (
             <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4" aria-labelledby="cart-suggest">
               <h2 id="cart-suggest" className="font-semibold">
@@ -293,12 +294,16 @@ function SeePlaced({ count }: { count: number }) {
   );
 }
 
-function AddMore() {
+/** Add more gear, or stop altogether. */
+function AddMore({ others }: { others: boolean }) {
   return (
-    <ButtonLink href="/gear" variant="secondary" className="self-start">
-      <Plus aria-hidden className="size-5" />
-      {getMessages().cart.addMore}
-    </ButtonLink>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ButtonLink href="/gear" variant="secondary">
+        <Plus aria-hidden className="size-5" />
+        {getMessages().cart.addMore}
+      </ButtonLink>
+      <CancelStarted others={others} />
+    </div>
   );
 }
 

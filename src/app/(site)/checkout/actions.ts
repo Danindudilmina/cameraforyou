@@ -7,6 +7,7 @@ import { getMessages } from "@/i18n";
 import { fill } from "@/i18n/fill";
 import { emailTaken, findCustomerByPhone, findOrCreateCustomer, isEmail } from "@/lib/customer";
 import { ownBooking } from "@/lib/booking/checkout";
+import { releaseOwnHolds } from "@/lib/booking/own-hold";
 import { bringMineBack, keepNumber, rememberMine } from "@/lib/booking/mine";
 import { normalizePhone } from "@/lib/booking/rules";
 import { CART_COOKIE } from "@/lib/booking/cart";
@@ -115,6 +116,11 @@ export async function startCheckout(input: DetailsInput): Promise<Result> {
 async function ownHeldBooking(code: string) {
   const b = await ownBooking(code);
   return b ? { me: b.customer, b } : null;
+}
+
+/** "Cancel this booking" on the Booking page and on Review: nothing was sent, so only the held gear is freed. The browser empties the cart. */
+export async function cancelStarted(): Promise<{ ok: boolean }> {
+  return { ok: await releaseOwnHolds() };
 }
 
 // ---------------------------------------------------------------------------
