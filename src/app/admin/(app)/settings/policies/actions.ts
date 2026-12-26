@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { POLICIES_TAG } from "@/lib/policies";
+import { brokenPlaceholder } from "@/lib/terms";
 
 export type Result = { ok: true; version?: number } | { ok: false; error: string };
 const kind = z.enum(["rental_terms", "privacy", "cancellation"]);
@@ -20,6 +21,8 @@ export async function publishPolicy(k: string, body: string, lawyerChecked: bool
   if (!kk.success) return { ok: false, error: "Unknown policy." };
   if (text.length < 50) return { ok: false, error: "The wording is too short." };
   if (text.length > 30000) return { ok: false, error: "The wording is too long (30,000 characters at most)." };
+  const broken = brokenPlaceholder(text);
+  if (broken) return { ok: false, error: `Customers would see "${broken}" as it is. Check the words in {curly brackets}: each one needs both brackets and a name from the note under the box.` };
   const db = createAdminClient();
   const { data: last } = await db.from("policy_versions").select("version, body_md, is_draft").eq("kind", kk.data).order("version", { ascending: false }).limit(1).maybeSingle();
   if (last && last.body_md.trim() === text && last.is_draft === !lawyerChecked) return { ok: false, error: "Nothing has changed." };

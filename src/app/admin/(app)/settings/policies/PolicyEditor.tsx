@@ -8,10 +8,13 @@ import { Checkbox, inputClass } from "@/components/ui/Field";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useMessages } from "@/i18n/client";
 import { fill } from "@/i18n/fill";
+import { FoldBox } from "@/components/ui/FoldBox";
+import { Markdown } from "@/components/site/Markdown";
+import { fillPolicy } from "@/lib/terms";
 import { cn } from "@/lib/cn";
 import { publishPolicy } from "./actions";
 
-export function PolicyEditor(p: { kind: string; title: string; path: string; version: number; body: string; draft: boolean; placeholders: string | null }) {
+export function PolicyEditor(p: { kind: string; title: string; path: string; version: number; body: string; draft: boolean; placeholders: string | null; /** What fills the {words} with today's Settings. */ values: Record<string, string>; /** Ready wording to start from. */ suggested: string | null }) {
   const a = useMessages().admin.policiesEditor;
   const router = useRouter();
   const [body, setBody] = useState(p.body);
@@ -32,12 +35,25 @@ export function PolicyEditor(p: { kind: string; title: string; path: string; ver
           <ExternalLink aria-hidden className="size-4" />
         </a>
       </p>
+      {p.suggested && body.trim() !== p.suggested.trim() && (
+        <div className="flex flex-col gap-1.5">
+          <Button variant="secondary" className="self-start" onClick={() => (setBody(p.suggested!), setChecked(false))}>
+            {a.suggested}
+          </Button>
+          <p className="text-sm text-muted">{a.suggestedNote}</p>
+        </div>
+      )}
       <label className="flex flex-col gap-1.5">
         <span className="font-medium">{a.wording}</span>
         <textarea rows={14} className={cn(inputClass, "py-2 font-mono text-sm")} value={body} onChange={(e) => setBody(e.currentTarget.value)} />
       </label>
       <p className="text-sm text-muted">{a.formatHint}</p>
       {p.placeholders && <p className="text-sm text-muted">{p.placeholders}</p>}
+      <FoldBox title={a.preview}>
+        <div className="flex flex-col gap-2 text-sm">
+          <Markdown source={fillPolicy(body, p.values)} />
+        </div>
+      </FoldBox>
       <Checkbox label={a.lawyerBox} checked={checked} onChange={(e) => setChecked(e.currentTarget.checked)} />
       {changed && <p className="text-sm">{fill(a.willPublish, { version: p.version + 1 })}</p>}
       <Button

@@ -17,6 +17,8 @@ import { splitKitTotal } from "@/lib/kits";
 import { bookingToken, bookingUrl, hashToken, shareToken, siteUrl, tokenMatches } from "./token";
 import { freeAlertsSoon } from "@/lib/alerts";
 import { alreadyThere, stableId } from "@/lib/stable-id";
+import { getMessages } from "@/i18n";
+import { termsValues } from "@/lib/terms";
 
 export type BookingStatus =
   | "held" | "awaiting_review" | "awaiting_payment" | "payment_review" | "confirmed"
@@ -351,6 +353,8 @@ export async function holdGear(
     late_steps: settings.lateFeeOn ? settings.lateSteps : [],
     cancellation: settings.cancellation,
     refund_by_us: settings.refundByUs,
+    // The rental terms as they read today: a switch changed later never changes what was agreed.
+    terms: termsValues(settings, getMessages().policies),
   };
   const holdUntil = new Date(now.getTime() + settings.checkoutHoldMinutes * 60_000);
   const isDemo = quote.lines.some((l) => l.product.isDemo) || quote.kits.some((l) => l.kit.isDemo || l.kit.items.some((i) => i.product.isDemo));

@@ -177,6 +177,18 @@ export const en = {
       byUs: "If we cancel",
       free: "Any time before pickup",
     },
+    /** Sentences the switches in Settings put into the rental terms. */
+    terms: {
+      lateFree: "Up to {hours} hours after the agreed time is free.",
+      lateList: "After that a late fee is added for the whole booking: {list}.",
+      lateStep: "up to {hours} hours late, {price}",
+      lateBeyond: "Later than that, one more day's price is added for each started 24 hours. A day's price is the daily price of everything on your booking.",
+      halfDay: "half a day's price",
+      oneDay: "one day's price",
+      days: "{n} days' price",
+      cancelFree: "You can cancel any time before pickup and get back everything you paid. If we have to cancel, you also get everything back.",
+      cancelRules: "What you get back depends on when you cancel. {rules}.",
+    },
   },
   admin: {
     title: "Admin",
@@ -752,6 +764,11 @@ export const en = {
       formatHint: "Start a line with ## for a heading, - for a bullet, or 1. for a numbered point. Put **two stars** around words to make them bold.",
       idDaysHint: "{idDays} is replaced with the ID deletion days from Settings.",
       rulesHint: "{rules} is replaced with the refund rules from Settings, so they always match.",
+      termsHint:
+        "Some words follow your switches in Settings. {late} is the late fee rule and {cancel} is the refund rule. {deposit?words|other words} shows the first words while deposits are on, and the words after the line while they are off (they can be empty). {advance?…|…} and {late?…|…} work the same way. {idDays} is the ID deletion days. Points are numbered again by themselves.",
+      suggested: "Use the suggested wording",
+      suggestedNote: "This only fills the box below. Nothing changes for customers until you publish.",
+      preview: "How it reads with your switches now",
       lawyerBox: "A Sri Lankan lawyer has checked this wording",
       willPublish: "Publishing makes this version {version}.",
       publish: "Publish new version",

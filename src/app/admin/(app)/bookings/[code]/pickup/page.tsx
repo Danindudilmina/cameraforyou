@@ -1,3 +1,5 @@
+import { policyValues } from "@/lib/policies";
+import { agreedTerms } from "@/lib/terms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,19 +24,19 @@ const FIVE_MIN = 300;
 async function readIdAndTerms(code: string) {
   const { data } = await createAdminClient()
     .from("bookings")
-    .select("policy_versions (version, body_md, is_draft), customers (identity_documents (id, doc_type, front_path, back_path, selfie_path))")
+    .select("price_snapshot, policy_versions (version, body_md, is_draft), customers (identity_documents (id, doc_type, front_path, back_path, selfie_path))")
     .eq("code", code)
     .is("customers.identity_documents.deleted_at", null)
     .order("created_at", { referencedTable: "customers.identity_documents", ascending: false })
     .limit(1, { referencedTable: "customers.identity_documents" })
     .maybeSingle();
-  return { doc: one(one(data?.customers)?.identity_documents), terms: one(data?.policy_versions) };
+  return { doc: one(one(data?.customers)?.identity_documents), terms: one(data?.policy_versions), snapshot: data?.price_snapshot };
 }
 
 export default async function PickupPage({ params, searchParams }: PageProps<"/admin/bookings/[code]/pickup">) {
   const code = (await params).code.toUpperCase();
   // Everything that needs only the booking number is read at the same time, so the page opens fast.
-  const [me, [b, scans, { doc, terms }, { bank }]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "pickup"), readIdAndTerms(code), getBookingSettings()]));
+  const [me, [b, scans, { doc, terms, snapshot }, { bank }, values]] = await requireStaffAnd(["owner", "staff"], () => Promise.all([loadBooking(code), confirmedScans({ code }, "pickup"), readIdAndTerms(code), getBookingSettings(), policyValues()]));
   if (!b) notFound();
   const t = getMessages();
   if (b.status !== "confirmed") {
@@ -91,7 +93,7 @@ export default async function PickupPage({ params, searchParams }: PageProps<"/a
         items: b.items.map((i) => (i.shortCode ? `${i.name} · ${i.shortCode}` : i.name)),
         money: handoverMoney(b),
       }}
-      terms={{ version: terms?.version ?? 1, body: terms?.body_md ?? "", draft: terms?.is_draft ?? true }}
+      terms={{ version: terms?.version ?? 1, body: agreedTerms(terms?.body_md ?? "", snapshot, values), draft: terms?.is_draft ?? true }}
     />
   );
 }

@@ -21,6 +21,7 @@ import { NO_CANCELLATION_FEE, advanceAmount, type AdvanceRule, type Cancellation
 
 /** Booking rules, read fresh from Settings every time money is involved. */
 export type BookingSettings = {
+  depositsOn: boolean;
   advance: AdvanceRule;
   graceHours: number;
   /** Off: no late fee on any booking. */
@@ -52,6 +53,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
   const v = Object.fromEntries(data.map((r) => [r.key, r.value])) as Record<string, unknown>;
   const on = featuresFrom(v.features);
   return {
+    depositsOn: on.deposits,
     advanceOn: on.advance,
     advance: on.advance ? ((v.advance as AdvanceRule) ?? { percent: 30, round_up_to: 100 }) : { percent: 100, round_up_to: 1 },
     graceHours: (v.late_grace_hours as number) ?? 2,

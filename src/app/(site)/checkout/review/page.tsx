@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getMessages } from "@/i18n";
-import { getPolicy } from "@/lib/policies";
+import { bookingTerms } from "@/lib/policies";
 import { fill, plural } from "@/i18n/fill";
 import { depositText, formatDayTime, formatRs } from "@/lib/format";
 import { getCheckoutBooking } from "@/lib/booking/checkout";
@@ -47,8 +47,8 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
   const r = t.checkout.review;
   const { b: code } = await searchParams;
   const [{ b, expired }, settings] = await Promise.all([getCheckoutBooking(code), getBookingSettings()]);
-  const policy = await getPolicy("rental_terms");
-  const terms = policy ? { body_md: policy.body, is_draft: policy.draft } : null;
+  // What this booking keeps, not today's wording: a switch may have changed since Details.
+  const terms = await bookingTerms(b);
   const groups = kitGroups(b);
   const review = needsReview(b.customer);
   const breakdown = bookingBreakdown(b);
@@ -145,11 +145,11 @@ async function Review({ searchParams }: Pick<PageProps<"/checkout/review">, "sea
 
           </div>
           <div className="flex min-w-0 flex-col gap-4 min-[768px]:col-start-1 min-[768px]:row-start-1">
-          {terms && (
+          {terms.body && (
             <FoldBox title={r.readTerms}>
               <div className="flex flex-col gap-2 text-sm">
-                {terms.is_draft && <p className="font-medium text-muted">{r.termsDraft}</p>}
-                <Markdown source={terms.body_md} />
+                {terms.draft && <p className="font-medium text-muted">{r.termsDraft}</p>}
+                <Markdown source={terms.body} />
               </div>
             </FoldBox>
           )}
